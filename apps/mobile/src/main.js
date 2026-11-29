@@ -23,6 +23,12 @@ import '@ionic/vue/css/palettes/dark.system.css';
 /* Tema aplikasi */
 import './theme/variables.css';
 
+/* Animasi tombol, dialog, toast & kartu sukses untuk semua halaman */
+import './theme/sikarya-motion.css';
+import { pasangEfekSentuh } from './composables/useAnimasi';
+
 const app = createApp(App).use(IonicVue).use(router);
+
+pasangEfekSentuh();
 
 router.isReady().then(() => app.mount('#app'));

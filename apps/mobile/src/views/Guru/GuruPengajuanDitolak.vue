@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Tutup" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Tutup" @click="kembali(GURU_ROUTES.login)">
               <ion-icon :icon="closeOutline" />
             </button>
 
@@ -164,7 +164,6 @@
 
 <script setup lang="ts">
 
-import { useRouter } from 'vue-router';
 
 import {
   IonPage,
@@ -186,7 +185,9 @@ import {
   headsetOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+
+const { kembali, buka, bukaBantuan } = useGuruAksi();
 
 // TODO: ganti dengan data dari API keputusan verifikasi
 const keputusan = {
@@ -220,18 +221,15 @@ const langkah = [
 ];
 
 function daftarUlang() {
-  // TODO: sesuaikan dengan route halaman pendaftaran Anda
-  router.push('/daftar-guru');
+  buka(GURU_ROUTES.daftar, 'Halaman pendaftaran');
 }
 
 function hubungiHelpdesk() {
-  // TODO: buka kontak helpdesk Cabang Dinas
-  console.log('hubungi helpdesk');
+  bukaBantuan();
 }
 
 function keLogin() {
-  // TODO: sesuaikan dengan route halaman login Anda
-  router.push('/login');
+  buka(GURU_ROUTES.login, 'Halaman masuk');
 }
 
 </script>
@@ -758,6 +756,11 @@ ol {
   font-size: 10px;
   line-height: 16px;
   color: #747985;
+}
+
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
 }
 
 </style>

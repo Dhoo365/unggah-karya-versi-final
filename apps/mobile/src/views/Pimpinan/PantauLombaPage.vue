@@ -11,12 +11,12 @@
             </div>
           </div>
           <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Kalender"><ion-icon :icon="calendarOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi">
+            <button class="topbar__btn" type="button" aria-label="Kalender" @click="bukaAgenda"><ion-icon :icon="calendarOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
               <i class="topbar__dot"></i>
             </button>
-            <div class="topbar__avatar">FS</div>
+            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">FS</div>
           </div>
         </header>
 
@@ -50,16 +50,16 @@
           <section>
             <div class="section-head">
               <span class="section-head__label">Kategori Bidang Lomba</span>
-              <a class="section-head__link" href="#">Tingkat SMP/MTs</a>
+              <a class="section-head__link" href="#" @click.prevent="pilihJenjang">Tingkat {{ jenjang }} <ion-icon :icon="chevronDownOutline" /></a>
             </div>
             <div class="filters">
               <button
                 v-for="f in filters"
-                :key="f.label"
+                :key="f.key"
                 class="filters__item"
-                :class="{ 'filters__item--active': active === f.label }"
+                :class="{ 'filters__item--active': active === f.key }"
                 type="button"
-                @click="active = f.label"
+                @click="active = f.key"
               >
                 <ion-icon :icon="f.icon" /> {{ f.label }}
               </button>
@@ -68,14 +68,14 @@
 
           <!-- Aksi cepat -->
           <section class="quick">
-            <button class="quick__item" type="button">
+            <button class="quick__item" type="button" @click="ingatkanJuri(namaFilter)">
               <span class="quick__icon quick__icon--gray"><ion-icon :icon="notificationsOutline" /></span>
               <span class="quick__text">
                 <b>Ingatkan Juri</b>
-                <small>Push notifikasi ...</small>
+                <small>Push notifikasi juri</small>
               </span>
             </button>
-            <button class="quick__item" type="button">
+            <button class="quick__item" type="button" @click="bukaBeritaAcara">
               <span class="quick__icon quick__icon--amber"><ion-icon :icon="checkboxOutline" /></span>
               <span class="quick__text">
                 <b>Rapat Pleno</b>
@@ -87,17 +87,17 @@
           <!-- Progres cabang -->
           <div class="section-head section-head--title">
             <h2 class="section-head__title">Progres Cabang Prioritas</h2>
-            <span class="section-head__sync"><ion-icon :icon="syncOutline" /> Diperbarui 3m lalu</span>
+            <span class="section-head__sync" role="button" @click="segarkan"><ion-icon :icon="syncOutline" :class="{ spin: memuat }" /> Diperbarui {{ diperbarui }}</span>
           </div>
 
           <!-- Kartu 1: final -->
-          <article class="lomba">
+          <article v-if="tampil('seni')" class="lomba">
             <div class="lomba__top">
               <span class="lomba__cat">FLS2N • Seni Kreatif</span>
               <span class="status status--green"><i></i> Tahap Penjurian Final</span>
             </div>
             <h3 class="lomba__title">Kriya Anyam &amp; Seni Kriya</h3>
-            <p class="lomba__level">Tingkat SMP se-Kota Manado</p>
+            <p class="lomba__level">Tingkat {{ jenjangSingkat }} se-Kota Manado</p>
 
             <div class="info">
               <div class="info__item">
@@ -115,17 +115,17 @@
               <p><b>Pemenang Terbentuk:</b> 3 Juara Utama + 2 Harapan siap diplenokan.</p>
             </div>
 
-            <button class="cta" type="button"><ion-icon :icon="documentTextOutline" /> Tinjau Rekap Skor &amp; Berita Acara</button>
+            <button class="cta" type="button" @click="tinjauRekap('Kriya Anyam & Seni Kriya')"><ion-icon :icon="documentTextOutline" /> Tinjau Rekap Skor &amp; Berita Acara</button>
           </article>
 
           <!-- Kartu 2: berjalan -->
-          <article class="lomba lomba--orange">
+          <article v-if="tampil('seni')" class="lomba lomba--orange">
             <div class="lomba__top">
               <span class="lomba__cat">FLS2N • Seni Media Baru</span>
               <span class="status status--amber"><i></i> Penjurian ({{ progress }}%)</span>
             </div>
             <h3 class="lomba__title">Desain Poster Digital</h3>
-            <p class="lomba__level">Tingkat SMP se-Kota Manado</p>
+            <p class="lomba__level">Tingkat {{ jenjangSingkat }} se-Kota Manado</p>
 
             <div class="progress">
               <div class="progress__row">
@@ -149,19 +149,19 @@
             </div>
 
             <div class="duo">
-              <button class="duo__btn duo__btn--gray" type="button"><ion-icon :icon="eyeOutline" /> Pantau Juri</button>
-              <button class="duo__btn duo__btn--blue" type="button"><ion-icon :icon="sendOutline" /> Kirim Nudge</button>
+              <button class="duo__btn duo__btn--gray" type="button" @click="pantauJuri('Desain Poster Digital')"><ion-icon :icon="eyeOutline" /> Pantau Juri</button>
+              <button class="duo__btn duo__btn--blue" type="button" @click="ingatkanJuri('Desain Poster Digital')"><ion-icon :icon="sendOutline" /> Kirim Nudge</button>
             </div>
           </article>
 
           <!-- Kartu 3: verifikasi -->
-          <article class="lomba lomba--blue">
+          <article v-if="tampil('o2sn')" class="lomba lomba--blue">
             <div class="lomba__top">
               <span class="lomba__cat">O2SN • Olahraga Prestasi</span>
               <span class="status status--blue"><i></i> Verifikasi Berkas &amp; Fisik</span>
             </div>
             <h3 class="lomba__title">Senam Ritmik &amp; Atletik Pelajar</h3>
-            <p class="lomba__level">Tingkat SMP se-Kota Manado</p>
+            <p class="lomba__level">Tingkat {{ jenjangSingkat }} se-Kota Manado</p>
 
             <div class="athlete">
               <span class="athlete__icon"><ion-icon :icon="walkOutline" /></span>
@@ -169,9 +169,9 @@
                 <small>Total Peserta Terdaftar</small>
                 <b>84 Atlet Pelajar</b>
               </div>
-              <div class="athlete__side">
+              <div class="athlete__side" role="button" @click="klarifikasiNisn">
                 <span class="athlete__pass">78 Lolos Berkas</span>
-                <small>6 Perlu Klarifikasi NISN</small>
+                <small class="athlete__clar">{{ klarifikasiTerkirim ? 'Klarifikasi NISN terkirim' : '6 Perlu Klarifikasi NISN' }}</small>
               </div>
             </div>
           </article>
@@ -236,15 +236,49 @@ import {
   walkOutline,
   schoolOutline,
   informationCircleOutline,
+  chevronDownOutline,
 } from 'ionicons/icons';
 import PimpinanTabbar from './PimpinanTabbar.vue';
+import { usePimpinanAksi } from '../../composables/usePimpinanAksi';
+import {
+  sinkronDashboard,
+  ambilStatusJuri,
+  ambilUrlDokumenLomba,
+  mintaKlarifikasiNisn,
+} from '../../services/pimpinanService';
+
+const {
+  bukaAgenda, bukaNotifikasi, bukaMenuAkun, bukaUrl, jalankan, pilihMenu, pilihRadio, konfirmasi, toast, ingatkanJuri,
+} = usePimpinanAksi();
+
+/* ---------- Filter kategori & jenjang ---------- */
 
 const filters = [
-  { label: 'Semua Lomba', icon: gridOutline },
-  { label: 'FLS2N Seni', icon: colorPaletteOutline },
-  { label: 'O2SN Olahraga', icon: basketballOutline },
+  { key: 'semua', label: 'Semua Lomba', icon: gridOutline },
+  { key: 'seni', label: 'FLS2N Seni', icon: colorPaletteOutline },
+  { key: 'o2sn', label: 'O2SN Olahraga', icon: basketballOutline },
 ];
-const active = ref(filters[0].label);
+const active = ref('semua');
+const namaFilter = computed(() => filters.find((f) => f.key === active.value)?.label ?? 'Semua Lomba');
+const tampil = (kategori: string) => active.value === 'semua' || active.value === kategori;
+
+const jenjang = ref('SMP/MTs');
+const jenjangSingkat = computed(() => jenjang.value.split('/')[0]);
+
+async function pilihJenjang() {
+  const p = await pilihRadio('Pilih Jenjang', [
+    { label: 'SMP/MTs', value: 'SMP/MTs' },
+    { label: 'SD/MI', value: 'SD/MI' },
+    { label: 'SMA/MA', value: 'SMA/MA' },
+    { label: 'SMK', value: 'SMK' },
+  ]);
+  if (!p || p === jenjang.value) return;
+  // TODO: muat ulang data lomba dari server untuk jenjang ini
+  const r = await jalankan('Memuat data jenjang...', sinkronDashboard);
+  if (r) jenjang.value = p;
+}
+
+/* ---------- Data & penyegaran ---------- */
 
 const progress = Math.round((42 / 62) * 100);
 
@@ -255,6 +289,70 @@ const totalInvolved = negeri.done + swasta.done;
 const coveragePercent = ((totalInvolved / totalSchools) * 100).toFixed(1);
 const negeriWidth = computed(() => (negeri.done / totalSchools) * 100);
 const swastaWidth = computed(() => (swasta.done / totalSchools) * 100);
+
+const diperbarui = ref('3m lalu');
+const memuat = ref(false);
+
+async function segarkan() {
+  if (memuat.value) return;
+  memuat.value = true;
+  const r = await jalankan('Memperbarui data...', sinkronDashboard);
+  memuat.value = false;
+  if (r) diperbarui.value = 'baru saja';
+}
+
+/* ---------- Aksi kartu ---------- */
+
+async function bukaDokumenLomba(lomba: string, jenis: 'rekap-skor' | 'berita-acara') {
+  const url = await jalankan('Membuka dokumen...', () => ambilUrlDokumenLomba(lomba, jenis));
+  if (url) bukaUrl(url);
+}
+
+async function tinjauRekap(lomba: string) {
+  const p = await pilihMenu(lomba, [
+    { text: 'Rekap Skor Juri (PDF)', value: 'rekap-skor' },
+    { text: 'Berita Acara Penetapan Pemenang', value: 'berita-acara' },
+  ]);
+  if (p) bukaDokumenLomba(lomba, p as 'rekap-skor' | 'berita-acara');
+}
+
+async function bukaBeritaAcara() {
+  const p = await pilihMenu('Rapat Pleno • Berita Acara', [
+    { text: 'Kriya Anyam & Seni Kriya (siap diplenokan)', value: 'Kriya Anyam & Seni Kriya' },
+    { text: 'Desain Poster Digital (penjurian berjalan)', value: 'Desain Poster Digital' },
+  ]);
+  if (p) bukaDokumenLomba(p, 'berita-acara');
+}
+
+async function pantauJuri(lomba: string) {
+  const daftar = await jalankan('Memuat status juri...', () => ambilStatusJuri(lomba));
+  if (!daftar) return;
+  const p = await pilihMenu(
+    `Dewan Juri • ${lomba}`,
+    [
+      ...daftar.map((j) => ({ text: `${j.nama} — ${j.status}`, value: '' })),
+      { text: 'Kirim pengingat ke juri', value: 'ingatkan' },
+    ],
+  );
+  if (p === 'ingatkan') ingatkanJuri(lomba);
+}
+
+const klarifikasiTerkirim = ref(false);
+async function klarifikasiNisn() {
+  if (klarifikasiTerkirim.value) return toast('Permintaan klarifikasi sudah dikirim ke sekolah.');
+  const ok = await konfirmasi(
+    'Minta Klarifikasi NISN?',
+    '6 atlet perlu klarifikasi NISN. Permintaan akan dikirim ke operator sekolah masing-masing.',
+    'Kirim',
+  );
+  if (!ok) return;
+  const r = await jalankan(
+    'Mengirim permintaan...',
+    () => mintaKlarifikasiNisn('Senam Ritmik & Atletik Pelajar', 6),
+    'Permintaan klarifikasi terkirim.',
+  );
+  if (r) klarifikasiTerkirim.value = true;
+}
 </script>
 
 <style scoped>
@@ -273,7 +371,7 @@ const swastaWidth = computed(() => (swasta.done / totalSchools) * 100);
   flex-shrink: 0;
 }
 
-.pantau button {
+:where(.pantau) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -282,10 +380,7 @@ const swastaWidth = computed(() => (swasta.done / totalSchools) * 100);
   cursor: pointer;
 }
 
-.pantau h1,
-.pantau h2,
-.pantau h3,
-.pantau p {
+:where(.pantau) h1, :where(.pantau) h2, :where(.pantau) h3, :where(.pantau) p {
   margin: 0;
 }
 
@@ -1092,4 +1187,30 @@ const swastaWidth = computed(() => (swasta.done / totalSchools) * 100);
   line-height: 18px;
   color: #475569;
 }
-</style>
+
+.topbar__avatar,
+.section-head__sync,
+.athlete__side {
+  cursor: pointer;
+}
+
+.section-head__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.athlete__clar {
+  text-decoration: underline;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

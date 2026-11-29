@@ -1,0 +1,75 @@
+import { useIonRouter } from '@ionic/vue';
+import { useGuruAksi } from './useGuruAksi';
+import { keluarAdmin } from '../services/adminService';
+
+/**
+ * Alamat halaman admin. SESUAIKAN dengan path di src/router/index.ts.
+ * Halaman yang belum dibuat tetap aman: tombolnya menampilkan pesan "belum tersedia".
+ */
+export const ADMIN_ROUTES = {
+  login: '/adminlogin',
+  portal: '/pilihakun', // portal siswa & guru
+  dashboard: '/beranda',
+  lomba: '/admin/lomba',
+  juri: '/juri',
+  kriteria: '/kriteria',
+  peserta: '/peserta',
+  talenta: '/talenta',
+  laporan: '/admin/laporan',
+  pengaturan: '/admin/pengaturan',
+  notifikasi: '/admin/notifikasi',
+};
+
+/**
+ * Aksi bersama untuk halaman admin.
+ * Memakai ulang fungsi bantu dari useGuruAksi (toast, konfirmasi, formAlert, jalankan, dll.)
+ * dan menambahkan versi khusus admin untuk navigasi & keluar.
+ */
+export function useAdminAksi() {
+  const g = useGuruAksi();
+  const ionRouter = useIonRouter();
+
+  function kembali(fallback = ADMIN_ROUTES.dashboard) {
+    g.kembali(fallback);
+  }
+
+  function bukaNotifikasi() {
+    g.buka(ADMIN_ROUTES.notifikasi, 'Halaman notifikasi');
+  }
+
+  async function keluar() {
+    const ok = await g.konfirmasi(
+      'Keluar dari Portal Admin?',
+      'Sesi administrator akan diakhiri dan tercatat di log audit.',
+      'Keluar',
+      true,
+    );
+    if (!ok) return;
+    const r = await g.jalankan('Keluar...', keluarAdmin);
+    if (r) ionRouter.navigate(ADMIN_ROUTES.login, 'root', 'replace');
+  }
+
+  /** Menu akun di pojok kanan atas. */
+  async function bukaMenuAkun() {
+    const p = await g.pilihMenu('Akun Administrator', [
+      { text: 'Pengaturan Akun Dinas', value: 'pengaturan' },
+      { text: 'Pusat Bantuan', value: 'bantuan' },
+      { text: 'Keluar Portal Admin', value: 'keluar', danger: true },
+    ]);
+    if (p === 'pengaturan') g.buka(ADMIN_ROUTES.pengaturan, 'Pengaturan akun');
+    else if (p === 'bantuan') g.bukaBantuan();
+    else if (p === 'keluar') keluar();
+  }
+
+  /** Unduh berkas lewat tautan (di HP dibuka oleh browser / penampil PDF). */
+  function unduhUrl(url: string, namaFile: string) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = namaFile;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.click();
+  }
+
+  return { ...g, kembali, bukaNotifikasi, keluar, bukaMenuAkun, unduhUrl };
+}

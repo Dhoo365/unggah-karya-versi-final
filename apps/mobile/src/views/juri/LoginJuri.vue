@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="login-content">
       <div class="login">
         <div class="nav">
-          <button class="nav__back" type="button" aria-label="Kembali" @click="router.back()">
+          <button class="nav__back" type="button" aria-label="Kembali" @click="kembali(JURI_ROUTES.portal)">
             <ion-icon :icon="arrowBackOutline" />
           </button>
           <span class="nav__badge"><i class="nav__dot"></i> Portal Resmi V2.4</span>
@@ -33,7 +33,7 @@
           <div class="field">
             <div class="field__head">
               <label class="field__label" for="nip">NIP / NIDN / ID Juri Resmi</label>
-              <a class="field__link field__link--small" href="#">SK Disdikbud 2026</a>
+              <a class="field__link field__link--small" href="#" @click.prevent="bukaDokumen('sk-disdikbud')">SK Disdikbud 2026</a>
             </div>
             <div class="input">
               <ion-icon class="input__icon" :icon="idCardOutline" />
@@ -45,6 +45,7 @@
                 inputmode="text"
                 autocomplete="username"
                 placeholder="Contoh: 197805142003121002 atau JUR-MDO-01"
+                @keyup.enter="fokusSandi"
               />
             </div>
             <p class="field__hint"><ion-icon :icon="informationCircleOutline" /> Sesuai SK Penugasan Kadis Dikda Sulut &amp; Disdikbud Manado</p>
@@ -53,7 +54,7 @@
           <div class="field">
             <div class="field__head">
               <label class="field__label" for="pass">Kata Sandi</label>
-              <a class="field__link" href="#">Lupa Kata Sandi?</a>
+              <a class="field__link" href="#" @click.prevent="lupaSandi">Lupa Kata Sandi?</a>
             </div>
             <div class="input">
               <ion-icon class="input__icon" :icon="lockClosedOutline" />
@@ -64,6 +65,7 @@
                 :type="show ? 'text' : 'password'"
                 autocomplete="current-password"
                 placeholder="Masukkan kata sandi terdaftar"
+                @keyup.enter="submit"
               />
               <button class="input__eye" type="button" :aria-label="show ? 'Sembunyikan' : 'Tampilkan'" @click="show = !show">
                 <ion-icon :icon="show ? eyeOffOutline : eyeOutline" />
@@ -79,9 +81,9 @@
             <span class="secure"><ion-icon :icon="shieldOutline" /> Aman (SSL 256-bit)</span>
           </div>
 
-          <button class="submit" type="button" @click="submit">
-            Masuk ke Panel Juri
-            <ion-icon :icon="arrowForwardOutline" />
+          <button class="submit" type="button" :disabled="memuat" @click="submit">
+            {{ memuat ? 'Memverifikasi...' : 'Masuk ke Panel Juri' }}
+            <ion-icon v-if="!memuat" :icon="arrowForwardOutline" />
           </button>
 
           <div class="or"><span>Atau verifikasi biometrik / dinas</span></div>
@@ -95,7 +97,7 @@
               Silakan hubungi Sekretariat Panitia FLS2N/O2SN Disdikbud Kota Manado atau Sekretaris Dewan Juri untuk penerbitan
               token akses.
             </p>
-            <a class="help__link" href="#"><ion-icon :icon="headsetOutline" /> Hubungi Helpdesk Panitia</a>
+            <a class="help__link" href="#" @click.prevent="bukaBantuan"><ion-icon :icon="headsetOutline" /> Hubungi Helpdesk Panitia</a>
           </div>
         </section>
       </div>
@@ -105,8 +107,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, useIonRouter, onIonViewWillEnter } from '@ionic/vue';
 import {
   arrowBackOutline,
   hammerOutline,
@@ -120,16 +121,75 @@ import {
   headsetOutline,
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
+import { loginJuri, kirimResetSandi } from '../../services/juriService';
+
+const ionRouter = useIonRouter();
+const { kembali, bukaDokumen, bukaBantuan, toast, formAlert, jalankan } = useJuriAksi();
+
+const KUNCI_INGAT = 'sikarya_juri_id'; // hanya ID juri yang disimpan, BUKAN kata sandi
 
 const nip = ref('');
 const password = ref('');
 const show = ref(false);
 const remember = ref(false);
+const memuat = ref(false);
 
-function submit() {
-  // TODO: sambungkan ke API login juri
-  router.replace('/berandajuri');
+onIonViewWillEnter(() => {
+  password.value = '';
+  try {
+    const tersimpan = localStorage.getItem(KUNCI_INGAT);
+    if (tersimpan) {
+      nip.value = tersimpan;
+      remember.value = true;
+    }
+  } catch {
+    /* penyimpanan tidak tersedia */
+  }
+});
+
+function fokusSandi() {
+  document.getElementById('pass')?.focus();
+}
+
+async function submit() {
+  if (memuat.value) return;
+  const id = nip.value.trim();
+  if (id.length < 5) return toast('Masukkan NIP / NIDN / ID Juri yang valid.', 'danger');
+  if (password.value.length < 6) return toast('Kata sandi minimal 6 karakter.', 'danger');
+
+  memuat.value = true;
+  try {
+    const r = await jalankan('Memverifikasi akun juri...', () => loginJuri(id, password.value));
+    if (!r) return;
+    try {
+      if (remember.value) localStorage.setItem(KUNCI_INGAT, id);
+      else localStorage.removeItem(KUNCI_INGAT);
+    } catch {
+      /* penyimpanan tidak tersedia */
+    }
+    password.value = '';
+    toast(`Selamat datang, ${r.nama}`, 'success');
+    ionRouter.navigate(JURI_ROUTES.beranda, 'root', 'replace');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+async function lupaSandi() {
+  const isian = await formAlert(
+    'Lupa Kata Sandi',
+    [{ name: 'id', type: 'text', placeholder: 'NIP / NIDN / ID Juri', value: nip.value }],
+    'Kirim Tautan',
+    (d) => ((d.id ?? '').trim().length < 5 ? 'Masukkan ID juri yang valid.' : ''),
+    'Tautan atur ulang kata sandi akan dikirim ke email atau WhatsApp yang terdaftar di SK penugasan.',
+  );
+  if (!isian) return;
+  await jalankan(
+    'Mengirim tautan...',
+    () => kirimResetSandi(isian.id.trim()),
+    'Tautan atur ulang terkirim. Periksa email / WhatsApp Anda.',
+  );
 }
 </script>
 
@@ -146,8 +206,7 @@ function submit() {
   color: #191c1e;
 }
 
-.login h1,
-.login p {
+:where(.login) h1, :where(.login) p {
   margin: 0;
 }
 
@@ -414,6 +473,11 @@ function submit() {
   transition: transform 0.15s ease;
 }
 
+.submit:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
 .submit:active {
   transform: scale(0.98);
 }
@@ -490,4 +554,4 @@ function submit() {
 .help__link ion-icon {
   font-size: 18px;
 }
-</style>
+</style>

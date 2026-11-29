@@ -11,8 +11,8 @@
             </div>
           </div>
           <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Bantuan"><ion-icon :icon="helpCircleOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi">
+            <button class="topbar__btn" type="button" aria-label="Bantuan" @click="bukaBantuan"><ion-icon :icon="helpCircleOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
               <i class="topbar__badge"></i>
             </button>
@@ -22,23 +22,23 @@
         <div class="body">
           <!-- Kartu profil -->
           <section class="card profile">
-            <div class="profile__photo">
+            <div class="profile__photo" role="button" aria-label="Ganti foto profil" @click="gantiFoto">
               <img v-if="juri.photo" class="profile__img" :src="juri.photo" :alt="juri.name" />
               <span v-else class="profile__initial">{{ juri.initial }}</span>
               <span class="profile__role">{{ juri.role }}</span>
             </div>
             <h2 class="profile__name">{{ juri.name }}</h2>
-            <span class="profile__nip"><ion-icon :icon="idCardOutline" /> NIP: {{ juri.nip }}</span>
+            <span class="profile__nip" role="button" @click="salinNip"><ion-icon :icon="idCardOutline" /> NIP: {{ juri.nip }}</span>
             <p class="profile__org">{{ juri.org }}</p>
             <div class="profile__chips">
-              <span class="chip chip--green">Pakta Integritas</span>
-              <span class="chip chip--blue">TTE BSrE Aktif</span>
+              <span class="chip chip--green" role="button" @click="bukaDokumen('pakta')">Pakta Integritas</span>
+              <span class="chip chip--blue" role="button" @click="infoTte">TTE BSrE Aktif</span>
             </div>
           </section>
 
           <!-- Statistik -->
           <section class="stats">
-            <div v-for="s in stats" :key="s.label" class="stat">
+            <div v-for="s in stats" :key="s.label" class="stat" role="button" @click="buka(s.to)">
               <b class="stat__value" :class="'stat__value--' + s.tone">{{ s.value }}</b>
               <span class="stat__label">{{ s.label }}</span>
             </div>
@@ -51,21 +51,21 @@
               <span class="legal__year">T.A. 2026</span>
             </div>
 
-            <div v-for="d in dokumen" :key="d.title" class="doc">
+            <div v-for="d in dokumen" :key="d.title" class="doc" role="button" @click="bukaDokumen(d.jenis)">
               <div class="doc__icon" :class="'doc__icon--' + d.tone"><ion-icon :icon="d.icon" /></div>
               <div class="doc__info">
                 <b class="doc__title">{{ d.title }}</b>
                 <p class="doc__desc" :class="{ 'doc__desc--mono': d.mono }">{{ d.desc }}</p>
               </div>
-              <button v-if="d.action" class="doc__btn" type="button">{{ d.action }}</button>
+              <button v-if="d.action" class="doc__btn" type="button" @click.stop="bukaDokumen(d.jenis)">{{ d.action }}</button>
               <span v-else class="doc__badge" :class="'doc__badge--' + d.badgeTone">
                 <ion-icon v-if="d.badgeIcon" :icon="d.badgeIcon" />{{ d.badge }}
               </span>
             </div>
           </section>
 
-          <!-- Keluar (contoh, sesuaikan dengan desainmu) -->
-          <button class="logout" type="button"><ion-icon :icon="logOutOutline" /> Keluar dari Akun</button>
+          <!-- Keluar -->
+          <button class="logout" type="button" @click="keluar"><ion-icon :icon="logOutOutline" /> Keluar dari Akun</button>
         </div>
       </div>
     </ion-content>
@@ -75,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import { reactive } from 'vue';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   hammerOutline,
@@ -90,36 +91,75 @@ import {
 } from 'ionicons/icons';
 
 import JuriTabbar from './JuriTabbar.vue';
+import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
+import { unggahFotoJuri } from '../../services/juriService';
 
-const juri = {
+const { bukaBantuan, bukaNotifikasi, bukaDokumen, buka, keluar, info, toast, pilihBerkas, pilihMenu, jalankan } =
+  useJuriAksi();
+
+// TODO: ganti dengan data profil juri dari server
+const juri = reactive({
   name: 'Dr. Timothy Mumek, S.T., M.T.',
   role: 'Ketua Juri',
   nip: '197805142003121002',
   org: 'Dosen Seni UNIMA / Tim Juri Disdikbud Kota Manado',
   initial: 'TM',
   photo: '/assets/moty.png', // isi dengan path foto, misalnya '/assets/juri/timothy.jpg'
-};
+});
 
 const stats = [
-  { value: '48', label: 'Karya Dinilai', tone: 'navy' },
-  { value: '6', label: 'Antrean Lomba', tone: 'blue' },
-  { value: '100%', label: 'Validasi TTE', tone: 'gold' },
+  { value: '48', label: 'Karya Dinilai', tone: 'navy', to: JURI_ROUTES.riwayat },
+  { value: '6', label: 'Antrean Lomba', tone: 'blue', to: JURI_ROUTES.antrean },
+  { value: '100%', label: 'Validasi TTE', tone: 'gold', to: JURI_ROUTES.riwayat },
 ];
 
 const dokumen = [
   {
     title: 'SK Kadis Pendidikan Kota Manado', desc: 'No. 420/Disdik-Mdo/SK-JURI/2026', mono: true,
-    icon: documentTextOutline, tone: 'blue', action: 'Lihat SK',
+    icon: documentTextOutline, tone: 'blue', action: 'Lihat SK', jenis: 'sk' as const,
   },
   {
     title: 'Sertifikat Sertifikasi Juri', desc: 'Bidang Seni Budaya • Disdikbud Sulut', mono: false,
-    icon: ribbonOutline, tone: 'sky', badge: 'Valid', badgeTone: 'green',
+    icon: ribbonOutline, tone: 'sky', badge: 'Valid', badgeTone: 'green', jenis: 'sertifikat' as const,
   },
   {
     title: 'Pakta Integritas Penjurian', desc: 'Penilaian Objektif & Netral 2026', mono: false,
     icon: documentLockOutline, tone: 'amber', badge: 'Digital', badgeTone: 'blue', badgeIcon: checkmarkCircle,
+    jenis: 'pakta' as const,
   },
-] as any[];
+];
+
+async function gantiFoto() {
+  const p = await pilihMenu('Foto Profil', [
+    { text: 'Ganti foto dari galeri', value: 'ganti' },
+    ...(juri.photo ? [{ text: 'Hapus foto', value: 'hapus', danger: true }] : []),
+  ]);
+  if (p === 'hapus') {
+    juri.photo = '';
+    return toast('Foto profil dihapus.');
+  }
+  if (p !== 'ganti') return;
+  const file = await pilihBerkas('image/png,image/jpeg,image/webp', 2);
+  if (!file) return;
+  const url = await jalankan('Mengunggah foto...', () => unggahFotoJuri(file), 'Foto profil diperbarui.');
+  if (url) juri.photo = url;
+}
+
+async function salinNip() {
+  try {
+    await navigator.clipboard.writeText(juri.nip);
+    toast('NIP disalin.', 'success');
+  } catch {
+    toast(`NIP: ${juri.nip}`);
+  }
+}
+
+function infoTte() {
+  info(
+    'Tanda Tangan Elektronik',
+    'Sertifikat TTE BSrE Anda aktif. Setiap nilai final yang Anda kunci otomatis ditandatangani secara elektronik.',
+  );
+}
 </script>
 
 <style scoped>
@@ -138,7 +178,7 @@ const dokumen = [
   flex-shrink: 0;
 }
 
-.profil button {
+:where(.profil) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -147,9 +187,7 @@ const dokumen = [
   cursor: pointer;
 }
 
-.profil h1,
-.profil h2,
-.profil p {
+:where(.profil) h1, :where(.profil) h2, :where(.profil) p {
   margin: 0;
 }
 
@@ -355,6 +393,20 @@ const dokumen = [
   color: #003178;
 }
 
+.profile__photo,
+.profile__nip,
+.chip,
+.stat,
+.doc {
+  cursor: pointer;
+}
+
+.stat:active,
+.doc:active,
+.chip:active {
+  opacity: 0.75;
+}
+
 /* Statistik */
 .stats {
   display: grid;
@@ -543,4 +595,7 @@ const dokumen = [
 .logout ion-icon {
   font-size: 20px;
 }
-</style>
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.doc__btn { min-height: 34px; white-space: nowrap; }
+</style>

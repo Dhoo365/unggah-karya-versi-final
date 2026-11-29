@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(GURU_ROUTES.profil)">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -26,7 +26,7 @@
               <ion-icon :icon="cariAktif ? closeOutline : searchOutline" />
             </button>
 
-            <button class="icon-btn" type="button" aria-label="Bantuan">
+            <button class="icon-btn" type="button" aria-label="Bantuan" @click="bukaBantuan">
               <ion-icon :icon="helpCircleOutline" />
             </button>
           </div>
@@ -169,7 +169,6 @@
 <script setup lang="ts">
 
 import { computed, nextTick, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import {
   IonPage,
@@ -196,7 +195,10 @@ import {
   openOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { ambilUrlDokumen, URL_YOUTUBE_DIKDA } from '../../services/guruService';
+
+const { kembali, bukaBantuan, bukaUrl, jalankan } = useGuruAksi();
 
 const cariAktif = ref(false);
 const query = ref('');
@@ -262,24 +264,33 @@ async function toggleCari() {
   }
 }
 
-function baca() {
-  // TODO: buka buku saku di In-App Viewer
-  console.log('baca buku saku');
+/** Unduh berkas lewat tautan (di HP akan dibuka oleh browser / penampil PDF). */
+function unduhUrl(url: string, namaFile: string) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = namaFile;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.click();
 }
 
-function unduhBuku() {
-  // TODO: unduh PDF buku saku
-  console.log('unduh buku saku');
+async function baca() {
+  const url = await jalankan('Membuka buku saku...', () => ambilUrlDokumen('buku-saku-guru'));
+  if (url) bukaUrl(url);
 }
 
-function unduh(d: { id: number }) {
-  // TODO: unduh dokumen
-  console.log('unduh', d.id);
+async function unduhBuku() {
+  const url = await jalankan('Menyiapkan unduhan...', () => ambilUrlDokumen('buku-saku-guru'));
+  if (url) unduhUrl(url, 'Buku-Saku-Guru-Pembimbing-2025-2026.pdf');
+}
+
+async function unduh(d: { id: number; judul: string }) {
+  const url = await jalankan('Menyiapkan dokumen...', () => ambilUrlDokumen('regulasi', d.id));
+  if (url) unduhUrl(url, `${d.judul}.pdf`);
 }
 
 function bukaYoutube() {
-  // TODO: buka kanal YouTube resmi Dikda Sulut
-  console.log('buka youtube');
+  bukaUrl(URL_YOUTUBE_DIKDA);
 }
 
 </script>
@@ -800,4 +811,8 @@ p {
   color: #747985;
 }
 
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
 </style>

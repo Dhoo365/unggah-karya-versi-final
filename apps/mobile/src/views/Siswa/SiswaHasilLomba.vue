@@ -6,7 +6,7 @@
         <!-- Header -->
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali()">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -17,10 +17,10 @@
           </div>
 
           <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Dokumen">
+            <button class="icon-btn" type="button" aria-label="Dokumen" @click="menuDokumen">
               <ion-icon :icon="documentTextOutline" />
             </button>
-            <button class="icon-btn" type="button" aria-label="Notifikasi">
+            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
             </button>
           </div>
@@ -56,7 +56,7 @@
 
             <div class="profile-card__footer">
               <span>Terverifikasi TTE BSrE Dikda</span>
-              <span class="badge-dapodik">
+              <span class="badge-dapodik" role="button" @click="buka(SISWA_ROUTES.profil)">
                 <ion-icon :icon="checkmarkCircle" />
                 Sinkron Dapodik
               </span>
@@ -104,7 +104,7 @@
           <div class="achievement-list">
 
             <!-- Lomba 1: Juara 1 (Highlight Border Gold) -->
-            <article class="ach-card ach-card--gold">
+            <article v-if="tampil('diumumkan')" class="ach-card ach-card--gold">
               <div class="ach-card__top">
                 <span class="status status-amber">
                   <ion-icon :icon="ribbonOutline" />
@@ -129,7 +129,7 @@
               <div class="ach-card__actions">
                 <button type="button" class="btn-outline" @click="lihatSk('fls2n')">
                   <ion-icon :icon="documentTextOutline" />
-                  Lihat SK Pemena...
+                  Lihat SK
                 </button>
                 <button type="button" class="btn-primary-sm" @click="unduhSertifikat('fls2n')">
                   <ion-icon :icon="cloudDownloadOutline" />
@@ -139,7 +139,7 @@
             </article>
 
             <!-- Lomba 2: Finalis Top 10 -->
-            <article class="ach-card">
+            <article v-if="tampil('diumumkan')" class="ach-card">
               <div class="ach-card__top">
                 <span class="status status-blue">
                   <ion-icon :icon="medalOutline" />
@@ -165,7 +165,7 @@
             </article>
 
             <!-- Lomba 3: Penjurian Tahap 2 -->
-            <article class="ach-card">
+            <article v-if="tampil('penjurian')" class="ach-card">
               <div class="ach-card__top">
                 <span class="status status-amber-light">
                   <ion-icon :icon="timeOutline" />
@@ -187,9 +187,9 @@
                 </div>
               </div>
 
-              <div class="pending-notice">
+              <div class="pending-notice" role="button" @click="ingatkanPengumuman">
                 <ion-icon :icon="hourglassOutline" />
-                <span>Hasil dan sertifikat belum dirilis dewan juri</span>
+                <span>{{ pengingatAktif ? 'Pengingat pengumuman aktif' : 'Hasil dan sertifikat belum dirilis dewan juri' }}</span>
               </div>
             </article>
 
@@ -222,7 +222,7 @@
 
     <!-- Bottom Tab Navigation -->
     <nav class="bottom-nav" aria-label="Navigasi Utama">
-      <button type="button" class="bottom-nav__item" @click="router.push('/unggah-karya')">
+      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.unggah)">
         <span class="bottom-nav__pill">
           <ion-icon :icon="cloudUploadOutline" />
         </span>
@@ -236,7 +236,7 @@
         <small>Karya Saya</small>
       </button>
 
-      <button type="button" class="bottom-nav__item" @click="router.push('/profil')">
+      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.profil)">
         <span class="bottom-nav__pill">
           <ion-icon :icon="personOutline" />
         </span>
@@ -248,7 +248,6 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   arrowBack,
@@ -271,9 +270,14 @@ import {
   personOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
-const filterAktif = ref<'semua' | 'diumumkan' | 'penjurian'>('semua');
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
 
+const { kembali, ganti, buka, bukaNotifikasi, bukaDokumen, pilihMenu, konfirmasi, toast } = useSiswaAksi();
+
+const filterAktif = ref<'semua' | 'diumumkan' | 'penjurian'>('semua');
+const tampil = (status: 'diumumkan' | 'penjurian') => filterAktif.value === 'semua' || filterAktif.value === status;
+
+// TODO: ganti dengan data siswa dari server
 const siswa = {
   nama: 'Kevin Pangkey',
   nisn: '0064821901',
@@ -290,19 +294,42 @@ function inisial(nama: string) {
 }
 
 function lihatSk(id: string) {
-  console.log('Lihat SK:', id);
+  bukaDokumen('sk-pemenang', id);
 }
 
 function unduhSertifikat(id: string) {
-  console.log('Unduh Sertifikat:', id);
+  bukaDokumen('e-sertifikat', id);
 }
 
 function unduhPartisipasi(id: string) {
-  console.log('Unduh Partisipasi:', id);
+  bukaDokumen('sertifikat-partisipasi', id);
 }
 
 function cetakPortofolio() {
-  console.log('Cetak portofolio prestasi resmi (PDF)');
+  bukaDokumen('portofolio');
+}
+
+async function menuDokumen() {
+  const p = await pilihMenu('Dokumen Prestasi', [
+    { text: 'Cetak Portofolio Prestasi (PDF)', value: 'portofolio' },
+    { text: 'Ajukan Validasi Sertifikat Baru', value: 'validasi' },
+  ]);
+  if (p === 'portofolio') cetakPortofolio();
+  else if (p === 'validasi') buka(SISWA_ROUTES.validasi, 'Validasi sertifikat');
+}
+
+const pengingatAktif = ref(false);
+async function ingatkanPengumuman() {
+  if (pengingatAktif.value) return toast('Pengingat sudah aktif.');
+  const ok = await konfirmasi(
+    'Aktifkan pengingat?',
+    'Anda akan mendapat notifikasi saat hasil Olimpiade Sains & Riset Maritim diumumkan.',
+    'Aktifkan',
+  );
+  if (!ok) return;
+  // TODO: simpan pengingat ke server
+  pengingatAktif.value = true;
+  toast('Pengingat pengumuman diaktifkan.', 'success');
 }
 </script>
 
@@ -946,5 +973,12 @@ small {
 .bottom-nav__item--active small {
   font-weight: 800;
 }
+
+.pending-notice,
+.badge-dapodik {
+  cursor: pointer;
+}
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.btn-outline, .btn-primary-sm { white-space: nowrap; }
 </style>
-```[cite: 3]

@@ -13,7 +13,7 @@
               <p class="topbar__subtitle">Portal Penjurian Resmi Dikda Sulut</p>
             </div>
           </div>
-          <button class="topbar__bell" type="button" aria-label="Notifikasi">
+          <button class="topbar__bell" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
             <ion-icon :icon="notificationsOutline" />
             <i class="topbar__dot"></i>
           </button>
@@ -21,7 +21,7 @@
 
         <div class="body">
           <!-- Profil juri -->
-          <section class="profile">
+          <section class="profile" role="button" @click="buka(JURI_ROUTES.profil, 'Profil juri')">
             <div class="profile__top">
               <div class="profile__photo">
                 <img v-if="juri.photo" class="profile__img" :src="juri.photo" :alt="juri.name" />
@@ -42,7 +42,7 @@
           </section>
 
           <!-- Peringatan batas waktu -->
-          <section class="deadline">
+          <section class="deadline" role="button" @click="bukaJadwal">
             <div class="deadline__icon"><ion-icon :icon="alarmOutline" /></div>
             <div class="deadline__text">
               <b class="deadline__title">Batas Penilaian Mendekat</b>
@@ -58,7 +58,7 @@
               <span class="section-head__note section-head__note--blue">Tahun Ajaran 2025/2026</span>
             </div>
             <div class="recap">
-              <div v-for="r in recap" :key="r.label" class="recap__card">
+              <div v-for="r in recap" :key="r.label" class="recap__card" role="button" @click="bukaRekap(r.to)">
                 <div class="recap__head">
                   <ion-icon class="recap__icon" :class="'recap__icon--' + r.tone" :icon="r.icon" />
                   <span class="recap__tag" :class="'recap__tag--' + r.tone">{{ r.tag }}</span>
@@ -73,24 +73,24 @@
           <section>
             <div class="section-head">
               <h2 class="section-head__title">Cabang Lomba Ditugaskan</h2>
-              <span class="section-head__note">2 Aktif</span>
+              <span class="section-head__note">{{ lombas.length }} Aktif</span>
             </div>
             <div class="filters">
               <button
                 v-for="f in filters"
-                :key="f"
+                :key="f.key"
                 class="filters__item"
-                :class="{ 'filters__item--active': active === f }"
+                :class="{ 'filters__item--active': active === f.key }"
                 type="button"
-                @click="active = f"
+                @click="active = f.key"
               >
-                <ion-icon v-if="active === f" :icon="checkmarkOutline" />
-                {{ f }}
+                <ion-icon v-if="active === f.key" :icon="checkmarkOutline" />
+                {{ f.label }}
               </button>
             </div>
           </section>
 
-          <article v-for="l in lombas" :key="l.title" class="lomba">
+          <article v-for="l in tampil" :key="l.title" class="lomba">
             <div class="lomba__top">
               <span class="lomba__tag" :class="'lomba__tag--' + l.tone"><ion-icon :icon="l.tagIcon" /> {{ l.tag }}</span>
               <span class="lomba__status" :class="'lomba__status--' + l.tone"><i></i> {{ l.status }}</span>
@@ -98,7 +98,9 @@
 
             <h3 class="lomba__title">{{ l.title }}</h3>
             <p class="lomba__line lomba__line--blue"><ion-icon :icon="l.lineIcon" /> {{ l.line }}</p>
-            <p class="lomba__line"><ion-icon :icon="documentTextOutline" /> {{ l.doc }}</p>
+            <p class="lomba__line" :class="{ 'lomba__line--link': l.docJenis }" @click="l.docJenis && bukaDokumen(l.docJenis)">
+              <ion-icon :icon="documentTextOutline" /> {{ l.doc }}
+            </p>
 
             <div class="progress">
               <div class="progress__head">
@@ -114,7 +116,7 @@
               </div>
             </div>
 
-            <button class="lomba__cta" type="button">
+            <button class="lomba__cta" type="button" @click="bukaAntrean(l.key)">
               <ion-icon :icon="l.ctaIcon" /> Buka Antrean Karya Peserta
             </button>
           </article>
@@ -129,7 +131,7 @@
             </p>
             <div class="info__foot">
               <span class="info__org">Sekretariat Disdikbud Kota Manado</span>
-              <a class="info__link" href="#">Unduh Panduan Rubrik PDF</a>
+              <a class="info__link" href="#" @click.prevent="bukaDokumen('panduan-rubrik')">Unduh Panduan Rubrik PDF</a>
             </div>
           </section>
         </div>
@@ -141,8 +143,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { ref, computed } from 'vue';
+import { IonPage, IonContent, IonIcon, useIonRouter } from '@ionic/vue';
 import {
   hammerOutline,
   notificationsOutline,
@@ -163,8 +165,12 @@ import {
 } from 'ionicons/icons';
 
 import JuriTabbar from './JuriTabbar.vue';
+import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
 
+const ionRouter = useIonRouter();
+const { bukaNotifikasi, bukaJadwal, bukaDokumen, buka } = useJuriAksi();
 
+// TODO: ganti dengan data profil juri dari server
 const juri = {
   name: 'Dr. Timothy Mumek, S.T., M.T.',
   role: 'Ketua Dewan Juri Kota Manado',
@@ -175,34 +181,45 @@ const juri = {
 };
 
 const recap = [
-  { label: 'Total Karya', value: 24, tag: 'Beban', tone: 'blue', icon: clipboardOutline },
-  { label: 'Selesai', value: 18, tag: '75%', tone: 'green', icon: checkmarkCircleOutline },
-  { label: 'Belum Nilai', value: 6, tag: 'Wajib', tone: 'orange', icon: timeOutline },
+  { label: 'Total Karya', value: 24, tag: 'Beban', tone: 'blue', icon: clipboardOutline, to: JURI_ROUTES.antrean },
+  { label: 'Selesai', value: 18, tag: '75%', tone: 'green', icon: checkmarkCircleOutline, to: JURI_ROUTES.riwayat },
+  { label: 'Belum Nilai', value: 6, tag: 'Wajib', tone: 'orange', icon: timeOutline, to: JURI_ROUTES.antrean },
 ];
-
-const filters = ['Semua Lomba', 'FLS2N Seni Tari', 'FLS2N Vokal Solo'];
-const active = ref(filters[0]);
 
 const lombas = [
   {
+    key: 'tari', filter: 'FLS2N Seni Tari',
     tag: 'FLS2N 2026', tagIcon: ribbonOutline, tone: 'blue', status: 'Penjurian Berlangsung',
     title: 'FLS2N Seni Budaya & Tari Kreasi 2026 – Kota Manado',
     lineIcon: schoolOutline, line: 'Jenjang SMP & SMA Se-Kota Manado',
-    doc: 'SK Kadis No. 420/Disdik-Mdo/2026',
+    doc: 'SK Kadis No. 420/Disdik-Mdo/2026', docJenis: 'sk' as const,
     done: 10, total: 14, left: 'Sisa 4 karya video tari', note: 'Tenggat: 28 Feb', noteTone: 'orange',
     ctaIcon: playCircleOutline,
   },
   {
+    key: 'kriya', filter: 'Kriya & Desain',
     tag: 'Kriya & Desain', tagIcon: colorPaletteOutline, tone: 'amber', status: 'Penjurian Tahap 1',
     title: 'Festival Inovasi Kriya & Desain Kreatif Pelajar Manado',
     lineIcon: constructOutline, line: 'Kategori: SMK Vokasi',
-    doc: 'Rubrik: Estetika, Ergonomi, Portofolio PDF',
+    doc: 'Rubrik: Estetika, Ergonomi, Portofolio PDF', docJenis: 'panduan-rubrik' as const,
     done: 8, total: 10, left: 'Sisa 2 portofolio fisik/desain', note: 'Tersedia Berkas', noteTone: 'green',
     ctaIcon: listOutline,
   },
-] as any[];
+];
+
+const filters = [{ key: 'semua', label: 'Semua Lomba' }, ...lombas.map((l) => ({ key: l.key, label: l.filter }))];
+const active = ref('semua');
+const tampil = computed(() => (active.value === 'semua' ? lombas : lombas.filter((l) => l.key === active.value)));
 
 const percent = (l: { done: number; total: number }) => Math.round((l.done / l.total) * 100);
+
+function bukaAntrean(kategori: string) {
+  ionRouter.navigate(`${JURI_ROUTES.antrean}?lomba=${kategori}`, 'forward', 'push');
+}
+
+function bukaRekap(to: string) {
+  buka(to);
+}
 </script>
 
 <style scoped>
@@ -221,7 +238,7 @@ const percent = (l: { done: number; total: number }) => Math.round((l.done / l.t
   flex-shrink: 0;
 }
 
-.tugas button {
+:where(.tugas) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -230,10 +247,7 @@ const percent = (l: { done: number; total: number }) => Math.round((l.done / l.t
   cursor: pointer;
 }
 
-.tugas h1,
-.tugas h2,
-.tugas h3,
-.tugas p {
+:where(.tugas) h1, :where(.tugas) h2, :where(.tugas) h3, :where(.tugas) p {
   margin: 0;
 }
 
@@ -710,6 +724,23 @@ const percent = (l: { done: number; total: number }) => Math.round((l.done / l.t
   color: #00639a;
 }
 
+.profile,
+.deadline,
+.recap__card,
+.lomba__line--link {
+  cursor: pointer;
+}
+
+.recap__card:active,
+.profile:active {
+  opacity: 0.8;
+}
+
+.lomba__line--link {
+  text-decoration: underline;
+  text-decoration-color: #c3c6d4;
+}
+
 /* Progres */
 .progress {
   padding: 12px;
@@ -857,4 +888,7 @@ const percent = (l: { done: number; total: number }) => Math.round((l.done / l.t
   color: #0d47a1;
   text-decoration: underline;
 }
-</style>
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.filters__item { max-width: none; white-space: nowrap; }
+</style>

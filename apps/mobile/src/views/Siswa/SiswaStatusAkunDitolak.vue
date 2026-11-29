@@ -114,7 +114,6 @@
 </template>
 
 <script setup lang="ts">
-import { useRouter } from 'vue-router';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   bulbOutline,
@@ -128,7 +127,9 @@ import {
   warningOutline,
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+
+const { kembali, ganti, hubungiGuru, konfirmasi } = useSiswaAksi();
 
 // Data contoh; ganti dengan data dari API / store
 const data = {
@@ -162,20 +163,25 @@ const steps = [
   },
 ];
 
-function register() {
-  router.push('/register');
+async function register() {
+  const ok = await konfirmasi(
+    'Daftar ulang akun?',
+    'Pastikan NISN Anda sudah diperbaiki oleh operator sekolah sebelum mendaftar ulang.',
+    'Daftar Ulang',
+  );
+  if (ok) ganti(SISWA_ROUTES.daftar);
 }
 
 function contactTeacher() {
-  // TODO: buka WhatsApp guru pembimbing
+  hubungiGuru();
 }
 
 function toLogin() {
-  router.replace('/login');
+  ganti(SISWA_ROUTES.login);
 }
 
 function goBack() {
-  router.back();
+  kembali(SISWA_ROUTES.login);
 }
 </script>
 

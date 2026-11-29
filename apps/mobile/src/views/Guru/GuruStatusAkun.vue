@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(GURU_ROUTES.login)">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -145,8 +145,7 @@
 
 <script setup lang="ts">
 
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { reactive, ref } from 'vue';
 
 import {
   IonPage,
@@ -169,10 +168,13 @@ import {
   logOutOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { cekStatusAkun, ambilUrlBerkasPengajuan } from '../../services/guruService';
+
+const { kembali, buka, bukaUrl, bukaBantuan, keluar, jalankan, toast } = useGuruAksi();
 
 // TODO: ganti dengan data dari API status pendaftaran
-const pengajuan = {
+const pengajuan = reactive({
   noReg: 'REG-GURU-2025-0194',
   tahap: 'Admin Cabang Dinas Wilayah I',
   antrean: 14,
@@ -180,7 +182,7 @@ const pengajuan = {
   nip: '19740812 199903 2 004',
   sekolah: 'SMA Negeri 1 Manado',
   berkas: { nama: 'SK_Pembimbing_Resmi.pdf', ukuran: '1.2 MB' }
-};
+});
 
 const memuat = ref(false);
 
@@ -189,26 +191,35 @@ async function cekStatus() {
   memuat.value = true;
 
   try {
-    // TODO: panggil API status pendaftaran, lalu perbarui `pengajuan`.
-    // Jika status sudah disetujui, arahkan ke beranda guru.
+    const r = await cekStatusAkun();
+    pengajuan.antrean = r.antrean;
+    pengajuan.tahap = r.tahap;
+
+    if (r.status === 'disetujui') {
+      toast('Akun Anda sudah disetujui. Selamat datang!', 'success');
+      buka(GURU_ROUTES.beranda, 'Beranda guru');
+    } else if (r.status === 'perbaikan') {
+      toast('Verifikator meminta perbaikan berkas.', 'warning');
+      buka(GURU_ROUTES.statusPerbaikan, 'Halaman perbaikan berkas');
+    } else if (r.status === 'ditolak') {
+      buka(GURU_ROUTES.statusDitolak, 'Halaman status pengajuan');
+    } else {
+      toast(`Masih dalam antrean #${r.antrean}. Silakan cek kembali nanti.`);
+    }
+  } catch {
+    toast('Gagal memeriksa status. Periksa koneksi internet Anda.', 'danger');
   } finally {
     memuat.value = false;
   }
 }
 
-function lihatBerkas() {
-  // TODO: buka pratinjau dokumen terlampir
-  console.log('lihat berkas');
+async function lihatBerkas() {
+  const url = await jalankan('Membuka dokumen...', ambilUrlBerkasPengajuan);
+  if (url) bukaUrl(url);
 }
 
 function hubungiHelpdesk() {
-  // TODO: buka kontak helpdesk Cabdin Sulut
-  console.log('hubungi helpdesk');
-}
-
-function keluar() {
-  // TODO: hapus sesi login lalu arahkan ke halaman login
-  console.log('keluar');
+  bukaBantuan();
 }
 
 </script>
@@ -638,6 +649,11 @@ dd {
 .foot small {
   font-size: 11px;
   color: #a7b0bd;
+}
+
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
 }
 
 </style>

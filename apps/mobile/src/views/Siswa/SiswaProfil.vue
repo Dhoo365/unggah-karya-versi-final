@@ -6,7 +6,7 @@
         <!-- Header -->
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Menu">
+            <button class="icon-btn" type="button" aria-label="Menu" @click="bukaMenu">
               <ion-icon :icon="menuOutline" />
             </button>
             <div class="brand__logo-text">
@@ -16,7 +16,7 @@
           </div>
 
           <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Notifikasi">
+            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
             </button>
           </div>
@@ -48,15 +48,15 @@
 
             <!-- Statistik Singkat -->
             <div class="profile-stats">
-              <div class="stat-box">
+              <div class="stat-box" role="button" @click="buka(SISWA_ROUTES.validasi)">
                 <strong>3</strong>
                 <small>Prestasi Kota Terverifikasi</small>
               </div>
-              <div class="stat-box">
+              <div class="stat-box" role="button" @click="ganti(SISWA_ROUTES.hasil)">
                 <strong>2</strong>
                 <small>Karya Diajukan</small>
               </div>
-              <div class="stat-box">
+              <div class="stat-box" role="button" @click="ganti(SISWA_ROUTES.hasil)">
                 <strong>1</strong>
                 <small>Lomba Sedang Diikuti</small>
               </div>
@@ -70,7 +70,7 @@
                 <ion-icon :icon="personOutline" />
                 Akun &amp; Biodata
               </h3>
-              <span class="sync-status">
+              <span class="sync-status" role="button" @click="sinkronDapodik">
                 <ion-icon :icon="syncOutline" />
                 Tersinkron Dapodik
               </span>
@@ -78,7 +78,7 @@
 
             <!-- Card Biodata Dapodik Siswa -->
             <div class="card-detail">
-              <div class="card-detail__top">
+              <div class="card-detail__top" role="button" @click="biodataTerbuka = !biodataTerbuka">
                 <span class="card-detail__tile">
                   <ion-icon :icon="idCardOutline" />
                 </span>
@@ -89,10 +89,10 @@
                   </div>
                   <small>Nama, NISN, Tempat/Tgl Lahir, Nama Ibu Kandung</small>
                 </div>
-                <ion-icon :icon="chevronForwardOutline" class="chevron" />
+                <ion-icon :icon="chevronForwardOutline" class="chevron" :class="{ 'chevron--open': biodataTerbuka }" />
               </div>
 
-              <div class="card-detail__body">
+              <div v-if="biodataTerbuka" class="card-detail__body">
                 <p><strong>Tempat, Tgl Lahir:</strong> Manado, 14 Mei 2009</p>
                 <p><strong>Ibu Kandung:</strong> Maria Sumampouw</p>
                 <div class="verified-badge">
@@ -116,7 +116,7 @@
                   <p class="teacher-name">Dra. Johanis Runtuwene, M.Pd</p>
                   <small>NIP. 197405121999031004 • Pembimbing Prestasi SMPN 1</small>
                 </div>
-                <button type="button" class="chat-btn" aria-label="Chat guru">
+                <button type="button" class="chat-btn" aria-label="Chat guru" @click="hubungiGuru">
                   <ion-icon :icon="chatbubbleEllipsesOutline" />
                 </button>
               </div>
@@ -225,14 +225,14 @@
 
     <!-- Bottom Tab Navigation -->
     <nav class="bottom-nav" aria-label="Navigasi Utama">
-      <button type="button" class="bottom-nav__item" @click="router.push('/unggah-karya')">
+      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.unggah)">
         <span class="bottom-nav__pill">
           <ion-icon :icon="cloudUploadOutline" />
         </span>
         <small>Unggah Karya</small>
       </button>
 
-      <button type="button" class="bottom-nav__item" @click="router.push('/karya-saya')">
+      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.hasil)">
         <span class="bottom-nav__pill">
           <ion-icon :icon="folder" />
         </span>
@@ -250,7 +250,7 @@
 </template>
 
 <script setup lang="ts">
-import { useRouter } from 'vue-router';
+import { ref } from 'vue';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   menuOutline,
@@ -278,30 +278,48 @@ import {
   person
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { cekNisnDapodik } from '../../services/siswaService';
+
+const {
+  bukaMenu, bukaNotifikasi, buka, ganti, bukaDokumen, keluar, hubungiGuru, hubungiOperator, bukaBantuan, pilihMenu, jalankan,
+} = useSiswaAksi();
+
+const biodataTerbuka = ref(true);
+
+async function sinkronDapodik() {
+  await jalankan('Menyinkronkan data Dapodik...', () => cekNisnDapodik('0064821901'), 'Data Dapodik sudah terbaru.');
+}
 
 function bukaSertifikat() {
-  console.log('Buka daftar sertifikat & prestasi');
+  ganti(SISWA_ROUTES.hasil);
 }
 
 function unduhPdf() {
-  console.log('Unduh E-Portofolio PDF');
+  bukaDokumen('portofolio');
 }
 
 function bukaKeamanan() {
-  console.log('Pengaturan keamanan & kata sandi');
+  buka(SISWA_ROUTES.ubahSandi, 'Keamanan akun');
 }
 
-function bukaPusatBantuan() {
-  console.log('Buka pusat bantuan & panduan');
+async function bukaPusatBantuan() {
+  const p = await pilihMenu('Pusat Bantuan & Panduan Siswa', [
+    { text: 'Panduan Unggah Berkas Karya (PDF)', value: 'panduan' },
+    { text: 'Validasi Sertifikat Prestasi', value: 'validasi' },
+    { text: 'Helpdesk Dikda Sulut', value: 'helpdesk' },
+  ]);
+  if (p === 'panduan') bukaDokumen('panduan');
+  else if (p === 'validasi') buka(SISWA_ROUTES.validasi, 'Validasi sertifikat');
+  else if (p === 'helpdesk') bukaBantuan();
 }
 
 function hubungiAdmin() {
-  console.log('Hubungi admin / operator sekolah');
+  hubungiOperator();
 }
 
 function keluarAkun() {
-  console.log('Keluar dari akun SIKARYA');
+  keluar();
 }
 </script>
 
@@ -963,5 +981,19 @@ small {
 
 .bottom-nav__item--active small {
   font-weight: 800;
+}
+
+.stat-box,
+.sync-status,
+.card-detail__top {
+  cursor: pointer;
+}
+
+.chevron {
+  transition: transform 0.2s ease;
+}
+
+.chevron--open {
+  transform: rotate(90deg);
 }
 </style>

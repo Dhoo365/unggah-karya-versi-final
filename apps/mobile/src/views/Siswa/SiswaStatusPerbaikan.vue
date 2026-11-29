@@ -158,7 +158,7 @@
           <div class="ft__inner">
             <button class="cta" type="button" :disabled="sending" @click="submit">
               <ion-icon :icon="paperPlaneOutline" />
-              Kirim Ulang Perbaikan
+              {{ sending ? 'Mengirim...' : 'Kirim Ulang Perbaikan' }}
             </button>
             <button class="ghost" type="button" @click="contactTeacher">
               <ion-icon :icon="helpCircleOutline" />
@@ -173,7 +173,6 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   alertCircleOutline,
@@ -198,7 +197,10 @@ import {
   timerOutline,
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { kirimPerbaikanAkun } from '../../services/siswaService';
+
+const { kembali, ganti, jalankan, konfirmasi, pilihMenu, hubungiGuru, hubungiOperator } = useSiswaAksi();
 
 // Data contoh; ganti dengan data dari API / store
 const data = {
@@ -225,46 +227,72 @@ const form = reactive({
   catatan: 'Sudah saya unggah kartu pelajar yang baru dan kelas disesuaikan.',
 });
 
+// Nama berkas contoh. Berkas asli tersimpan di `berkasBaru` setelah siswa memilih file.
 const file = reactive({ name: 'Scan_KPS_Kevin_Update.jpg', size: '340 KB' });
+const berkasBaru = ref<File | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const fileError = ref('');
 const sending = ref(false);
 
 const MAX_SIZE = 2 * 1024 * 1024;
+const TIPE_OK = ['image/jpeg', 'image/png', 'application/pdf'];
 
 function pickFile() {
   fileInput.value?.click();
 }
 
 function onFile(e: Event) {
-  const f = (e.target as HTMLInputElement).files?.[0];
+  const input = e.target as HTMLInputElement;
+  const f = input.files?.[0];
+  input.value = '';
   if (!f) return;
+  if (!TIPE_OK.includes(f.type)) {
+    fileError.value = 'Format berkas harus JPG, PNG, atau PDF.';
+    return;
+  }
   if (f.size > MAX_SIZE) {
     fileError.value = 'Ukuran file melebihi 2 MB. Pilih file yang lebih kecil.';
     return;
   }
   fileError.value = '';
+  berkasBaru.value = f;
   file.name = f.name;
   file.size = f.size >= 1024 * 1024 ? `${(f.size / 1024 / 1024).toFixed(1)} MB` : `${Math.round(f.size / 1024)} KB`;
 }
 
 async function submit() {
   if (sending.value) return;
+  if (fileError.value) return;
+  const ok = await konfirmasi(
+    'Kirim ulang perbaikan?',
+    `Rombel: ${form.rombel}. Berkas: ${file.name}. Data akan diperiksa ulang oleh verifikator.`,
+    'Kirim',
+  );
+  if (!ok) return;
   sending.value = true;
   try {
-    // TODO: kirim form.rombel, file, form.catatan ke API
-    await new Promise((r) => setTimeout(r, 800));
+    const r = await jalankan(
+      'Mengirim perbaikan...',
+      () => kirimPerbaikanAkun({ rombel: form.rombel, berkas: berkasBaru.value, catatan: form.catatan.trim() }),
+      'Perbaikan terkirim. Menunggu verifikasi ulang.',
+    );
+    if (r) ganti(SISWA_ROUTES.statusMenunggu);
   } finally {
     sending.value = false;
   }
 }
 
-function contactTeacher() {
-  // TODO: buka WhatsApp guru pembimbing
+async function contactTeacher() {
+  const p = await pilihMenu('Bantuan', [
+    { text: `Chat WhatsApp ${data.guru}`, value: 'guru' },
+    { text: 'Hubungi Operator Dapodik Sekolah', value: 'operator' },
+  ]);
+  if (p === 'guru') hubungiGuru();
+  else if (p === 'operator') hubungiOperator();
 }
 
 function goBack() {
-  router.back();
+  kembali(SISWA_ROUTES.login);
 }
 </script>
 

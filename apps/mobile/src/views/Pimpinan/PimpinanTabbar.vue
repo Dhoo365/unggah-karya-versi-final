@@ -37,10 +37,10 @@ const router = useRouter();
 const isActive = (to: string) => (props.active ? props.active === to : route.path === to);
 
 const tabs = [
-  { label: 'Eksekutif', to: '/pimpinan/eksekutif', icon: gridOutline, iconActive: grid },
-  { label: 'Pantau Lomba', to: '/pimpinan/lomba', icon: barChartOutline, iconActive: barChart },
-  { label: 'Prestasi', to: '/pimpinan/prestasi', icon: ribbonOutline, iconActive: ribbon },
-  { label: 'Profil', to: '/pimpinan/profil', icon: personCircleOutline, iconActive: personCircle },
+  { label: 'Eksekutif', to: '/eksekutif', icon: gridOutline, iconActive: grid },
+  { label: 'Pantau Lomba', to: '/pantaulomba', icon: barChartOutline, iconActive: barChart },
+  { label: 'Prestasi', to: '/prestasi', icon: ribbonOutline, iconActive: ribbon },
+  { label: 'Profil', to: '/profilpimpinan', icon: personCircleOutline, iconActive: personCircle },
 ];
 </script>
 
@@ -94,4 +94,4 @@ const tabs = [
 .tabs__item--active .tabs__label {
   font-weight: 700;
 }
-</style>
+</style>

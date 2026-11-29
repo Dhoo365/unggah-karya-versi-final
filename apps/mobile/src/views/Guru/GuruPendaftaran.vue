@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(GURU_ROUTES.login)">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -15,7 +15,7 @@
             </div>
           </div>
 
-          <button class="icon-btn" type="button" aria-label="Bantuan">
+          <button class="icon-btn" type="button" aria-label="Bantuan" @click="bukaBantuan">
             <ion-icon :icon="helpCircleOutline" />
           </button>
         </header>
@@ -73,11 +73,12 @@
                   <button
                     type="button"
                     class="btn-inline"
-                    :disabled="!/^\d{16}$/.test(form.nuptk)"
+                    :class="{ 'btn-inline--ok': nuptkValid }"
+                    :disabled="!/^\d{16}$/.test(form.nuptk) || memvalidasi"
                     @click="validasiDapodik"
                   >
                     <ion-icon :icon="checkmarkCircleOutline" />
-                    Validasi Dapodik
+                    {{ memvalidasi ? 'Memeriksa...' : nuptkValid ? 'Tervalidasi' : 'Validasi Dapodik' }}
                   </button>
                 </div>
                 <p v-if="tampilError('nuptk')" class="error" role="alert">{{ tampilError('nuptk') }}</p>
@@ -349,14 +350,14 @@
               {{ tampilError('setuju') }}
             </p>
 
-            <button type="submit" class="btn-validate">
-              Daftar Sebagai Guru Pembimbing
+            <button type="submit" class="btn-validate" :disabled="mengirim" :aria-busy="mengirim">
+              {{ mengirim ? 'Mengirim Pendaftaran...' : 'Daftar Sebagai Guru Pembimbing' }}
               <ion-icon :icon="arrowForward" />
             </button>
 
             <p v-if="terkirim" class="success" role="status">
               <ion-icon :icon="checkmarkCircle" />
-              Data pendaftaran siap dikirim.
+              Pendaftaran berhasil dikirim. Menunggu verifikasi Cabdin.
             </p>
           </form>
 
@@ -383,7 +384,6 @@
 <script setup lang="ts">
 
 import { computed, nextTick, reactive, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
 
 import {
   IonPage,
@@ -418,7 +418,10 @@ import {
   shieldCheckmarkOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { cekNuptkDapodik, daftarAkunGuru } from '../../services/guruService';
+
+const { kembali, buka, bukaBantuan, konfirmasi, jalankan, toast } = useGuruAksi();
 
 // TODO: ganti dengan daftar resmi Cabang Dinas Wilayah Sulawesi Utara
 const cabangList = [
@@ -446,6 +449,14 @@ const lihat = reactive({ sandi: false, konfirmasi: false });
 const touched = reactive<Record<string, boolean>>({});
 const dicoba = ref(false);
 const terkirim = ref(false);
+const mengirim = ref(false);
+const memvalidasi = ref(false);
+const nuptkValid = ref(false);
+
+// Status "Tervalidasi" hilang jika NUPTK diubah
+watch(() => form.nuptk, () => {
+  nuptkValid.value = false;
+});
 
 /* Hanya angka untuk NUPTK, NIK, dan WhatsApp */
 function hanyaAngka(key: 'nuptk' | 'nik' | 'wa', maks: number) {
@@ -532,9 +543,23 @@ function tampilError(key: string) {
 const valid = computed(() => Object.values(errors.value).every((e) => !e));
 
 /* Aksi */
-function validasiDapodik() {
-  // TODO: cek form.nuptk ke API Dapodik, lalu isi otomatis nama & sekolah jika ditemukan
-  console.log('validasi dapodik');
+async function validasiDapodik() {
+  if (memvalidasi.value) return;
+  memvalidasi.value = true;
+  const data = await jalankan('Memeriksa NUPTK di Dapodik...', () => cekNuptkDapodik(form.nuptk));
+  memvalidasi.value = false;
+
+  if (!data) {
+    nuptkValid.value = false;
+    toast('NUPTK tidak ditemukan di Dapodik. Periksa kembali atau hubungi operator sekolah.', 'danger');
+    return;
+  }
+
+  nuptkValid.value = true;
+  // Isi otomatis jika kolom masih kosong
+  if (!form.nama) form.nama = data.nama;
+  if (!form.sekolah) form.sekolah = data.sekolah;
+  toast(`NUPTK terdaftar atas nama ${data.nama}.`, 'success');
 }
 
 async function kirim() {
@@ -551,14 +576,46 @@ async function kirim() {
     return;
   }
 
-  // TODO: kirim form dan berkas ke API pendaftaran.
+  if (mengirim.value || !berkas.value) return;
+
+  const ok = await konfirmasi(
+    'Kirim pendaftaran?',
+    `Data ${form.nama} akan dikirim ke Tim Verifikator Cabang Dinas untuk diperiksa (estimasi 1–2 hari kerja).`,
+    'Kirim'
+  );
+  if (!ok) return;
+
+  mengirim.value = true;
+  const file = berkas.value;
   // Jangan menulis kata sandi ke console atau log.
+  const r = await jalankan(
+    'Mengirim pendaftaran...',
+    () =>
+      daftarAkunGuru({
+        nuptk: form.nuptk,
+        nik: form.nik,
+        nama: form.nama,
+        cabang: form.cabang,
+        sekolah: form.sekolah,
+        mapel: form.mapel,
+        wa: '+62' + form.wa,
+        email: form.email,
+        sandi: form.sandi,
+        berkas: file
+      }),
+    'Pendaftaran berhasil dikirim.'
+  );
+  mengirim.value = false;
+  if (!r) return;
+
   terkirim.value = true;
+  form.sandi = '';
+  form.konfirmasi = '';
+  buka(GURU_ROUTES.statusMenunggu, 'Halaman status akun');
 }
 
 function keLogin() {
-  // TODO: sesuaikan dengan route halaman login Anda
-  router.push('/login');
+  buka(GURU_ROUTES.login, 'Halaman masuk');
 }
 
 </script>
@@ -1175,6 +1232,20 @@ b {
 .foot span ion-icon {
   font-size: 14px;
   color: #00639a;
+}
+
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+.btn-inline--ok {
+  background: #087443;
+}
+
+.btn-validate:disabled {
+  opacity: .7;
+  cursor: progress;
 }
 
 </style>

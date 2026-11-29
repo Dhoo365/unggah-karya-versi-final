@@ -11,7 +11,7 @@
             <strong>SIKARYA Dikda Sulut</strong>
             <span>Provinsi Sulawesi Utara</span>
           </div>
-          <button class="icon-btn icon-btn--right" type="button" aria-label="Bantuan">
+          <button class="icon-btn icon-btn--right" type="button" aria-label="Bantuan" @click="bukaBantuan">
             <ion-icon :icon="headsetOutline" />
           </button>
         </header>
@@ -61,14 +61,14 @@
         <section class="card otp">
           <div class="otp__head">
             <h2><ion-icon :icon="gridOutline" /> Masukkan 6 Digit Kode OTP</h2>
-            <span class="otp__valid"><ion-icon :icon="timeOutline" /> Masa Berlaku</span>
+            <span class="otp__valid"><ion-icon :icon="timeOutline" /> Berlaku 5 menit</span>
           </div>
 
           <div class="otp__boxes" @paste.prevent="onPaste">
             <input
               v-for="(_, i) in digits"
               :key="i"
-              :ref="(el) => setRef(el, i)"
+              :ref="(el: unknown) => setRef(el, i)"
               v-model="digits[i]"
               class="otp__box"
               :class="{ 'otp__box--filled': digits[i] }"
@@ -117,8 +117,8 @@
         </section>
 
         <!-- Actions -->
-        <button class="cta" type="button" :disabled="!complete" @click="verify">
-          Verifikasi &amp; Masuk ke Beranda
+        <button class="cta" type="button" :disabled="!complete || memverifikasi" @click="verify">
+          {{ memverifikasi ? 'Memverifikasi...' : 'Verifikasi & Masuk ke Beranda' }}
           <ion-icon :icon="arrowForwardOutline" />
         </button>
 
@@ -127,7 +127,7 @@
             <ion-icon :icon="openOutline" />
             Buka Gmail Siswa
           </button>
-          <button type="button" class="ghost">
+          <button type="button" class="ghost" @click="hubungiOperator">
             <ion-icon :icon="helpCircleOutline" />
             Bantuan Dapodik
           </button>
@@ -146,9 +146,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { computed, onBeforeUnmount, reactive, ref } from 'vue';
+import { IonPage, IonContent, IonIcon, onIonViewDidEnter } from '@ionic/vue';
 import {
   arrowBackOutline,
   arrowForwardOutline,
@@ -168,16 +167,26 @@ import {
   timeOutline,
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { verifikasiOtp, kirimUlangOtp } from '../../services/siswaService';
 
-// Data contoh; ganti dengan data hasil registrasi
-const student = {
+const { kembali, ganti, bukaUrl, jalankan, konfirmasi, bukaBantuan, hubungiOperator, rayakan } = useSiswaAksi();
+
+/** Sembunyikan sebagian nomor WhatsApp, mis. +62 812-44••-8921. */
+function samarkanWa(wa: string) {
+  const d = wa.replace(/\D/g, '');
+  if (d.length < 8) return wa;
+  return `+${d.slice(0, 2)} ${d.slice(2, 5)}-${d.slice(5, 7)}••-${d.slice(-4)}`;
+}
+
+// Data contoh; diganti otomatis oleh data dari halaman pendaftaran (sessionStorage)
+const student = reactive({
   nama: 'Christian Tatengkeng',
   nisn: '0064829102',
   sekolah: 'SMAN 1 Manado',
   email: 'c.tatengkeng@gmail.com',
   wa: '+62 812-44••-8921',
-};
+});
 
 const steps = [
   {
@@ -201,6 +210,7 @@ const steps = [
 const LENGTH = 6;
 const digits = ref<string[]>(Array(LENGTH).fill(''));
 const inputs: (HTMLInputElement | null)[] = [];
+const memverifikasi = ref(false);
 
 const complete = computed(() => digits.value.every((d) => d !== ''));
 
@@ -216,6 +226,7 @@ function onInput(i: number) {
   const clean = digits.value[i].replace(/\D/g, '').slice(-1);
   digits.value[i] = clean;
   if (clean && i < LENGTH - 1) focusAt(i + 1);
+  if (complete.value) verify(); // otomatis verifikasi saat digit terakhir diisi
 }
 
 function onKeydown(e: KeyboardEvent, i: number) {
@@ -226,14 +237,17 @@ function onKeydown(e: KeyboardEvent, i: number) {
     focusAt(i - 1);
   } else if (e.key === 'ArrowRight') {
     focusAt(i + 1);
+  } else if (e.key === 'Enter') {
+    verify();
   }
 }
 
-function onPaste(e: ClipboardEvent) {
-  const text = (e.clipboardData?.getData('text') ?? '').replace(/\D/g, '').slice(0, LENGTH);
+function onPaste(e: Event) {
+  const text = ((e as ClipboardEvent).clipboardData?.getData('text') ?? '').replace(/\D/g, '').slice(0, LENGTH);
   if (!text) return;
   text.split('').forEach((c, i) => (digits.value[i] = c));
   focusAt(Math.min(text.length, LENGTH - 1));
+  if (complete.value) verify();
 }
 
 /* ---------- Timer ---------- */
@@ -256,38 +270,59 @@ function startTimer() {
   }, 1000);
 }
 
-onMounted(() => {
+onIonViewDidEnter(() => {
+  try {
+    const d = JSON.parse(sessionStorage.getItem('sikarya_daftar') ?? 'null');
+    if (d) Object.assign(student, { nama: d.nama, nisn: d.nisn, sekolah: d.sekolah, email: d.email, wa: samarkanWa(d.wa) });
+  } catch {
+    /* abaikan */
+  }
+  digits.value = Array(LENGTH).fill('');
   startTimer();
   focusAt(0);
 });
 onBeforeUnmount(() => timer && clearInterval(timer));
 
 /* ---------- Actions ---------- */
-function resend() {
+async function resend() {
   if (remaining.value > 0) return;
+  const r = await jalankan('Mengirim ulang kode...', () => kirimUlangOtp('whatsapp'), 'Kode baru dikirim via WhatsApp.', { rayakan: false });
+  if (!r) return;
   digits.value = Array(LENGTH).fill('');
   startTimer();
   focusAt(0);
-  // TODO: panggil API kirim ulang OTP via WhatsApp
 }
 
-function changeContact() {
-  router.back();
+async function changeContact() {
+  const ok = await konfirmasi('Ganti Email / No. HP?', 'Anda akan kembali ke formulir pendaftaran untuk memperbaiki kontak.', 'Ganti');
+  if (ok) kembali(SISWA_ROUTES.daftar);
 }
 
-function verify() {
-  if (!complete.value) return;
+async function verify() {
+  if (!complete.value || memverifikasi.value) return;
   const code = digits.value.join('');
-  // TODO: kirim `code` ke API verifikasi, lalu arahkan ke beranda
-  console.log('OTP:', code);
+  memverifikasi.value = true;
+  try {
+    const r = await jalankan('Memverifikasi kode...', () => verifikasiOtp(code));
+    if (!r) {
+      digits.value = Array(LENGTH).fill('');
+      focusAt(0);
+      return;
+    }
+    rayakan('Akun Terverifikasi!', 'Tinggal menunggu persetujuan guru pembimbing.');
+    // Setelah OTP valid, akun masih harus disetujui guru pembimbing
+    ganti(SISWA_ROUTES.statusMenunggu);
+  } finally {
+    memverifikasi.value = false;
+  }
 }
 
 function openMail() {
-  window.open('https://mail.google.com', '_blank');
+  bukaUrl('https://mail.google.com');
 }
 
 function goBack() {
-  router.back();
+  kembali(SISWA_ROUTES.daftar);
 }
 </script>
 

@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(GURU_ROUTES.siswa)">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -15,7 +15,7 @@
             </div>
           </div>
 
-          <button class="icon-btn" type="button" aria-label="Menu lainnya">
+          <button class="icon-btn" type="button" aria-label="Menu lainnya" @click="menuLainnya">
             <ion-icon :icon="ellipsisVertical" />
           </button>
         </header>
@@ -198,9 +198,9 @@
 
           <!-- Aksi -->
           <div class="actions">
-            <button type="button" class="btn-validate" @click="cetakRekap">
+            <button type="button" class="btn-validate" :disabled="mencetak" :aria-busy="mencetak" @click="cetakRekap">
               <ion-icon :icon="documentsOutline" />
-              Cetak Rekap Portofolio (PDF)
+              {{ mencetak ? 'Menyiapkan PDF...' : 'Cetak Rekap Portofolio (PDF)' }}
             </button>
 
             <button type="button" class="btn-outline btn-outline--block" @click="kembaliKeDaftar">
@@ -219,7 +219,7 @@
 <script setup lang="ts">
 
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 
 import {
   IonPage,
@@ -245,15 +245,20 @@ import {
   documentsOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { ambilUrlSertifikatSiswa, cetakRekapPortofolio } from '../../services/guruService';
+
+const route = useRoute();
+const { kembali, buka, bukaUrl, jalankan, pilihMenu, info, bagikan } = useGuruAksi();
 
 const tab = ref<'karya' | 'audit'>('karya');
 
-// TODO: ganti dengan data siswa dari API
+// NISN dari URL: /guru/siswa/:nisn/riwayat
+// TODO: ambil data siswa dari database berdasarkan NISN ini
 const siswa = {
   nama: 'Andi Pratama',
   status: 'Aktif',
-  nisn: '123456',
+  nisn: String(route.params.nisn ?? route.query.nisn ?? '123456'),
   kelas: 'IX-A',
   peminatan: 'Peminatan Seni Kriya & Riset Vokasi'
 };
@@ -320,24 +325,49 @@ const log = [
   }
 ];
 
-function lihatDetail(l: { id: number }) {
-  // TODO: buka halaman detail submisi
-  console.log('detail submisi', l.id);
+const mencetak = ref(false);
+
+function lihatDetail(l: (typeof lomba)[number]) {
+  info(
+    'Detail Submisi',
+    `${l.judul} • ${l.kompetisi}. Status: ${l.label}. Tanggal submisi: ${l.tanggal}. ` +
+      `Skor sementara: ${l.skor}/100.` +
+      (l.catatan ? ` Catatan: ${l.catatan}` : '')
+  );
 }
 
-function unduhSertifikat(l: { id: number }) {
-  // TODO: unduh e-sertifikat
-  console.log('unduh e-sertifikat', l.id);
+async function unduhSertifikat(l: { id: number }) {
+  const url = await jalankan('Menyiapkan e-sertifikat...', () => ambilUrlSertifikatSiswa(l.id));
+  if (url) bukaUrl(url);
 }
 
-function cetakRekap() {
-  // TODO: buat dan unduh rekap portofolio PDF
-  console.log('cetak rekap');
+async function cetakRekap() {
+  if (mencetak.value) return;
+  mencetak.value = true;
+  const url = await jalankan('Membuat rekap portofolio...', () => cetakRekapPortofolio(siswa.nisn), 'Rekap portofolio siap.');
+  mencetak.value = false;
+  if (url) bukaUrl(url);
 }
 
 function kembaliKeDaftar() {
-  // TODO: sesuaikan dengan route daftar siswa Anda
-  router.push('/guru/data-siswa');
+  kembali(GURU_ROUTES.siswa);
+}
+
+async function menuLainnya() {
+  const p = await pilihMenu(siswa.nama, [
+    { text: 'Kelola Status Siswa', value: 'status' },
+    { text: 'Unggah Karya untuk Siswa Ini', value: 'unggah' },
+    { text: 'Cetak Rekap Portofolio (PDF)', value: 'cetak' },
+    { text: 'Bagikan Ringkasan', value: 'bagikan' },
+  ]);
+  if (p === 'status') buka(GURU_ROUTES.kelolaStatus(siswa.nisn), 'Halaman Kelola Status');
+  else if (p === 'unggah') buka(`${GURU_ROUTES.unggahKarya}?nisn=${siswa.nisn}`, 'Halaman Unggah Karya');
+  else if (p === 'cetak') cetakRekap();
+  else if (p === 'bagikan')
+    bagikan(
+      `Portofolio ${siswa.nama}`,
+      `${siswa.nama} (Kelas ${siswa.kelas}) • ${statistik.value.diikuti} lomba diikuti, ${statistik.value.juara} juara.`
+    );
 }
 
 </script>
@@ -982,4 +1012,17 @@ ol {
   outline-offset: 2px;
 }
 
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+.btn-validate:disabled {
+  opacity: .7;
+  cursor: progress;
+}
+
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.btn-gold { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 </style>

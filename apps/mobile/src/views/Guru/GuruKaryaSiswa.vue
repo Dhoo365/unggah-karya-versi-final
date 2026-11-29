@@ -3,7 +3,7 @@
     <ion-header class="ion-no-border">
       <ion-toolbar class="topbar">
         <ion-buttons slot="start">
-          <ion-button @click="router.back()" aria-label="Kembali">
+          <ion-button aria-label="Kembali" @click="kembali()">
             <ion-icon slot="icon-only" :icon="arrowBack" />
           </ion-button>
         </ion-buttons>
@@ -12,8 +12,8 @@
           <p>SMP Negeri 1 Manado <i class="dot" /> Dikda Sulut</p>
         </div>
         <ion-buttons slot="end">
-          <ion-button aria-label="Filter"><ion-icon slot="icon-only" :icon="optionsOutline" /></ion-button>
-          <ion-button aria-label="Notifikasi" class="bell">
+          <ion-button aria-label="Filter" @click="pilihFilter"><ion-icon slot="icon-only" :icon="optionsOutline" /></ion-button>
+          <ion-button aria-label="Notifikasi" class="bell" @click="bukaNotifikasi">
             <ion-icon slot="icon-only" :icon="notificationsOutline" />
             <span class="bell__dot" />
           </ion-button>
@@ -22,6 +22,10 @@
     </ion-header>
 
     <ion-content :fullscreen="true" class="page">
+      <ion-refresher slot="fixed" @ionRefresh="muatUlang">
+        <ion-refresher-content />
+      </ion-refresher>
+
       <div class="wrap">
         <!-- Periode -->
         <section class="period">
@@ -65,74 +69,80 @@
         </div>
 
         <!-- Daftar karya -->
-        <article
-          v-for="k in filtered"
-          :key="k.id"
-          class="card"
-          :class="{ 'card--revisi': k.status === 'revisi' }"
-        >
-          <!-- Status -->
-          <div class="card__status">
-            <span class="pill" :class="'pill--' + k.status">
-              <ion-icon :icon="statusIcon[k.status]" /> {{ statusLabel[k.status] }}
-            </span>
-            <span v-if="k.status === 'menunggu'" class="date"><ion-icon :icon="timeOutline" /> {{ k.tanggal }}</span>
-            <span v-if="k.status === 'revisi'" class="deadline">Batas: {{ k.batas }}</span>
-          </div>
-
-          <!-- Judul + skor -->
-          <div class="card__title">
-            <h3>{{ k.judul }}</h3>
-            <div v-if="k.skor" class="score">
-              <small>SKOR</small>
-              <b>{{ k.skor }}<span>/100</span></b>
+        <TransitionGroup name="list">
+          <article
+            v-for="k in filtered"
+            :key="k.id"
+            class="card"
+            :class="{ 'card--revisi': k.status === 'revisi' }"
+          >
+            <!-- Status -->
+            <div class="card__status">
+              <span class="pill" :class="'pill--' + k.status">
+                <ion-icon :icon="statusIcon[k.status]" /> {{ statusLabel[k.status] }}
+              </span>
+              <span v-if="k.status === 'menunggu'" class="date"><ion-icon :icon="timeOutline" /> {{ k.tanggal }}</span>
+              <span v-if="k.status === 'revisi'" class="deadline">Batas: {{ k.batas }}</span>
             </div>
-          </div>
 
-          <p class="meta"><ion-icon :icon="personOutline" /> {{ k.siswa }} <i class="dot dot--gray" /> Kelas {{ k.kelas }}</p>
-          <p class="meta meta--muted"><ion-icon :icon="k.kategoriIcon" /> {{ k.kategori }}</p>
-
-          <!-- Menunggu -->
-          <template v-if="k.status === 'menunggu'">
-            <div class="file">
-              <ion-icon :icon="attachOutline" />
-              <span class="file__name">{{ k.file }}</span>
-              <span class="file__size">{{ k.ukuran }}</span>
-            </div>
-            <div class="btnrow">
-              <button class="btn-soft"><ion-icon :icon="eyeOutline" /> Lihat Berkas</button>
-              <button class="btn-outline"><ion-icon :icon="closeCircleOutline" /> Tarik / Batalkan</button>
-            </div>
-          </template>
-
-          <!-- Revisi -->
-          <template v-else-if="k.status === 'revisi'">
-            <div class="alert" role="alert">
-              <ion-icon :icon="warningOutline" />
-              <div>
-                <b>Alasan Penolakan Dispen:</b>
-                <p>"{{ k.alasan }}"</p>
+            <!-- Judul + skor -->
+            <div class="card__title">
+              <h3>{{ k.judul }}</h3>
+              <div v-if="k.skor" class="score">
+                <small>SKOR</small>
+                <b>{{ k.skor }}<span>/100</span></b>
               </div>
             </div>
-            <button class="btn-red"><ion-icon :icon="documentAttachOutline" /> Perbaiki &amp; Upload Ulang Berkas</button>
-            <a class="link"><ion-icon :icon="chatboxEllipsesOutline" /> Detail Catatan Juri &amp; Evaluasi</a>
-          </template>
 
-          <!-- Dinilai -->
-          <template v-else>
-            <div class="progress">
-              <div class="progress__top">
-                <span>Progres Penilaian: {{ k.juriSelesai }} dari {{ k.juriTotal }} Juri Selesai</span>
-                <b>{{ Math.round((k.juriSelesai! / k.juriTotal!) * 100) }}%</b>
+            <p class="meta"><ion-icon :icon="personOutline" /> {{ k.siswa }} <i class="dot dot--gray" /> Kelas {{ k.kelas }}</p>
+            <p class="meta meta--muted"><ion-icon :icon="k.kategoriIcon" /> {{ k.kategori }}</p>
+
+            <!-- Menunggu -->
+            <template v-if="k.status === 'menunggu'">
+              <div class="file">
+                <ion-icon :icon="attachOutline" />
+                <span class="file__name">{{ k.file }}</span>
+                <span class="file__size">{{ k.ukuran }}</span>
               </div>
-              <div class="progress__bar"><i :style="{ width: (k.juriSelesai! / k.juriTotal!) * 100 + '%' }" /></div>
-            </div>
-            <div class="btnrow btnrow--rubrik">
-              <button class="btn-gray"><ion-icon :icon="statsChartOutline" /> Rubrik Penilaian</button>
-              <button class="btn-share" aria-label="Bagikan"><ion-icon :icon="shareSocialOutline" /></button>
-            </div>
-          </template>
-        </article>
+              <div class="btnrow">
+                <button class="btn-soft" @click="lihatBerkas(k)"><ion-icon :icon="eyeOutline" /> Lihat Berkas</button>
+                <button class="btn-outline" @click="tarik(k)"><ion-icon :icon="closeCircleOutline" /> Tarik / Batalkan</button>
+              </div>
+            </template>
+
+            <!-- Revisi -->
+            <template v-else-if="k.status === 'revisi'">
+              <div class="alert" role="alert">
+                <ion-icon :icon="warningOutline" />
+                <div>
+                  <b>Alasan Penolakan Dispen:</b>
+                  <p>"{{ k.alasan }}"</p>
+                </div>
+              </div>
+              <button class="btn-red" @click="uploadUlang(k)">
+                <ion-icon :icon="documentAttachOutline" /> Perbaiki &amp; Upload Ulang Berkas
+              </button>
+              <a class="link" role="button" tabindex="0" @click="catatanJuri(k)" @keydown.enter="catatanJuri(k)">
+                <ion-icon :icon="chatboxEllipsesOutline" /> Detail Catatan Juri &amp; Evaluasi
+              </a>
+            </template>
+
+            <!-- Dinilai -->
+            <template v-else>
+              <div class="progress">
+                <div class="progress__top">
+                  <span>Progres Penilaian: {{ k.juriSelesai }} dari {{ k.juriTotal }} Juri Selesai</span>
+                  <b>{{ persen(k) }}%</b>
+                </div>
+                <div class="progress__bar"><i :style="{ width: persen(k) + '%' }" /></div>
+              </div>
+              <div class="btnrow btnrow--rubrik">
+                <button class="btn-gray" @click="rubrik(k)"><ion-icon :icon="statsChartOutline" /> Rubrik Penilaian</button>
+                <button class="btn-share" aria-label="Bagikan" @click="bagikanKarya(k)"><ion-icon :icon="shareSocialOutline" /></button>
+              </div>
+            </template>
+          </article>
+        </TransitionGroup>
 
         <p v-if="!filtered.length" class="empty">Belum ada karya pada kategori ini.</p>
 
@@ -148,21 +158,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { IonPage, IonHeader, IonToolbar, IonContent, IonButtons, IonButton, IonIcon } from '@ionic/vue';
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import {
+  IonPage, IonHeader, IonToolbar, IonContent, IonButtons, IonButton, IonIcon,
+  IonRefresher, IonRefresherContent,
+} from '@ionic/vue';
 import {
   arrowBack, optionsOutline, notificationsOutline, businessOutline, cloudUploadOutline,
   addCircleOutline, timeOutline, personOutline, attachOutline, eyeOutline, closeCircleOutline,
   warningOutline, documentAttachOutline, chatboxEllipsesOutline, statsChartOutline,
   shareSocialOutline, informationCircleOutline, filmOutline, hardwareChipOutline,
-  colorPaletteOutline, alertCircle, checkmarkCircle, paperPlane,
+  colorPaletteOutline, alertCircle, checkmarkCircle, paperPlane, documentTextOutline,
 } from 'ionicons/icons';
 import GuruTabbar from './GuruTabbar.vue';
-// Sesuaikan path jika struktur folder berbeda
-
+import { useGuruAksi } from '../../composables/useGuruAksi';
+import { tarikKarya, unggahUlangBerkas, ambilUrlBerkas } from '../../services/guruService';
 
 type Status = 'menunggu' | 'revisi' | 'dinilai';
+type Filter = 'semua' | 'menunggu' | 'revisi' | 'diterima';
 
 interface Karya {
   id: number;
@@ -177,12 +191,16 @@ interface Karya {
   file?: string;
   ukuran?: string;
   alasan?: string;
+  catatanJuri?: string;
   skor?: number;
   juriSelesai?: number;
   juriTotal?: number;
 }
 
-const router = useRouter();
+const route = useRoute();
+const {
+  kembali, bukaNotifikasi, konfirmasi, jalankan, pilihBerkas, pilihMenu, info, bukaUrl, bagikan, uploadKaryaBaru,
+} = useGuruAksi();
 
 const statusLabel: Record<Status, string> = {
   menunggu: 'Diajukan → Menunggu Verifikasi Dispen',
@@ -195,6 +213,7 @@ const statusIcon: Record<Status, string> = {
   dinilai: checkmarkCircle,
 };
 
+// TODO: ambil daftar karya dari database
 const karya = ref<Karya[]>([
   {
     id: 1, status: 'menunggu', judul: 'Video Animasi Edukasi Bahari Bunaken',
@@ -207,6 +226,7 @@ const karya = ref<Karya[]>([
     siswa: 'Andi Pratama', kelas: 'IX-A', kategori: 'LKS Karya Teknologi & Inovasi',
     kategoriIcon: hardwareChipOutline, batas: '18 Jun 2026',
     alasan: 'Surat pernyataan orisinalitas belum dibubuhi meterai Rp10.000 dan tanda tangan Kepala Sekolah.',
+    catatanJuri: 'Konsep robot sudah baik. Lengkapi dokumen legalitas, lalu unggah ulang dalam format PDF.',
   },
   {
     id: 3, status: 'dinilai', judul: 'Kriya Anyam Bambu Khas Minahasa',
@@ -215,27 +235,129 @@ const karya = ref<Karya[]>([
   },
 ]);
 
-const filter = ref<'semua' | 'menunggu' | 'diterima'>('semua');
-const filters = [
-  { key: 'semua', label: 'Semua', count: 35 },
-  { key: 'menunggu', label: 'Menunggu Verifikasi', count: 8 },
-  { key: 'diterima', label: 'Diterima / Lolos', count: 19 },
-] as const;
+/* ---------- Filter ---------- */
 
-const filtered = computed(() => {
-  if (filter.value === 'semua') return karya.value;
-  if (filter.value === 'menunggu') return karya.value.filter((k) => k.status === 'menunggu');
-  return karya.value.filter((k) => k.status === 'dinilai');
-});
+const FILTER_VALID: Filter[] = ['semua', 'menunggu', 'revisi', 'diterima'];
+const filter = ref<Filter>('semua');
 
-function uploadBaru() {
-  // TODO: arahkan ke halaman/form upload karya
-  console.log('upload karya baru');
+// Filter awal bisa dikirim dari Beranda: /guru/karya?status=menunggu
+watch(
+  () => route.query.status,
+  (s) => {
+    if (FILTER_VALID.includes(s as Filter)) filter.value = s as Filter;
+  },
+  { immediate: true },
+);
+
+const cocok = (k: Karya, f: Filter) =>
+  f === 'semua' || (f === 'diterima' ? k.status === 'dinilai' : k.status === f);
+
+const filters = computed(() =>
+  ([
+    { key: 'semua', label: 'Semua' },
+    { key: 'menunggu', label: 'Menunggu Verifikasi' },
+    { key: 'revisi', label: 'Perlu Revisi' },
+    { key: 'diterima', label: 'Diterima / Lolos' },
+  ] as { key: Filter; label: string }[]).map((f) => ({ ...f, count: karya.value.filter((k) => cocok(k, f.key)).length })),
+);
+
+const filtered = computed(() => karya.value.filter((k) => cocok(k, filter.value)));
+
+async function pilihFilter() {
+  const p = await pilihMenu(
+    'Tampilkan Karya',
+    filters.value.map((f) => ({ text: `${f.label} (${f.count})`, value: f.key })),
+  );
+  if (p) filter.value = p as Filter;
+}
+
+async function muatUlang(ev: CustomEvent) {
+  // TODO: muat ulang daftar karya dari database
+  await new Promise((r) => setTimeout(r, 600));
+  (ev.target as HTMLIonRefresherElement).complete();
+}
+
+/* ---------- Aksi kartu ---------- */
+
+const persen = (k: Karya) => Math.round(((k.juriSelesai ?? 0) / (k.juriTotal || 1)) * 100);
+
+const hariIni = () => new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const ukuranMB = (f: File) => `${(f.size / 1024 / 1024).toFixed(1)} MB`;
+
+async function uploadBaru() {
+  await uploadKaryaBaru((d) => {
+    karya.value.unshift({
+      id: Date.now(),
+      status: 'menunggu',
+      judul: d.judul,
+      siswa: d.nisn, // TODO: tampilkan nama siswa dari respons database
+      kelas: '-',
+      kategori: d.kategori,
+      kategoriIcon: documentTextOutline,
+      tanggal: hariIni(),
+      file: d.file.name,
+      ukuran: ukuranMB(d.file),
+    });
+    filter.value = 'menunggu';
+  });
+}
+
+async function lihatBerkas(k: Karya) {
+  const url = await jalankan('Membuka berkas...', () => ambilUrlBerkas(k.id));
+  if (url) bukaUrl(url);
+}
+
+async function tarik(k: Karya) {
+  const ok = await konfirmasi(
+    'Tarik pengajuan karya?',
+    `"${k.judul}" akan dibatalkan dari antrean verifikasi Dispen. Tindakan ini tidak bisa dibatalkan.`,
+    'Tarik Karya',
+    true,
+  );
+  if (!ok) return;
+  const r = await jalankan('Menarik karya...', () => tarikKarya(k.id), 'Pengajuan karya ditarik.');
+  if (r) karya.value = karya.value.filter((x) => x.id !== k.id);
+}
+
+async function uploadUlang(k: Karya) {
+  const file = await pilihBerkas('application/pdf,video/mp4,application/zip,.zip', 500);
+  if (!file) return;
+  const r = await jalankan('Mengunggah berkas perbaikan...', () => unggahUlangBerkas(k.id, file), 'Berkas perbaikan terkirim.');
+  if (!r) return;
+  Object.assign(k, {
+    status: 'menunggu' as Status,
+    tanggal: hariIni(),
+    file: file.name,
+    ukuran: ukuranMB(file),
+    alasan: undefined,
+    batas: undefined,
+  });
+}
+
+function catatanJuri(k: Karya) {
+  info('Catatan Juri & Evaluasi', `${k.alasan ?? ''} ${k.catatanJuri ?? 'Belum ada catatan tambahan dari juri.'}`);
+}
+
+function rubrik(k: Karya) {
+  info(
+    'Rubrik Penilaian',
+    `Skor sementara: ${k.skor ?? '-'}/100. ` +
+      `Penilaian: ${k.juriSelesai} dari ${k.juriTotal} juri selesai (${persen(k)}%). ` +
+      'Rincian rubrik per kriteria akan tampil setelah semua juri selesai menilai.',
+  );
+}
+
+function bagikanKarya(k: Karya) {
+  bagikan(k.judul, `${k.siswa} (Kelas ${k.kelas}) • ${k.kategori} • Skor ${k.skor ?? '-'}/100`);
 }
 </script>
 
 <style scoped>
-ion-page {
+/* IonPage dirender sebagai <div class="ion-page">, jadi selector-nya harus .ion-page */
+.ion-page {
+  color: var(--ink);
+  color-scheme: light;
   --navy: #0b2f7a;
   --green: #0f9d6b;
   --green-bg: #dcf5ea;
@@ -345,4 +467,21 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--navy); outline-
 .empty { margin: 18px 0; text-align: center; font-size: 13px; color: var(--muted); }
 .note { display: flex; gap: 8px; margin: 16px 2px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #e9eef6; font-size: 12px; line-height: 1.5; color: #475569; }
 .note ion-icon { flex: none; font-size: 16px; margin-top: 1px; color: #3b6fb6; }
+
+/* ---------- Tambahan: tombol interaktif ---------- */
+.btnrow button:active,
+.btn-red:active,
+.hero__btn:active,
+.chip:active {
+  transform: scale(0.98);
+}
+.list-enter-active,
+.list-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.list-enter-from,
+.list-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
 </style>

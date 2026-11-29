@@ -11,8 +11,8 @@
             </div>
           </div>
           <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Notifikasi"><ion-icon :icon="notificationsOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Pengaturan"><ion-icon :icon="settingsOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi"><ion-icon :icon="notificationsOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Pengaturan" @click="pengaturan"><ion-icon :icon="settingsOutline" /></button>
           </div>
         </header>
 
@@ -37,19 +37,22 @@
           <section class="card">
             <div class="category__head">
               <span class="category__label">Kategori &amp; Cabang Terpilih</span>
-              <span class="badge badge--green"><ion-icon :icon="lockClosedOutline" /> Rubrik Terkunci &amp; Aktif</span>
+              <span class="badge" :class="terkunci ? 'badge--green' : 'badge--amber'">
+                <ion-icon :icon="terkunci ? lockClosedOutline : lockOpenOutline" />
+                {{ terkunci ? 'Rubrik Terkunci & Aktif' : 'Mode Edit (Belum Dikunci)' }}
+              </span>
             </div>
-            <button class="category__select" type="button">
+            <button class="category__select" type="button" @click="gantiLomba">
               <span class="category__trophy"><ion-icon :icon="trophyOutline" /></span>
               <span class="category__info">
-                <b class="category__name">FLS2N Seni Budaya &amp; Tari Kreasi 2026 – Kota Manado</b>
-                <small class="category__level">Jenjang SMA / SMK Se-Kota Manado (Babak Final)</small>
+                <b class="category__name">{{ lomba.nama }}</b>
+                <small class="category__level">{{ lomba.jenjang }}</small>
               </span>
               <ion-icon class="category__chevron" :icon="chevronExpandOutline" />
             </button>
             <div class="category__foot">
-              <span class="category__stat"><ion-icon :icon="hammerOutline" /> 3 Juri Terverifikasi</span>
-              <span class="category__stat"><ion-icon :icon="peopleOutline" /> 28 Peserta Finalis</span>
+              <span class="category__stat"><ion-icon :icon="hammerOutline" /> {{ lomba.juri }} Juri Terverifikasi</span>
+              <span class="category__stat"><ion-icon :icon="peopleOutline" /> {{ lomba.peserta }} Peserta Finalis</span>
             </div>
           </section>
 
@@ -57,7 +60,11 @@
           <section class="card">
             <div class="weight__head">
               <h2 class="weight__title">Akumulasi Bobot Kriteria</h2>
-              <span class="badge badge--green"><i class="badge__dot"></i><ion-icon :icon="checkmarkCircleOutline" /> {{ total }}% Terdistribusi (Seimbang)</span>
+              <span class="badge" :class="seimbang ? 'badge--green' : 'badge--red'">
+                <i class="badge__dot"></i>
+                <ion-icon :icon="seimbang ? checkmarkCircleOutline : alertCircleOutline" />
+                {{ total }}% {{ seimbang ? 'Terdistribusi (Seimbang)' : total > 100 ? 'Melebihi 100%' : 'Belum 100%' }}
+              </span>
             </div>
             <div class="weight__bar">
               <div v-for="c in kriteria" :key="c.no" class="weight__seg" :class="'weight__seg--' + c.tone" :style="{ width: c.weight + '%' }"></div>
@@ -74,7 +81,7 @@
           <!-- Rincian -->
           <div class="section-head">
             <h2 class="section-head__title"><ion-icon :icon="optionsOutline" /> Rincian Komponen Penilaian</h2>
-            <small class="section-head__note">3 Parameter Wajib</small>
+            <small class="section-head__note">{{ kriteria.length }} Parameter Wajib</small>
           </div>
 
           <article v-for="c in kriteria" :key="c.no" class="card item">
@@ -84,7 +91,7 @@
                 <span class="item__tag" :class="'item__tag--' + c.tone2">Sub-Bobot: {{ c.weight }}%</span>
                 <h3 class="item__title">{{ c.title }}</h3>
               </div>
-              <button class="item__menu" type="button" aria-label="Opsi"><ion-icon :icon="ellipsisVertical" /></button>
+              <button class="item__menu" type="button" aria-label="Opsi" @click="menuKriteria(c)"><ion-icon :icon="ellipsisVertical" /></button>
             </div>
 
             <p class="item__indicator"><b>Indikator Kurasi:</b> {{ c.indicator }}</p>
@@ -92,15 +99,18 @@
             <div class="item__foot">
               <span class="item__grade-label"><ion-icon :icon="flagOutline" /> Batas Lulus (Passing Grade):</span>
               <b class="item__grade">Min. {{ c.min }} Poin</b>
-              <button class="item__edit" type="button"><ion-icon :icon="createOutline" /> Ubah Bobot</button>
+              <button class="item__edit" type="button" @click="ubahBobot(c)"><ion-icon :icon="createOutline" /> Ubah Bobot</button>
             </div>
           </article>
 
           <div class="bottom">
-            <button class="bottom__btn bottom__btn--outline" type="button">
+            <button v-if="!terkunci" class="bottom__btn bottom__btn--save" type="button" :disabled="!seimbang" @click="simpanKunci">
+              <ion-icon :icon="lockClosedOutline" /> {{ seimbang ? 'Simpan & Kunci Rubrik' : `Total bobot harus 100% (sekarang ${total}%)` }}
+            </button>
+            <button class="bottom__btn bottom__btn--outline" type="button" @click="tambahKriteria">
               <ion-icon :icon="addCircleOutline" /> + Tambah Kriteria Baru
             </button>
-            <button class="bottom__btn bottom__btn--primary" type="button">
+            <button class="bottom__btn bottom__btn--primary" type="button" @click="salin">
               <ion-icon :icon="copyOutline" /> + Salin Rubrik ke Cabang Lomba Lain
             </button>
           </div>
@@ -113,7 +123,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   shieldCheckmarkOutline,
@@ -121,11 +131,13 @@ import {
   settingsOutline,
   clipboardOutline,
   lockClosedOutline,
+  lockOpenOutline,
   trophyOutline,
   chevronExpandOutline,
   hammerOutline,
   peopleOutline,
   checkmarkCircleOutline,
+  alertCircleOutline,
   optionsOutline,
   ellipsisVertical,
   flagOutline,
@@ -135,44 +147,226 @@ import {
 } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
+import { useAdminAksi } from '../../composables/useAdminAksi';
+import { simpanKriteria, salinRubrik, ambilUrlDokumenAdmin } from '../../services/adminService';
 
-const kriteria = [
+const {
+  bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
+} = useAdminAksi();
+
+type Kriteria = {
+  no: string; weight: number; min: number; tone: string; tone2: string;
+  short: string; title: string; indicator: string;
+};
+
+// TODO: ambil daftar lomba dari database
+const DAFTAR_LOMBA = [
+  { nama: 'FLS2N Seni Budaya & Tari Kreasi 2026 – Kota Manado', jenjang: 'Jenjang SMA / SMK Se-Kota Manado (Babak Final)', juri: 3, peserta: 28 },
+  { nama: 'Festival Inovasi Teknologi Rekayasa Vokasi', jenjang: 'Jenjang SMK Se-Kota Manado', juri: 3, peserta: 42 },
+  { nama: 'Karya Ilmiah Remaja (KIR) Kota Manado', jenjang: 'Jenjang SMP / SMA Se-Kota Manado', juri: 2, peserta: 19 },
+];
+
+const lomba = ref(DAFTAR_LOMBA[0]);
+const terkunci = ref(true);
+
+// TODO: ambil rubrik lomba terpilih dari database
+const kriteria = ref<Kriteria[]>([
   {
-    no: '01',
-    weight: 35,
-    min: 70,
-    tone: 'navy',
-    tone2: 'blue',
+    no: '01', weight: 35, min: 70, tone: 'navy', tone2: 'blue',
     short: 'Orisinalitas Lokal',
     title: 'Kreativitas & Orisinalitas Kearifan Lokal',
     indicator:
       'Keaslian koreografi dan nilai budaya khas Minahasa / Manado, keutuhan pesan folklorik daerah, serta unsur eksplorasi artistik otentik.',
   },
   {
-    no: '02',
-    weight: 40,
-    min: 75,
-    tone: 'blue',
-    tone2: 'blue',
+    no: '02', weight: 40, min: 75, tone: 'blue', tone2: 'blue',
     short: 'Kesesuaian Teknis',
     title: 'Kesesuaian Teknis & Portofolio',
     indicator:
       'Harmonisasi irama musik dan ketepatan wiraga (sikap badan, dinamika tempo tarian kolosal/tunggal), teknik dasar gerakan, dan stabilitas panggung.',
   },
   {
-    no: '03',
-    weight: 25,
-    min: 70,
-    tone: 'amber',
-    tone2: 'amber',
+    no: '03', weight: 25, min: 70, tone: 'amber', tone2: 'amber',
     short: 'Tata Rias Budaya',
     title: 'Tata Rias & Properti Adat',
     indicator:
       'Kesopanan busana daerah, kepatutan ornamen kostum adat suku Minahasa, estetika tata rias panggung, dan etika pementasan santun.',
   },
-];
+]);
 
-const total = computed(() => kriteria.reduce((sum, c) => sum + c.weight, 0));
+const total = computed(() => kriteria.value.reduce((sum, c) => sum + c.weight, 0));
+const seimbang = computed(() => total.value === 100);
+
+const WARNA = ['navy', 'blue', 'amber'];
+function nomoriUlang() {
+  kriteria.value.forEach((c, i) => {
+    c.no = String(i + 1).padStart(2, '0');
+    c.tone = WARNA[i % WARNA.length];
+    c.tone2 = c.tone === 'amber' ? 'amber' : 'blue';
+  });
+}
+
+/** Rubrik yang terkunci harus dibuka dulu sebelum diubah. */
+async function pastikanBisaEdit() {
+  if (!terkunci.value) return true;
+  const ok = await konfirmasi(
+    'Buka kunci rubrik?',
+    'Rubrik sedang aktif dipakai juri. Perubahan baru berlaku setelah Anda menyimpan & mengunci ulang.',
+    'Buka Kunci',
+  );
+  if (ok) terkunci.value = false;
+  return ok;
+}
+
+/* ---------- Aksi ---------- */
+
+async function pengaturan() {
+  const p = await pilihMenu('Pengaturan Rubrik', [
+    { text: terkunci.value ? 'Buka Kunci Rubrik' : 'Simpan & Kunci Rubrik', value: 'kunci' },
+    { text: 'Lihat SK Regulasi Penilaian', value: 'sk' },
+    { text: 'Akun Administrator', value: 'akun' },
+  ]);
+  if (p === 'kunci') {
+    if (terkunci.value) pastikanBisaEdit();
+    else simpanKunci();
+  } else if (p === 'sk') {
+    const url = await jalankan('Membuka SK...', () => ambilUrlDokumenAdmin('sk-regulasi-penilaian'));
+    if (url) bukaUrl(url);
+  } else if (p === 'akun') bukaMenuAkun();
+}
+
+async function gantiLomba() {
+  if (!terkunci.value) {
+    const ok = await konfirmasi('Ganti lomba?', 'Perubahan rubrik yang belum disimpan akan hilang.', 'Ganti', true);
+    if (!ok) return;
+  }
+  const nama = await pilihRadio('Pilih Cabang Lomba', DAFTAR_LOMBA.map((l) => ({ label: l.nama, value: l.nama })));
+  if (!nama) return;
+  lomba.value = DAFTAR_LOMBA.find((l) => l.nama === nama) ?? lomba.value;
+  terkunci.value = true;
+  // TODO: muat rubrik lomba ini dari database
+  toast(`Menampilkan rubrik: ${lomba.value.nama}`);
+}
+
+async function ubahBobot(c: Kriteria) {
+  if (!(await pastikanBisaEdit())) return;
+  const d = await formAlert(
+    `Ubah Bobot ${c.no}`,
+    [
+      { name: 'bobot', type: 'number', placeholder: 'Bobot (%)', value: c.weight, min: 1, max: 100 },
+      { name: 'min', type: 'number', placeholder: 'Passing grade (10–100)', value: c.min, min: 10, max: 100 },
+    ],
+    'Simpan',
+    (v) => {
+      const b = Number(v.bobot);
+      const m = Number(v.min);
+      if (!(b >= 1 && b <= 100)) return 'Bobot harus 1–100%.';
+      if (!(m >= 10 && m <= 100)) return 'Passing grade harus 10–100 poin.';
+      return '';
+    },
+    'Total semua bobot harus tepat 100%.',
+  );
+  if (!d) return;
+  c.weight = Number(d.bobot);
+  c.min = Number(d.min);
+  if (!seimbang.value) toast(`Total bobot sekarang ${total.value}%. Sesuaikan kriteria lain hingga 100%.`, 'warning');
+}
+
+async function tambahKriteria() {
+  if (!(await pastikanBisaEdit())) return;
+  const sisa = Math.max(0, 100 - total.value);
+  const d = await formAlert(
+    'Tambah Kriteria Baru',
+    [
+      { name: 'judul', type: 'text', placeholder: 'Nama kriteria' },
+      { name: 'singkat', type: 'text', placeholder: 'Nama singkat (untuk legenda)' },
+      { name: 'bobot', type: 'number', placeholder: `Bobot (%) — sisa ${sisa}%`, value: sisa || '', min: 1, max: 100 },
+      { name: 'min', type: 'number', placeholder: 'Passing grade (10–100)', value: 70, min: 10, max: 100 },
+      { name: 'indikator', type: 'textarea', placeholder: 'Indikator kurasi' },
+    ],
+    'Tambah',
+    (v) => {
+      if ((v.judul ?? '').trim().length < 5) return 'Nama kriteria minimal 5 karakter.';
+      if (!(Number(v.bobot) >= 1 && Number(v.bobot) <= 100)) return 'Bobot harus 1–100%.';
+      if (!(Number(v.min) >= 10 && Number(v.min) <= 100)) return 'Passing grade harus 10–100 poin.';
+      if ((v.indikator ?? '').trim().length < 10) return 'Indikator minimal 10 karakter.';
+      return '';
+    },
+  );
+  if (!d) return;
+  kriteria.value.push({
+    no: '', tone: '', tone2: '',
+    weight: Number(d.bobot),
+    min: Number(d.min),
+    title: d.judul.trim(),
+    short: (d.singkat ?? '').trim() || d.judul.trim().split(' ').slice(0, 2).join(' '),
+    indicator: d.indikator.trim(),
+  });
+  nomoriUlang();
+  if (!seimbang.value) toast(`Total bobot sekarang ${total.value}%.`, 'warning');
+}
+
+async function menuKriteria(c: Kriteria) {
+  const p = await pilihMenu(c.title, [
+    { text: 'Ubah Bobot & Passing Grade', value: 'bobot' },
+    { text: 'Ubah Nama & Indikator', value: 'teks' },
+    { text: 'Hapus Kriteria', value: 'hapus', danger: true },
+  ]);
+  if (p === 'bobot') return ubahBobot(c);
+  if (!p || !(await pastikanBisaEdit())) return;
+
+  if (p === 'teks') {
+    const d = await formAlert(
+      'Ubah Kriteria',
+      [
+        { name: 'judul', type: 'text', placeholder: 'Nama kriteria', value: c.title },
+        { name: 'indikator', type: 'textarea', placeholder: 'Indikator kurasi', value: c.indicator },
+      ],
+      'Simpan',
+      (v) => ((v.judul ?? '').trim().length < 5 ? 'Nama kriteria minimal 5 karakter.' : ''),
+    );
+    if (!d) return;
+    c.title = d.judul.trim();
+    c.indicator = (d.indikator ?? '').trim();
+  } else if (p === 'hapus') {
+    if (kriteria.value.length <= 1) {
+      toast('Rubrik minimal memiliki 1 kriteria.', 'warning');
+      return;
+    }
+    const ok = await konfirmasi('Hapus kriteria?', `"${c.title}" (${c.weight}%) akan dihapus dari rubrik.`, 'Hapus', true);
+    if (!ok) return;
+    kriteria.value = kriteria.value.filter((x) => x !== c);
+    nomoriUlang();
+    toast(`Kriteria dihapus. Total bobot sekarang ${total.value}%.`, seimbang.value ? 'success' : 'warning');
+  }
+}
+
+async function simpanKunci() {
+  if (!seimbang.value) {
+    toast(`Total bobot harus tepat 100% (sekarang ${total.value}%).`, 'warning');
+    return;
+  }
+  const data = kriteria.value.map((c) => ({ judul: c.title, singkat: c.short, bobot: c.weight, min: c.min, indikator: c.indicator }));
+  const r = await jalankan('Menyimpan rubrik...', () => simpanKriteria(lomba.value.nama, data), 'Rubrik disimpan & dikunci.');
+  if (r) terkunci.value = true;
+}
+
+async function salin() {
+  if (!terkunci.value) {
+    toast('Simpan & kunci rubrik terlebih dahulu sebelum menyalin.', 'warning');
+    return;
+  }
+  const lain = DAFTAR_LOMBA.filter((l) => l.nama !== lomba.value.nama);
+  const ke = await pilihRadio('Salin Rubrik ke...', lain.map((l) => ({ label: l.nama, value: l.nama })), 'Lanjut');
+  if (!ke) return;
+  const ok = await konfirmasi(
+    'Salin rubrik?',
+    `${kriteria.value.length} kriteria dari lomba ini akan menimpa rubrik "${ke}".`,
+    'Salin',
+  );
+  if (!ok) return;
+  await jalankan('Menyalin rubrik...', () => salinRubrik(lomba.value.nama, ke), `Rubrik berhasil disalin ke ${ke}.`);
+}
 </script>
 
 <style scoped>
@@ -191,7 +385,7 @@ const total = computed(() => kriteria.reduce((sum, c) => sum + c.weight, 0));
   flex-shrink: 0;
 }
 
-.kriteria button {
+:where(.kriteria) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -200,10 +394,7 @@ const total = computed(() => kriteria.reduce((sum, c) => sum + c.weight, 0));
   cursor: pointer;
 }
 
-.kriteria h1,
-.kriteria h2,
-.kriteria h3,
-.kriteria p {
+:where(.kriteria) h1, :where(.kriteria) h2, :where(.kriteria) h3, :where(.kriteria) p {
   margin: 0;
 }
 
@@ -730,4 +921,39 @@ const total = computed(() => kriteria.reduce((sum, c) => sum + c.weight, 0));
   background: #003178 !important;
   color: #fff !important;
 }
+
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+.badge--amber {
+  background: #ffefc2;
+  color: #7a3e00;
+}
+
+.badge--red {
+  background: #ffdad6;
+  color: #ba1a1a;
+}
+
+.badge--red .badge__dot {
+  background: #ba1a1a;
+}
+
+.bottom__btn--save {
+  background: #047857 !important;
+  color: #fff !important;
+}
+
+.bottom__btn--save:disabled {
+  background: #e6e8ea !important;
+  color: #737783 !important;
+  cursor: not-allowed;
+}
+
+.weight__seg {
+  transition: width 0.3s ease;
+}
+
 </style>

@@ -21,6 +21,7 @@ import JuriRiwayat from '../views/juri/JuriRiwayat.vue';
 import JuriProfil from '../views/juri/JuriProfil.vue';
 
 //Halaman Guru
+import GuruLogin from '../views/Guru/GuruLogin.vue';
 import GuruBeranda from '../views/Guru/GuruBeranda.vue';
 import GuruDataSiswa from '../views/Guru/GuruDataSiswa.vue';
 import GuruKaryaSiswa from '../views/Guru/GuruKaryaSiswa.vue';
@@ -39,6 +40,7 @@ import GuruKelolaStatus from '../views/Guru/GuruKelolaStatus.vue';
 import GuruUnggahKarya from '../views/Guru/GuruUnggahKarya.vue';
 
 //Halaman Siswa
+import SiswaLogin from '../views/Siswa/SiswaLogin.vue';
 import SiswaRegisterPage from '../views/Siswa/SiswaRegisterPage.vue';
 import SiswaVerifikasi from '../views/Siswa/SiswaVerifikasi.vue';
 import SiswaVerifikasiStatus from '../views/Siswa/SiswaVerifikasiStatus.vue';
@@ -146,6 +148,11 @@ const routes = [
   },
 
   // Guru
+  {
+    path: '/loginguru',
+    name: 'LoginGuru',
+    component: GuruLogin
+  },
  {
   path: '/berandaguru',
   name: 'BerandaGuru',
@@ -163,7 +170,7 @@ const routes = [
  },
  {
   path: '/kataloglomba',
-  name: 'KaryaSiswa',
+  name: 'KatalogLomba',
   component: GuruKatalogLomba
  },
  {
@@ -173,7 +180,7 @@ const routes = [
  },
  {
   path: '/guruprofil',
-  name: 'GuruPengumuman',
+  name: 'GuruProfil',
   component: GuruProfil
  },
  {
@@ -232,6 +239,11 @@ const routes = [
   path: '/siswaregister',
   name: 'SiswaRegister',
   component: SiswaRegisterPage
+ },
+ {
+  path: '/siswalogin',
+  name: 'SiswaLogin',
+  component: SiswaLogin
  },
  {
   path: '/siswaverifikasi',

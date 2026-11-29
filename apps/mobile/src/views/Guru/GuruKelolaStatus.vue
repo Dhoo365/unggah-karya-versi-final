@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="batal">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -18,7 +18,7 @@
             </div>
           </div>
 
-          <button class="icon-btn" type="button" aria-label="Informasi">
+          <button class="icon-btn" type="button" aria-label="Informasi" @click="infoStatus">
             <ion-icon :icon="informationCircleOutline" />
           </button>
         </header>
@@ -33,7 +33,9 @@
               <div class="profile__text">
                 <div class="profile__name">
                   <h1>{{ siswa.nama }}</h1>
-                  <span class="status status-green"><i class="dot"></i> {{ labelStatus(statusSekarang) }}</span>
+                  <span class="status" :class="statusSekarang === 'aktif' ? 'status-green' : 'status-gray'">
+                    <i class="dot"></i> {{ labelStatus(statusSekarang) }}
+                  </span>
                 </div>
 
                 <p>NISN: <strong>{{ siswa.nisn }}</strong></p>
@@ -58,7 +60,7 @@
           <!-- Pilihan status -->
           <div class="section-head">
             <h2 id="pilih-status">Pilih Status Pembaruan</h2>
-            <small>1 Opsi Terpilih</small>
+            <small>{{ statusBaru === statusSekarang ? 'Belum ada perubahan' : '1 Opsi Terpilih' }}</small>
           </div>
 
           <div class="options" role="radiogroup" aria-labelledby="pilih-status">
@@ -127,7 +129,7 @@
             </div>
 
             <ol class="timeline">
-              <li v-for="(r, i) in log" :key="r.waktu" class="tl" :class="'tl--' + i">
+              <li v-for="(r, i) in log" :key="r.waktu + i" class="tl" :class="{ 'tl--1': i > 0 }">
                 <span class="tl__dot"></span>
 
                 <div class="tl__body">
@@ -147,6 +149,16 @@
             </ol>
           </section>
 
+          <!-- Tombol aksi (di dalam konten agar selalu terlihat, menempel di bawah saat digulir) -->
+          <div class="actions-bar">
+            <button type="button" class="btn-validate" :disabled="mengirim" :aria-busy="mengirim" @click="simpan">
+              <ion-icon :icon="saveOutline" />
+              {{ mengirim ? 'Menyimpan...' : 'Simpan & Perbarui Status' }}
+            </button>
+
+            <button type="button" class="btn-text" :disabled="mengirim" @click="batal">Batal</button>
+          </div>
+
           <footer class="foot">
             <strong>
               <ion-icon :icon="shieldCheckmarkOutline" />
@@ -159,15 +171,6 @@
       </div>
     </ion-content>
 
-    <!-- Aksi tetap di bawah -->
-    <div class="dock">
-      <button type="button" class="btn-validate" :disabled="mengirim" :aria-busy="mengirim" @click="simpan">
-        <ion-icon :icon="saveOutline" />
-        {{ mengirim ? 'Menyimpan...' : 'Simpan & Perbarui Status' }}
-      </button>
-
-      <button type="button" class="btn-text" @click="router.back()">Batal</button>
-    </div>
   </ion-page>
 </template>
 
@@ -175,7 +178,7 @@
 <script setup lang="ts">
 
 import { computed, nextTick, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 
 import {
   IonPage,
@@ -197,19 +200,28 @@ import {
   saveOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { ubahStatusSiswa, type StatusSiswa } from '../../services/guruService';
 
-type Status = 'aktif' | 'lulus' | 'nonaktif' | 'ditangguhkan';
+const route = useRoute();
+const { kembali, konfirmasi, info, jalankan, toast } = useGuruAksi();
 
-// TODO: ganti dengan data siswa dari API
+type Status = StatusSiswa;
+
+const NAMA_GURU = 'Ahmad Fauzi, S.Pd.'; // TODO: ambil dari sesi login
+
+// NISN dari URL: /guru/siswa/:nisn/status
+const nisnDariUrl = String(route.params.nisn ?? route.query.nisn ?? '123457');
+
+// TODO: ambil data siswa dari database berdasarkan nisnDariUrl
 const siswa = {
   nama: 'Budi Santoso',
-  nisn: '123457',
+  nisn: nisnDariUrl,
   kelas: 'IX-B',
   sekolah: 'SMPN 1 Manado'
 };
 
-const statusSekarang: Status = 'aktif';
+const statusSekarang = ref<Status>('aktif');
 
 const opsi: { value: Status; label: string; desc: string; peringatan?: boolean }[] = [
   {
@@ -248,8 +260,8 @@ const inisial = computed(() =>
     .toUpperCase()
 );
 
-// TODO: ganti dengan log audit dari API
-const log = [
+// TODO: ganti dengan log audit dari database
+const log = ref([
   {
     waktu: '15 Januari 2026 • 09:42 WITA',
     label: 'Aktif',
@@ -264,27 +276,61 @@ const log = [
     isi: 'Sinkronisasi data NISN siswa dari basis Dapodikdasmen Sulut.',
     oleh: 'Ahmad Fauzi, S.Pd.'
   }
-];
+]);
 
-/* Form */
-const statusBaru = ref<Status>(statusSekarang);
+/* ---------- Form ---------- */
+
+const statusBaru = ref<Status>(statusSekarang.value);
 const catatan = ref('');
 const dicoba = ref(false);
 const mengirim = ref(false);
 
 const tampilError = computed(() => ({
   status:
-    dicoba.value && statusBaru.value === statusSekarang
+    dicoba.value && statusBaru.value === statusSekarang.value
       ? 'Pilih status yang berbeda dari status saat ini.'
       : '',
-  catatan: dicoba.value && catatan.value.trim().length < 5 ? 'Alasan perubahan wajib diisi untuk audit.' : ''
+  catatan: dicoba.value && catatan.value.trim().length < 5 ? 'Alasan perubahan wajib diisi (minimal 5 karakter) untuk audit.' : ''
 }));
+
+const adaPerubahan = computed(() => statusBaru.value !== statusSekarang.value || catatan.value.trim() !== '');
+
+function formatWaktu(d: Date) {
+  const tgl = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  return `${tgl} • ${jam} WITA`;
+}
+
+function infoStatus() {
+  info(
+    'Tentang Status Siswa',
+    'Aktif: bisa didaftarkan lomba dan mengunggah karya. ' +
+      'Lulus: menjadi alumni, riwayat karya tetap tersimpan. ' +
+      'Pindah/Non-Aktif: mutasi atau data dinonaktifkan. ' +
+      'Ditangguhkan: sementara tidak bisa ikut lomba. ' +
+      'Setiap perubahan wajib disertai catatan dan tercatat di audit trail.'
+  );
+}
+
+async function batal() {
+  if (adaPerubahan.value && !mengirim.value) {
+    const ok = await konfirmasi('Buang perubahan?', 'Perubahan yang belum disimpan akan hilang.', 'Buang', true);
+    if (!ok) return;
+  }
+  kembali(GURU_ROUTES.siswa);
+}
 
 async function simpan() {
   if (mengirim.value) return;
   dicoba.value = true;
 
-  if (statusBaru.value === statusSekarang || catatan.value.trim().length < 5) {
+  if (statusBaru.value === statusSekarang.value || catatan.value.trim().length < 5) {
+    toast(
+      statusBaru.value === statusSekarang.value
+        ? 'Pilih status yang berbeda dari status sekarang.'
+        : 'Isi alasan perubahan minimal 5 karakter.',
+      'warning'
+    );
     await nextTick();
     document
       .querySelector<HTMLElement>('.error')
@@ -292,17 +338,40 @@ async function simpan() {
     return;
   }
 
+  const pilihan = opsi.find((o) => o.value === statusBaru.value);
+  const ok = await konfirmasi(
+    pilihan?.peringatan ? 'Tangguhkan siswa ini?' : 'Simpan perubahan status?',
+    `${siswa.nama}: ${labelStatus(statusSekarang.value)} → ${labelStatus(statusBaru.value)}. ` +
+      'Perubahan akan tercatat di log audit dan tidak dapat dihapus.',
+    'Simpan',
+    !!pilihan?.peringatan
+  );
+  if (!ok) return;
+
   mengirim.value = true;
-  try {
-    // TODO: kirim { nisn: siswa.nisn, status: statusBaru, catatan } ke API.
-    // Setelah berhasil, kembali ke daftar siswa: router.back().
-  } finally {
-    mengirim.value = false;
-  }
+  const r = await jalankan(
+    'Menyimpan status...',
+    () => ubahStatusSiswa(siswa.nisn, statusBaru.value, catatan.value.trim()),
+    'Status siswa berhasil diperbarui.'
+  );
+  mengirim.value = false;
+  if (!r) return;
+
+  log.value.unshift({
+    waktu: formatWaktu(r.waktu),
+    label: labelStatus(statusBaru.value),
+    tone: statusBaru.value === 'aktif' ? 'tone-green' : 'tone-blue',
+    isi: catatan.value.trim(),
+    oleh: NAMA_GURU
+  });
+  statusSekarang.value = statusBaru.value;
+  catatan.value = '';
+  dicoba.value = false;
+
+  kembali(GURU_ROUTES.siswa);
 }
 
 </script>
-
 
 <style scoped>
 
@@ -339,6 +408,12 @@ h2,
 p,
 ol {
   margin: 0;
+}
+
+/* Teks tetap gelap walau HP memakai mode gelap */
+.ion-page {
+  color: #191c1e;
+  color-scheme: light;
 }
 
 ol {
@@ -937,4 +1012,34 @@ small {
   outline-offset: 2px;
 }
 
+/* ---------- Tambahan: tombol interaktif ---------- */
+.status-gray {
+  background: #e6e8ea;
+  color: #434652;
+}
+.status-gray .dot {
+  background: #737783;
+}
+.btn-text:disabled {
+  opacity: 0.6;
+}
+.btn-validate:active {
+  transform: scale(0.98);
+}
+
+/* Tombol aksi menempel di bawah layar saat konten digulir */
+.actions-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 4px -14px 0;
+  padding: 12px 14px calc(env(safe-area-inset-bottom, 0px) + 8px);
+  background: linear-gradient(180deg, rgba(247, 249, 251, 0) 0%, #f7f9fb 18%);
+}
+.actions-bar .btn-validate {
+  cursor: pointer;
+}
+.actions-bar .btn-text {
+  color: #191c1e;
+}
 </style>

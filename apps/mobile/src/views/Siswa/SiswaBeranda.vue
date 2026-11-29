@@ -4,13 +4,13 @@
       <div class="lomba">
         <header class="topbar">
           <div class="topbar__brand">
-            <button class="topbar__btn" type="button" aria-label="Menu"><ion-icon :icon="menuOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button>
             <div class="topbar__text">
               <h1 class="topbar__title">SIKARYA Dikda Sulut</h1>
               <p class="topbar__subtitle"><i class="topbar__dot"></i> Pemerintah Provinsi Sulawesi Utara</p>
             </div>
           </div>
-          <button class="topbar__btn topbar__btn--notif" type="button" aria-label="Notifikasi">
+          <button class="topbar__btn topbar__btn--notif" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
             <ion-icon :icon="notificationsOutline" />
             <i class="topbar__badge"></i>
           </button>
@@ -45,10 +45,10 @@
             </div>
 
             <div class="hero__actions">
-              <button class="hero__btn hero__btn--yellow" type="button">
+              <button class="hero__btn hero__btn--yellow" type="button" @click="daftarSekarang">
                 Daftar Sekarang <ion-icon :icon="arrowForwardOutline" />
               </button>
-              <button class="hero__btn hero__btn--glass" type="button">
+              <button class="hero__btn hero__btn--glass" type="button" @click="unduhJuknis()">
                 <ion-icon :icon="downloadOutline" /> Unduh Juknis Resmi
               </button>
             </div>
@@ -58,7 +58,7 @@
           <section>
             <div class="section-head">
               <h2 class="section-head__title">Kategori Jenjang</h2>
-              <a class="section-head__link" href="#">Lihat Syarat</a>
+              <a class="section-head__link" href="#" @click.prevent="lihatSyarat">Lihat Syarat</a>
             </div>
             <div class="chips">
               <button
@@ -76,7 +76,7 @@
 
           <!-- Statistik -->
           <section class="stats">
-            <div v-for="s in stats" :key="s.label" class="stat">
+            <div v-for="s in stats" :key="s.label" class="stat" role="button" @click="tampilkanSemua">
               <span class="stat__label">{{ s.label }}</span>
               <span class="stat__row">
                 <b class="stat__value">{{ s.value }}</b>
@@ -92,7 +92,7 @@
                 <h2 class="section-head__title section-head__title--big">Kategori Lomba Aktif</h2>
                 <p class="section-head__desc">Pilih cabang kejuaraan dan unggah berkas karya siswa</p>
               </div>
-              <button class="section-head__filter" type="button" aria-label="Filter"><ion-icon :icon="optionsOutline" /></button>
+              <button class="section-head__filter" type="button" aria-label="Urutkan" @click="pilihUrutan"><ion-icon :icon="optionsOutline" /></button>
             </div>
 
             <div class="list">
@@ -117,8 +117,8 @@
                 </div>
 
                 <div class="card__bottom">
-                  <a class="card__link" href="#"><ion-icon :icon="bookOutline" /> Pedoman Juknis</a>
-                  <button class="card__btn" type="button">Detail &amp; Kirim <ion-icon :icon="chevronForwardOutline" /></button>
+                  <a class="card__link" href="#" @click.prevent="unduhJuknis(l.title)"><ion-icon :icon="bookOutline" /> Pedoman Juknis</a>
+                  <button class="card__btn" type="button" @click="detail(l)">Detail &amp; Kirim <ion-icon :icon="chevronForwardOutline" /></button>
                 </div>
               </article>
 
@@ -133,7 +133,7 @@
               <b class="help__title">Butuh Panduan Pendaftaran?</b>
               <p class="help__desc">Hubungi Helpdesk Teknis Dinas Dikda Sulut</p>
             </div>
-            <button class="help__btn" type="button">Bantuan</button>
+            <button class="help__btn" type="button" @click="bukaBantuan">Bantuan</button>
           </section>
         </div>
       </div>
@@ -144,7 +144,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, useIonRouter } from '@ionic/vue';
 import {
   menuOutline,
   notificationsOutline,
@@ -166,6 +166,11 @@ import {
   flaskOutline,
 } from 'ionicons/icons';
 
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { ambilUrlJuknis } from '../../services/siswaService';
+
+const ionRouter = useIonRouter();
+const { bukaMenu, bukaNotifikasi, bukaBantuan, bukaUrl, jalankan, pilihMenu, pilihRadio, info } = useSiswaAksi();
 
 // Batas pendaftaran FLS2N (ganti sesuai jadwal resmi)
 const deadline = new Date('2025-07-15T23:59:59+08:00').getTime();
@@ -184,40 +189,48 @@ const stats = [
   { label: 'Total Peserta', value: '1.240', unit: 'Karya' },
 ];
 
-const lomba = [
+type Lomba = {
+  level: string; jenjang: string[]; tone: string; field: string; icon: string;
+  title: string; desc: string; deadline: string; quota: string; urut: number;
+};
+
+// TODO: ganti dengan data lomba dari server
+const lomba: Lomba[] = [
   {
     level: 'SMK', jenjang: ['SMK'], tone: 'gray', field: 'Bidang Vokasi & Keahlian', icon: desktopOutline,
     title: 'LKS SMK Kejuruan (Teknologi & Desain)',
     desc: 'Desain Web Komersial, Cloud Computing, dan Grafis Digital',
-    deadline: '15 Juli 2025', quota: '3 Peserta/Sekolah',
+    deadline: '15 Juli 2025', quota: '3 Peserta/Sekolah', urut: 20250715,
   },
   {
     level: 'SMA / SMK', jenjang: ['SMA', 'SMK'], tone: 'amber', field: 'Kearifan Lokal Sulut', icon: happyOutline,
     title: 'FLS2N: Tari Kreasi Daerah & Seni Monolog',
     desc: 'Eksplorasi cerita rakyat Minahasa, Bolaang Mongondow, dan Sangihe',
-    deadline: '20 Juli 2025', quota: '1 Tim/Cabang',
+    deadline: '20 Juli 2025', quota: '1 Tim/Cabang', urut: 20250720,
   },
   {
     level: 'SMA / SLB', jenjang: ['SMA', 'SLB'], tone: 'blue', field: 'Olahraga & Kebugaran', icon: waterOutline,
     title: 'O2SN: Cabang Atletik & Renang Pelajar',
     desc: 'Kompetisi fisik putra/putri, rekor waktu sprint dan gaya bebas',
-    deadline: '25 Juli 2025', quota: '2 Atlet/Nomor',
+    deadline: '25 Juli 2025', quota: '2 Atlet/Nomor', urut: 20250725,
   },
   {
     level: 'SMA / MA', jenjang: ['SMA', 'MA'], tone: 'blue', field: 'Sains & Matematika', icon: flaskOutline,
     title: 'Olimpiade Sains Daerah (OSD) Sulut',
     desc: 'Fisika Terapan, Matematika Komputasi, dan Biologi Lingkungan',
-    deadline: '30 Juli 2025', quota: 'Terbuka',
+    deadline: '30 Juli 2025', quota: 'Terbuka', urut: 20250730,
   },
 ];
 
 const activeJenjang = ref('semua');
+const urutan = ref<'tenggat' | 'judul'>('tenggat');
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | undefined;
 
-const filteredLomba = computed(() =>
-  activeJenjang.value === 'semua' ? lomba : lomba.filter((l) => l.jenjang.includes(activeJenjang.value)),
-);
+const filteredLomba = computed(() => {
+  const list = activeJenjang.value === 'semua' ? [...lomba] : lomba.filter((l) => l.jenjang.includes(activeJenjang.value));
+  return list.sort((a, b) => (urutan.value === 'judul' ? a.title.localeCompare(b.title) : a.urut - b.urut));
+});
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -238,6 +251,49 @@ onMounted(() => {
 onUnmounted(() => {
   if (timer) clearInterval(timer);
 });
+
+/* ---------- Aksi ---------- */
+
+function bukaUnggah(judulLomba: string) {
+  ionRouter.navigate(`${SISWA_ROUTES.unggah}?lomba=${encodeURIComponent(judulLomba)}`, 'forward', 'push');
+}
+
+async function daftarSekarang() {
+  const p = await pilihRadio(
+    'Pilih Cabang Lomba',
+    filteredLomba.value.map((l) => ({ label: l.title, value: l.title })),
+    'Lanjut',
+  );
+  if (p) bukaUnggah(p);
+}
+
+function detail(l: Lomba) {
+  bukaUnggah(l.title);
+}
+
+async function unduhJuknis(judulLomba = 'FLS2N Sulut 2025') {
+  const url = await jalankan('Membuka juknis...', () => ambilUrlJuknis(judulLomba));
+  if (url) bukaUrl(url);
+}
+
+function lihatSyarat() {
+  info(
+    'Syarat Peserta',
+    'Siswa aktif SMA/SMK/SLB/MA di Sulawesi Utara, NISN terdaftar di Dapodik, mendapat rekomendasi sekolah, dan didampingi guru pembimbing resmi. Rincian tiap cabang ada di Pedoman Juknis.',
+  );
+}
+
+function tampilkanSemua() {
+  activeJenjang.value = 'semua';
+}
+
+async function pilihUrutan() {
+  const p = await pilihMenu('Urutkan Lomba', [
+    { text: 'Tenggat terdekat', value: 'tenggat' },
+    { text: 'Nama lomba (A–Z)', value: 'judul' },
+  ]);
+  if (p) urutan.value = p as typeof urutan.value;
+}
 </script>
 
 <style scoped>
@@ -257,7 +313,7 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-.lomba button {
+:where(.lomba) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -266,10 +322,7 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.lomba h1,
-.lomba h2,
-.lomba h3,
-.lomba p {
+:where(.lomba) h1, :where(.lomba) h2, :where(.lomba) h3, :where(.lomba) p {
   margin: 0;
 }
 
@@ -894,5 +947,9 @@ onUnmounted(() => {
   font-weight: 700;
   white-space: nowrap;
   color: #003178 !important;
+}
+
+.stat {
+  cursor: pointer;
 }
 </style>

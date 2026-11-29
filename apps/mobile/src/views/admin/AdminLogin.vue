@@ -86,6 +86,8 @@
                   id="nip"
                   v-model.trim="form.nip"
                   type="text"
+                  maxlength="18"
+                  @input="errors.nip = undefined"
                   inputmode="numeric"
                   autocomplete="username"
                   placeholder="198503122010011008"
@@ -106,6 +108,7 @@
                   id="password"
                   v-model="form.password"
                   :type="showPassword ? 'text' : 'password'"
+                  @input="errors.password = undefined"
                   autocomplete="current-password"
                   placeholder="••••••••••••••"
                 />
@@ -162,8 +165,8 @@
             </div>
 
             <!-- Primary CTA -->
-            <button class="cta" type="submit" :disabled="loading">
-              <span>Masuk ke Dashboard Pengelola</span>
+            <button class="cta" type="submit" :disabled="loading" :aria-busy="loading">
+              <span>{{ loading ? 'Memverifikasi...' : 'Masuk ke Dashboard Pengelola' }}</span>
               <ion-icon
                 :icon="loading ? syncOutline : arrowForwardOutline"
                 :class="{ spin: loading }"
@@ -206,7 +209,7 @@
 
           <!-- Help & Back to Student/Teacher Portal -->
           <div class="support">
-            <p class="support__hotline">
+            <p class="support__hotline" role="button" tabindex="0" @click="teleponHotline" @keydown.enter="teleponHotline">
               <ion-icon :icon="headsetOutline" />
               <span>
                 Bantuan Teknis IT Balai Tekkomdik: <strong>(0431) 851-7782</strong>
@@ -229,9 +232,8 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { onMounted, reactive, ref } from 'vue';
+import { IonPage, IonContent, IonIcon, useIonRouter } from '@ionic/vue';
 import {
   arrowBackOutline,
   arrowForwardOutline,
@@ -253,8 +255,14 @@ import {
   sparklesOutline,
   syncOutline,
 } from 'ionicons/icons';
+import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
+import { loginAdmin, ambilUrlSso } from '../../services/adminService';
 
-const router = useRouter();
+const ionRouter = useIonRouter();
+const { kembali, bukaBantuan, info } = useAdminAksi();
+
+const KUNCI_INGAT = 'sikarya-admin-ingat';
+const HOTLINE = 'tel:04318517782';
 
 const form = reactive({
   nip: '',
@@ -266,12 +274,35 @@ const form = reactive({
 const errors = reactive<{ nip?: string; password?: string }>({});
 const showPassword = ref(false);
 const loading = ref(false);
-const toastVisible = ref(true);
-const toastMessage = ref('Memproses otentikasi ASN...');
+const toastVisible = ref(false);
+const toastMessage = ref('');
 
 function showToast(msg: string) {
   toastMessage.value = msg;
   toastVisible.value = true;
+}
+
+// Isi otomatis NIP & unit jika "Ingat Perangkat Ini" pernah dicentang
+onMounted(() => {
+  try {
+    const raw = localStorage.getItem(KUNCI_INGAT);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    form.nip = d.nip ?? '';
+    form.unit = d.unit ?? form.unit;
+    form.rememberDevice = true;
+  } catch {
+    /* abaikan */
+  }
+});
+
+function simpanIngatan() {
+  try {
+    if (form.rememberDevice) localStorage.setItem(KUNCI_INGAT, JSON.stringify({ nip: form.nip, unit: form.unit }));
+    else localStorage.removeItem(KUNCI_INGAT);
+  } catch {
+    /* abaikan */
+  }
 }
 
 function validate(): boolean {
@@ -280,9 +311,15 @@ function validate(): boolean {
 
   if (!form.nip) {
     errors.nip = 'NIP / ID Petugas wajib diisi.';
+  } else if (/^\d+$/.test(form.nip) && form.nip.length !== 18) {
+    errors.nip = 'NIP harus 18 digit angka.';
+  } else if (!/^\d+$/.test(form.nip) && form.nip.length < 5) {
+    errors.nip = 'ID Petugas minimal 5 karakter.';
   }
   if (!form.password) {
     errors.password = 'Kata sandi dinas wajib diisi.';
+  } else if (form.password.length < 8) {
+    errors.password = 'Kata sandi dinas minimal 8 karakter.';
   }
 
   return !errors.nip && !errors.password;
@@ -296,9 +333,14 @@ async function handleLogin() {
   showToast('Memproses otentikasi ASN...');
 
   try {
-    // TODO: panggil endpoint autentikasi administrator & verifikasi unit kerja
-    await new Promise((r) => setTimeout(r, 1200));
-    router.replace('/admin/dashboard');
+    // Jangan menulis kata sandi ke console atau log.
+    await loginAdmin(form.nip, form.password, form.unit);
+    simpanIngatan();
+    form.password = '';
+    toastVisible.value = false;
+    ionRouter.navigate(ADMIN_ROUTES.dashboard, 'root', 'replace');
+  } catch {
+    showToast('Login gagal. Periksa NIP / ID Petugas, kata sandi, dan unit kerja Anda.');
   } finally {
     loading.value = false;
   }
@@ -310,31 +352,42 @@ async function loginWithSso() {
   showToast('Menghubungkan ke SSO ASN Digital Sulut...');
 
   try {
-    // TODO: redirect / OAuth SSO ASN Digital Sulut
-    await new Promise((r) => setTimeout(r, 1000));
+    const url = await ambilUrlSso();
+    // Pindah ke halaman login SSO; server mengembalikan pengguna ke aplikasi setelah berhasil.
+    window.location.href = url;
+  } catch {
+    showToast('SSO ASN Digital Sulut sedang tidak dapat dihubungi. Coba lagi nanti.');
   } finally {
     loading.value = false;
   }
 }
 
-function forgotCredential() {
+async function forgotCredential() {
   showToast('Hubungi Admin Dikda / Balai Tekkomdik untuk reset kredensial.');
+  await bukaBantuan();
 }
 
 function openAuditInfo() {
-  showToast('Log audit keamanan aktif untuk sesi administrator.');
+  info(
+    'Log Audit Keamanan',
+    'Setiap login, perubahan data peserta, dan verifikasi berkas dicatat beserta waktu, NIP petugas, dan perangkat yang digunakan.',
+  );
 }
 
 function openProfileInfo() {
   showToast('Silakan masuk terlebih dahulu untuk melihat profil.');
 }
 
+function teleponHotline() {
+  window.open(HOTLINE, '_self');
+}
+
 function backToPortal() {
-  router.replace('/login');
+  ionRouter.navigate(ADMIN_ROUTES.portal, 'back', 'replace');
 }
 
 function goBack() {
-  router.back();
+  kembali(ADMIN_ROUTES.portal);
 }
 </script>
 
@@ -945,4 +998,14 @@ function goBack() {
     animation: none;
   }
 }
+
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+.support__hotline {
+  cursor: pointer;
+}
+
 </style>

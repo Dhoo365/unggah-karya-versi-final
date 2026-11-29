@@ -4,7 +4,9 @@
       <div class="beranda">
         <header class="topbar">
           <div class="topbar__brand">
-            <button class="topbar__btn" type="button" aria-label="Menu"><ion-icon :icon="menuOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Menu" @click="bukaMenuGuru">
+              <ion-icon :icon="menuOutline" />
+            </button>
             <div class="topbar__logo"><ion-icon :icon="shieldCheckmarkOutline" /></div>
             <div class="topbar__text">
               <h1 class="topbar__title">SIKARYA Dikda Sulut</h1>
@@ -12,17 +14,19 @@
             </div>
           </div>
           <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Notifikasi">
+            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
-              <b class="topbar__count">3</b>
+              <b v-if="jumlahNotifikasi" class="topbar__count">{{ jumlahNotifikasi }}</b>
             </button>
-            <button class="topbar__btn topbar__btn--gray" type="button" aria-label="Bantuan"><ion-icon :icon="helpCircleOutline" /></button>
+            <button class="topbar__btn topbar__btn--gray" type="button" aria-label="Bantuan" @click="bukaBantuan">
+              <ion-icon :icon="helpCircleOutline" />
+            </button>
           </div>
         </header>
 
         <div class="body">
           <!-- Profil guru -->
-          <section class="profile">
+          <section class="profile" role="button" tabindex="0" @click="buka(GURU_ROUTES.profil, 'Profil')" @keydown.enter="buka(GURU_ROUTES.profil, 'Profil')">
             <div class="profile__top">
               <div class="profile__avatar"><ion-icon :icon="personOutline" /></div>
               <div class="profile__info">
@@ -53,10 +57,10 @@
               Kelola kelengkapan data siswa, pengajuan karya kompetisi, serta monitoring status penilaian tingkat dinas.
             </p>
             <div class="hero__actions">
-              <button class="hero__btn hero__btn--white" type="button">
+              <button class="hero__btn hero__btn--white" type="button" @click="uploadKarya">
                 <ion-icon :icon="documentOutline" /> + Upload Karya Siswa
               </button>
-              <button class="hero__btn hero__btn--glass" type="button">
+              <button class="hero__btn hero__btn--glass" type="button" @click="buka(GURU_ROUTES.siswa, 'Data Siswa')">
                 <ion-icon :icon="peopleOutline" /> Kelola Status
               </button>
             </div>
@@ -69,21 +73,34 @@
               <span class="section-head__note">SMPN 1 Manado</span>
             </div>
             <div class="metrics">
-              <div v-for="m in metrics" :key="m.label" class="metric">
+              <button
+                v-for="m in metrics"
+                :key="m.label"
+                type="button"
+                class="metric metric--btn"
+                @click="buka(GURU_ROUTES.siswa, 'Data Siswa')"
+              >
                 <span class="metric__label">{{ m.label }}</span>
                 <b class="metric__value">{{ m.value }}</b>
                 <small class="metric__note">{{ m.note }}</small>
-              </div>
+              </button>
             </div>
             <div class="metrics metrics--status">
-              <div v-for="s in statuses" :key="s.label" class="metric metric--status" :class="'metric--' + s.tone">
+              <button
+                v-for="s in statuses"
+                :key="s.label"
+                type="button"
+                class="metric metric--status metric--btn"
+                :class="'metric--' + s.tone"
+                @click="bukaKarya(s.filter)"
+              >
                 <span class="metric__head">
                   <span class="metric__label metric__label--bold">{{ s.label }}</span>
                   <i class="metric__dot"></i>
                 </span>
                 <b class="metric__value">{{ s.value }}</b>
                 <small class="metric__note">{{ s.note }}</small>
-              </div>
+              </button>
             </div>
           </section>
 
@@ -94,7 +111,7 @@
               <span class="section-head__note">Fitur Manajemen</span>
             </div>
             <div class="menu">
-              <button v-for="m in menu" :key="m.title" class="menu__item" type="button">
+              <button v-for="m in menu" :key="m.title" class="menu__item" type="button" @click="buka(m.to, m.title)">
                 <span class="menu__icon" :class="'menu__icon--' + m.tone"><ion-icon :icon="m.icon" /></span>
                 <b class="menu__title">{{ m.title }}</b>
                 <small class="menu__desc">{{ m.desc }}</small>
@@ -106,10 +123,19 @@
           <section>
             <div class="section-head">
               <h2 class="section-head__title">Feed Aktivitas &amp; Audit Trail Terkini</h2>
-              <a class="section-head__link" href="#">Riwayat Lengkap</a>
+              <a class="section-head__link" href="#" @click.prevent="buka(GURU_ROUTES.riwayat, 'Riwayat lengkap')">Riwayat Lengkap</a>
             </div>
             <div class="feed">
-              <article v-for="f in feed" :key="f.title" class="feed__item" :class="'feed__item--' + f.tone">
+              <article
+                v-for="f in feed"
+                :key="f.title"
+                class="feed__item"
+                :class="'feed__item--' + f.tone"
+                role="button"
+                tabindex="0"
+                @click="buka(f.to, f.tag)"
+                @keydown.enter="buka(f.to, f.tag)"
+              >
                 <div class="feed__top">
                   <span class="feed__tag" :class="'feed__tag--' + f.tone"><ion-icon :icon="f.icon" /> {{ f.tag }}</span>
                   <small class="feed__time">{{ f.time }}</small>
@@ -125,19 +151,20 @@
             <div class="section-head">
               <h2 class="section-head__title">Administrasi &amp; Validasi Pra-Submit</h2>
             </div>
-            <div class="admin">
+            <button class="admin admin--btn" type="button" @click="bukaKarya('menunggu')">
               <div class="admin__icon"><ion-icon :icon="clipboardOutline" /></div>
               <div>
                 <b class="admin__title">Validasi Otomatis Pra-Submit</b>
                 <p class="admin__desc">Cek plagiasi &amp; kelengkapan otomatis</p>
               </div>
-            </div>
+              <ion-icon class="admin__go" :icon="chevronForwardOutline" />
+            </button>
           </section>
         </div>
       </div>
 
       <ion-fab slot="fixed" vertical="bottom" horizontal="end" class="fab">
-        <button class="fab__btn" type="button"><ion-icon :icon="addCircleOutline" /> Upload Karya</button>
+        <button class="fab__btn" type="button" @click="uploadKarya"><ion-icon :icon="addCircleOutline" /> Upload Karya</button>
       </ion-fab>
     </ion-content>
 
@@ -146,6 +173,7 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
 import { IonPage, IonContent, IonFab, IonIcon } from '@ionic/vue';
 import {
   menuOutline,
@@ -167,10 +195,15 @@ import {
   swapHorizontalOutline,
   clipboardOutline,
   addCircleOutline,
+  chevronForwardOutline,
 } from 'ionicons/icons';
 
 import GuruTabbar from './GuruTabbar.vue';
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
 
+const { buka, bukaMenuGuru, bukaNotifikasi, bukaBantuan, uploadKaryaBaru } = useGuruAksi();
+
+// TODO: ambil dari database (profil guru yang login)
 const guru = {
   name: 'Ahmad Fauzi, S.Pd.',
   nip: '198204152008011009',
@@ -178,23 +211,27 @@ const guru = {
   role: 'Guru Pembimbing',
 };
 
+// TODO: ambil jumlah notifikasi belum dibaca dari database
+const jumlahNotifikasi = ref(3);
+
+// TODO: ambil dari database
 const metrics = [
   { label: 'Total Siswa', value: 120, note: 'Bimbingan' },
   { label: 'Siswa Aktif', value: 105, note: 'Terdaftar' },
   { label: 'Siswa Lolos', value: 15, note: 'Alumni' },
 ];
 
-const statuses = [
-  { label: 'Menunggu', value: 8, note: 'Perlu Verifikasi', tone: 'amber' },
-  { label: 'Diterima', value: 25, note: 'Lolos Seleksi', tone: 'green' },
-  { label: 'Ditolak', value: 2, note: 'Butuh Revisi', tone: 'red' },
-];
+const statuses = ref([
+  { label: 'Menunggu', value: 8, note: 'Perlu Verifikasi', tone: 'amber', filter: 'menunggu' },
+  { label: 'Diterima', value: 25, note: 'Lolos Seleksi', tone: 'green', filter: 'diterima' },
+  { label: 'Ditolak', value: 2, note: 'Butuh Revisi', tone: 'red', filter: 'revisi' },
+]);
 
 const menu = [
-  { title: 'Data Siswa', desc: 'Status aktif, lulus & riwayat audit', icon: idCardOutline, tone: 'blue' },
-  { title: 'Karya Siswa', desc: 'Diajukan, diterima, ditolak & revisi', icon: folderOutline, tone: 'blue' },
-  { title: 'Lomba', desc: 'Jadwal & periode lomba aktif', icon: trophyOutline, tone: 'amber' },
-  { title: 'Pengumuman', desc: 'Edaran resmi Dispen Dikda Sulut', icon: megaphoneOutline, tone: 'sky' },
+  { title: 'Data Siswa', desc: 'Status aktif, lulus & riwayat audit', icon: idCardOutline, tone: 'blue', to: GURU_ROUTES.siswa },
+  { title: 'Karya Siswa', desc: 'Diajukan, diterima, ditolak & revisi', icon: folderOutline, tone: 'blue', to: GURU_ROUTES.karya },
+  { title: 'Lomba', desc: 'Jadwal & periode lomba aktif', icon: trophyOutline, tone: 'amber', to: GURU_ROUTES.lomba },
+  { title: 'Pengumuman', desc: 'Edaran resmi Dispen Dikda Sulut', icon: megaphoneOutline, tone: 'sky', to: GURU_ROUTES.pengumuman },
 ];
 
 const feed = [
@@ -202,13 +239,27 @@ const feed = [
     tag: 'Audit Status', icon: swapHorizontalOutline, tone: 'blue', time: '15 Juni 2026',
     title: 'Status Budi diubah dari Aktif ke Lulus oleh Guru Ahmad',
     desc: 'Perubahan terverifikasi & tercatat pada sistem log SMP Negeri 1 Manado.',
+    to: GURU_ROUTES.kelolaStatus('123457'),
   },
   {
     tag: 'Verifikasi Dispen', icon: hourglassOutline, tone: 'amber', time: 'Baru saja',
     title: 'Karya Video Kreatif Budi menunggu verifikasi Dispen',
     desc: 'Kategori FLS2N Sinematografi SMP • Berkas pra-submit lengkap.',
+    to: `${GURU_ROUTES.karya}?status=menunggu`,
   },
 ];
+
+/** Buka halaman Karya Siswa dengan filter tertentu. */
+function bukaKarya(status: string) {
+  buka(`${GURU_ROUTES.karya}?status=${status}`, 'Karya Siswa');
+}
+
+async function uploadKarya() {
+  await uploadKaryaBaru(() => {
+    // Setelah berhasil, tambah hitungan "Menunggu" secara lokal.
+    statuses.value[0].value += 1;
+  });
+}
 </script>
 
 <style scoped>
@@ -228,7 +279,7 @@ const feed = [
   flex-shrink: 0;
 }
 
-.beranda button {
+.beranda :where(button) {
   font-family: inherit;
   border: 0;
   background: none;
@@ -237,10 +288,7 @@ const feed = [
   cursor: pointer;
 }
 
-.beranda h1,
-.beranda h2,
-.beranda h3,
-.beranda p {
+:where(.beranda) h1, :where(.beranda) h2, :where(.beranda) h3, :where(.beranda) p {
   margin: 0;
 }
 
@@ -812,4 +860,44 @@ const feed = [
 .fab__btn ion-icon {
   font-size: 24px;
 }
+
+/* ---------- Tambahan: tombol interaktif ---------- */
+.metric--btn,
+.admin--btn {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  transition: transform 0.15s ease;
+}
+.admin__go {
+  margin-left: auto;
+  font-size: 20px;
+  color: #737783;
+}
+.profile,
+.feed__item {
+  cursor: pointer;
+}
+.profile:active,
+.feed__item:active,
+.metric--btn:active,
+.admin--btn:active,
+.menu__item:active,
+.hero__btn:active,
+.fab__btn:active {
+  transform: scale(0.98);
+}
+.profile,
+.feed__item,
+.menu__item,
+.hero__btn {
+  transition: transform 0.15s ease;
+}
+.beranda :where(button, [role='button']):focus-visible {
+  outline: 2px solid #00639a;
+  outline-offset: 2px;
+}
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.hero__btn { line-height: 1.25; text-align: center; }
 </style>

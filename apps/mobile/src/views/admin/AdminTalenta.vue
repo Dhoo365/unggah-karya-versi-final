@@ -11,8 +11,8 @@
             </div>
           </div>
           <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Unduh"><ion-icon :icon="downloadOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi">
+            <button class="topbar__btn" type="button" aria-label="Unduh" @click="ekspor"><ion-icon :icon="downloadOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
               <i class="topbar__dot"></i>
             </button>
@@ -27,7 +27,9 @@
             <p class="hero__text">Pembinaan Menuju FLS2N &amp; O2SN Tingkat Provinsi Sulut dan Nasional Puspresnas.</p>
             <div class="hero__foot">
               <span class="hero__org"><ion-icon :icon="schoolOutline" /> Dikda Sulut &amp; Disdikbud Manado</span>
-              <a class="hero__link" href="#">Tahap Finalisasi <ion-icon :icon="arrowForwardOutline" /></a>
+              <a class="hero__link" href="#" @click.prevent="finalisasi">
+                {{ final ? 'Kurasi Final' : 'Tahap Finalisasi' }} <ion-icon :icon="final ? lockClosedOutline : arrowForwardOutline" />
+              </a>
             </div>
           </section>
 
@@ -45,29 +47,29 @@
           <div class="search">
             <ion-icon class="search__icon" :icon="searchOutline" />
             <input v-model="query" class="search__input" type="text" placeholder="Cari siswa berprestasi, NISN, atau sekolah..." />
-            <button class="search__filter" type="button" aria-label="Filter"><ion-icon :icon="optionsOutline" /></button>
+            <button class="search__filter" type="button" aria-label="Urutkan" @click="pilihUrutan"><ion-icon :icon="optionsOutline" /></button>
           </div>
 
           <div class="filters">
             <button
               v-for="f in filters"
-              :key="f"
+              :key="f.key"
               class="filters__item"
-              :class="{ 'filters__item--active': active === f }"
+              :class="{ 'filters__item--active': active === f.key }"
               type="button"
-              @click="active = f"
+              @click="active = f.key"
             >
-              <ion-icon v-if="active === f" :icon="checkmarkOutline" />
-              {{ f }}
+              <ion-icon v-if="active === f.key" :icon="checkmarkOutline" />
+              {{ f.label }} ({{ f.count }})
             </button>
           </div>
 
           <div class="section-head">
             <h2 class="section-head__title">Daftar Talenta Teratas <i class="section-head__dot"></i></h2>
-            <a class="section-head__sort" href="#">Urutkan: Skor Tertinggi</a>
+            <a class="section-head__sort" href="#" @click.prevent="pilihUrutan">Urutkan: {{ labelUrut }}</a>
           </div>
 
-          <article v-for="t in talenta" :key="t.name" class="talent" :class="{ 'talent--top': t.rank === 1 }">
+          <article v-for="t in tampil" :key="t.name" class="talent" :class="{ 'talent--top': t.rank === 1 }">
             <div class="talent__top">
               <div class="talent__rank" :class="'talent__rank--' + t.rankTone">#{{ t.rank }}</div>
               <div class="talent__who">
@@ -91,24 +93,26 @@
             </div>
 
             <div v-if="t.rank === 1" class="talent__actions">
-              <button class="btn btn--primary" type="button"><ion-icon :icon="eyeOutline" /> Lihat Portofolio</button>
-              <button class="btn btn--soft" type="button"><ion-icon :icon="downloadOutline" /> Unduh Rapor Prestasi</button>
+              <button class="btn btn--primary" type="button" @click="lihatPortofolio(t)"><ion-icon :icon="eyeOutline" /> Lihat Portofolio</button>
+              <button class="btn btn--soft" type="button" @click="unduhRapor(t)"><ion-icon :icon="downloadOutline" /> Unduh Rapor Prestasi</button>
             </div>
             <div v-else class="talent__actions talent__actions--end">
-              <button class="btn btn--ghost" type="button">Detail Berkas</button>
-              <button class="btn" :class="t.rank === 4 ? 'btn--gray' : 'btn--soft'" type="button">
+              <button class="btn btn--ghost" type="button" @click="lihatPortofolio(t)">Detail Berkas</button>
+              <button class="btn" :class="t.rank === 4 ? 'btn--gray' : 'btn--soft'" type="button" @click="unduhRapor(t)">
                 <ion-icon :icon="documentTextOutline" /> Rapor Prestasi
               </button>
             </div>
           </article>
 
+          <p v-if="!tampil.length" class="empty">Tidak ada talenta yang cocok dengan pencarian / filter.</p>
+
           <section class="exec">
             <h2 class="exec__title"><ion-icon :icon="shieldCheckmarkOutline" /> Aksi Eksekutif Disdikbud Manado</h2>
             <p class="exec__text">Proses sinkronisasi langsung ke sistem Dinas Pendidikan Daerah Provinsi Sulawesi Utara.</p>
-            <button class="exec__btn exec__btn--primary" type="button">
+            <button class="exec__btn exec__btn--primary" type="button" @click="ekspor">
               <ion-icon :icon="shareOutline" /> Ekspor Kurasi Talenta ke Dinas Provinsi (PDF/Excel)
             </button>
-            <button class="exec__btn exec__btn--gold" type="button">
+            <button class="exec__btn exec__btn--gold" type="button" @click="piagam">
               <ion-icon :icon="personOutline" /> Terbitkan Piagam Apresiasi Kadis
             </button>
           </section>
@@ -121,7 +125,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import { ribbonOutline, downloadOutline, notificationsOutline, trophy, trophyOutline, starOutline, schoolOutline, arrowForwardOutline, peopleOutline, checkmarkCircleOutline, checkmarkDoneOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, medalOutline, flaskOutline, musicalNotesOutline, colorPaletteOutline, brushOutline,
   bulbOutline,
@@ -131,13 +135,25 @@ import { ribbonOutline, downloadOutline, notificationsOutline, trophy, trophyOut
   shieldCheckmarkOutline,
   shareOutline,
   personOutline,
+  lockClosedOutline,
 } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
+import { useAdminAksi } from '../../composables/useAdminAksi';
+import {
+  eksporTalenta, terbitkanPiagam, finalisasiKurasi, ambilUrlDokumenAdmin,
+} from '../../services/adminService';
+
+const {
+  bukaNotifikasi, pilihMenu, pilihRadio, konfirmasi, jalankan, bukaUrl, unduhUrl, toast,
+} = useAdminAksi();
+
+type Bidang = 'seni' | 'sains';
 
 const query = ref('');
-const filters = ['Semua Talenta (42)', 'Seni & Budaya (18)', 'Sains & KIR (12)'];
-const active = ref(filters[0]);
+const active = ref<'semua' | Bidang>('semua');
+const urut = ref<'skor' | 'nama'>('skor');
+const final = ref(false);
 
 const stats = [
   { label: 'Siswa Unggulan', value: '42', note: 'Terkurasi Valid', icon: peopleOutline, tone: 'blue' },
@@ -146,28 +162,111 @@ const stats = [
   { label: 'Status Arsip', value: '100%', note: 'Tervalidasi LPMP', icon: clipboardOutline, tone: 'green' },
 ];
 
-const talenta = [
+// TODO: ambil daftar talenta dari database
+const talenta = ref<any[]>([
   {
-    rank: 1, rankTone: 'gold', name: 'Alvaro G. Rumambi', school: 'SMAN 9 Binsus Manado', score: '98.4',
+    rank: 1, rankTone: 'gold', name: 'Alvaro G. Rumambi', school: 'SMAN 9 Binsus Manado', score: '98.4', bidangKey: 'sains',
     nameIcon: trophyOutline, icon: flaskOutline, bidang: 'Bidang Robotika & Sains Maritim',
     badge: 'Rekomendasi Kontingen Provinsi', badgeTone: 'green', badgeIcon: checkmarkCircleOutline,
   },
   {
-    rank: 2, rankTone: 'gray', name: 'Clarissa Sompotan', school: 'SMAN 1 Manado', score: '96.2',
+    rank: 2, rankTone: 'gray', name: 'Clarissa Sompotan', school: 'SMAN 1 Manado', score: '96.2', bidangKey: 'seni',
     nameIcon: medalOutline, icon: musicalNotesOutline, bidang: 'Bidang Seni Tari Tradisi (FLS2N)',
     badge: 'Siap Seleksi Provinsi', badgeTone: 'blue', badgeIcon: checkmarkDoneOutline,
   },
   {
-    rank: 3, rankTone: 'amber', name: 'Kezia Wenas', school: 'SMKN 1 Manado', score: '94.8',
+    rank: 3, rankTone: 'amber', name: 'Kezia Wenas', school: 'SMKN 1 Manado', score: '94.8', bidangKey: 'seni',
     nameIcon: trophyOutline, icon: colorPaletteOutline, bidang: 'Bidang Desain Animasi Budaya & Vokasi',
     badge: 'Karya Terbaik Manado', badgeTone: 'amber', badgeIcon: bulbOutline,
   },
   {
-    rank: 4, rankTone: 'gray', name: 'Jonathan Mandey', school: 'SMKN 2 Manado', score: '92.5',
+    rank: 4, rankTone: 'gray', name: 'Jonathan Mandey', school: 'SMKN 2 Manado', score: '92.5', bidangKey: 'seni',
     nameIcon: '', icon: brushOutline, bidang: 'Bidang Kriya Tradisional Anyaman',
     badge: 'Koleksi Kurasi Kota', badgeTone: 'gray', badgeIcon: folderOutline,
   },
-] as any[];
+]);
+
+const filters = computed(() => [
+  { key: 'semua' as const, label: 'Semua Talenta', count: talenta.value.length },
+  { key: 'seni' as const, label: 'Seni & Budaya', count: talenta.value.filter((t) => t.bidangKey === 'seni').length },
+  { key: 'sains' as const, label: 'Sains & KIR', count: talenta.value.filter((t) => t.bidangKey === 'sains').length },
+]);
+
+const labelUrut = computed(() => (urut.value === 'skor' ? 'Skor Tertinggi' : 'Nama A–Z'));
+
+const tampil = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  const list = talenta.value.filter(
+    (t) =>
+      (active.value === 'semua' || t.bidangKey === active.value) &&
+      (!q || `${t.name} ${t.school} ${t.bidang}`.toLowerCase().includes(q)),
+  );
+  return [...list].sort((a, b) =>
+    urut.value === 'skor' ? Number(b.score) - Number(a.score) : a.name.localeCompare(b.name),
+  );
+});
+
+/* ---------- Aksi ---------- */
+
+async function pilihUrutan() {
+  const p = await pilihMenu('Urutkan Talenta', [
+    { text: 'Skor tertinggi', value: 'skor' },
+    { text: 'Nama A–Z', value: 'nama' },
+  ]);
+  if (p) urut.value = p as typeof urut.value;
+}
+
+async function lihatPortofolio(t: any) {
+  const url = await jalankan('Membuka portofolio...', () => ambilUrlDokumenAdmin('portofolio', t.name));
+  if (url) bukaUrl(url);
+}
+
+async function unduhRapor(t: any) {
+  const url = await jalankan('Menyiapkan rapor prestasi...', () => ambilUrlDokumenAdmin('rapor-prestasi', t.name));
+  if (url) unduhUrl(url, `Rapor-Prestasi-${t.name}.pdf`);
+}
+
+async function ekspor() {
+  const f = await pilihMenu('Ekspor Kurasi Talenta ke Dinas Provinsi', [
+    { text: 'PDF (Laporan Resmi)', value: 'pdf' },
+    { text: 'Excel (Data Lengkap)', value: 'excel' },
+  ]);
+  if (!f) return;
+  const url = await jalankan('Menyiapkan berkas ekspor...', () => eksporTalenta(f as 'pdf' | 'excel'), 'Berkas ekspor siap.');
+  if (url) unduhUrl(url, `Kurasi-Talenta-Manado-2026.${f === 'pdf' ? 'pdf' : 'xlsx'}`);
+}
+
+async function piagam() {
+  const nama = await pilihRadio(
+    'Terbitkan Piagam Apresiasi Kadis',
+    tampil.value.map((t) => ({ label: `#${t.rank} ${t.name} (${t.score})`, value: t.name })),
+    'Lanjut',
+  );
+  if (!nama) return;
+  const ok = await konfirmasi(
+    'Terbitkan piagam?',
+    `Piagam Apresiasi Kadis untuk ${nama} akan diterbitkan dengan TTE dan dikirim ke sekolah.`,
+    'Terbitkan',
+  );
+  if (!ok) return;
+  await jalankan('Menerbitkan piagam...', () => terbitkanPiagam(nama), `Piagam untuk ${nama} diterbitkan.`);
+}
+
+async function finalisasi() {
+  if (final.value) {
+    toast('Kurasi talenta sudah difinalisasi.');
+    return;
+  }
+  const ok = await konfirmasi(
+    'Finalisasi kurasi talenta?',
+    'Daftar talenta akan dikunci dan dikirim ke Dinas Pendidikan Provinsi Sulawesi Utara. Setelah difinalisasi, urutan tidak bisa diubah.',
+    'Finalisasi',
+    true,
+  );
+  if (!ok) return;
+  const r = await jalankan('Memfinalisasi kurasi...', finalisasiKurasi, 'Kurasi talenta difinalisasi.');
+  if (r) final.value = true;
+}
 </script>
 
 <style scoped>
@@ -186,7 +285,7 @@ const talenta = [
   flex-shrink: 0;
 }
 
-.talenta button {
+:where(.talenta) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -195,10 +294,7 @@ const talenta = [
   cursor: pointer;
 }
 
-.talenta h1,
-.talenta h2,
-.talenta h3,
-.talenta p {
+:where(.talenta) h1, :where(.talenta) h2, :where(.talenta) h3, :where(.talenta) p {
   margin: 0;
 }
 
@@ -864,4 +960,27 @@ const talenta = [
   color: #281900 !important;
 }
 
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+.empty {
+  padding: 16px 0;
+  text-align: center;
+  font-size: 12px;
+  color: #737783;
+}
+
+.exec__btn:active,
+.topbar__btn:active,
+.search__filter:active {
+  transform: scale(0.97);
+}
+
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.btn { line-height: 1.25; text-align: center; }
+.exec__btn { white-space: nowrap; }
+.exec__btn--primary { font-size: 11.5px; }
 </style>

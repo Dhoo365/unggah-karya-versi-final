@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="tutup">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -33,8 +33,7 @@
               </span>
 
               <p>
-                Pembaruan data sinkronisasi terakhir: 14 Mei 2024, 08:32 WITA oleh Admin Dapodik
-                Sekolah.
+                Pembaruan data sinkronisasi terakhir: {{ terakhirSinkron }}.
               </p>
             </div>
           </section>
@@ -136,7 +135,9 @@
                   autocomplete="tel"
                   inputmode="tel"
                 />
-                <button type="button" class="btn-chip" @click="ujiSms">Uji SMS</button>
+                <button type="button" class="btn-chip" :disabled="mengirimSms || teleponSalah || !form.telepon" @click="ujiSms">
+                  {{ mengirimSms ? 'Mengirim...' : 'Uji SMS' }}
+                </button>
               </div>
               <p v-if="teleponSalah" class="error" role="alert">
                 Masukkan nomor seluler Indonesia yang valid (contoh: +62 812-3456-7890).
@@ -158,14 +159,14 @@
           </section>
 
           <div class="actions">
-            <button type="button" class="btn-validate" :disabled="!bisaSimpan" @click="simpan">
+            <button type="button" class="btn-validate" :disabled="!bisaSimpan || menyimpan" :aria-busy="menyimpan" @click="simpan">
               <ion-icon :icon="saveOutline" />
-              Simpan Perubahan Kontak
+              {{ menyimpan ? 'Menyimpan...' : 'Simpan Perubahan Kontak' }}
             </button>
 
-            <button type="button" class="btn-outline" @click="sinkronUlang">
-              <ion-icon :icon="syncOutline" />
-              Sinkronisasi Ulang Dapodik
+            <button type="button" class="btn-outline" :disabled="sinkron" @click="sinkronUlang">
+              <ion-icon :icon="syncOutline" :class="{ spin: sinkron }" />
+              {{ sinkron ? 'Menyinkronkan...' : 'Sinkronisasi Ulang Dapodik' }}
             </button>
           </div>
 
@@ -187,8 +188,7 @@
 
 <script setup lang="ts">
 
-import { computed, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, reactive, ref, watch } from 'vue';
 
 import {
   IonPage,
@@ -214,7 +214,10 @@ import {
   syncOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { simpanKontak, kirimUjiSms, sinkronUlangDapodik } from '../../services/guruService';
+
+const { kembali, konfirmasi, jalankan, toast } = useGuruAksi();
 
 // Data pokok dari Dapodik (hanya-baca)
 const guru = {
@@ -235,6 +238,18 @@ const form = reactive({ ...awal });
 
 const smsTerkirim = ref(false);
 const tersimpan = ref(false);
+const menyimpan = ref(false);
+const mengirimSms = ref(false);
+const sinkron = ref(false);
+
+// TODO: ambil dari database
+const terakhirSinkron = ref('14 Mei 2024, 08:32 WITA oleh Admin Dapodik Sekolah');
+
+function formatWaktu(d: Date) {
+  const tgl = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  return `${tgl}, ${jam} WITA`;
+}
 
 const emailSalah = computed(
   () => form.email.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)
@@ -265,23 +280,55 @@ const bisaSimpan = computed(
     !alamatKosong.value
 );
 
-function ujiSms() {
-  if (teleponSalah.value || !form.telepon) return;
-  // TODO: minta server mengirim SMS uji ke form.telepon
-  smsTerkirim.value = true;
+// Sembunyikan pesan "tersimpan" saat isian diubah lagi
+watch(form, () => {
+  if (berubah.value) tersimpan.value = false;
+});
+
+async function ujiSms() {
+  if (teleponSalah.value || !form.telepon || mengirimSms.value) return;
+  mengirimSms.value = true;
+  const r = await jalankan('Mengirim SMS uji...', () => kirimUjiSms(form.telepon));
+  mengirimSms.value = false;
+  if (r) {
+    smsTerkirim.value = true;
+    toast(`SMS uji dikirim ke ${form.telepon}.`, 'success');
+  }
 }
 
-function simpan() {
-  if (!bisaSimpan.value) return;
-  // TODO: kirim form.email, form.telepon, form.alamat ke API
+async function simpan() {
+  if (!bisaSimpan.value || menyimpan.value) return;
+  menyimpan.value = true;
+  const data = { email: form.email, telepon: form.telepon, alamat: form.alamat.trim() };
+  const r = await jalankan('Menyimpan kontak...', () => simpanKontak(data), 'Perubahan kontak berhasil disimpan.');
+  menyimpan.value = false;
+  if (!r) return;
   Object.assign(awal, form);
   tersimpan.value = true;
   smsTerkirim.value = false;
 }
 
-function sinkronUlang() {
-  // TODO: minta server menarik ulang data pokok dari Dapodik
-  console.log('sinkronisasi ulang dapodik');
+async function sinkronUlang() {
+  if (sinkron.value) return;
+  const ok = await konfirmasi(
+    'Sinkronisasi ulang Dapodik?',
+    'Data pokok (nama, NIP, sekolah) akan ditarik ulang dari Dapodik. Proses ini bisa memakan waktu beberapa saat.',
+    'Sinkronkan'
+  );
+  if (!ok) return;
+  sinkron.value = true;
+  const r = await jalankan('Menyinkronkan data Dapodik...', sinkronUlangDapodik, 'Sinkronisasi Dapodik selesai.');
+  sinkron.value = false;
+  if (r) terakhirSinkron.value = `${formatWaktu(r.waktu)} oleh Anda`;
+}
+
+/** Tombol kembali: tanya dulu jika ada perubahan yang belum disimpan. */
+async function tutup() {
+  if (berubah.value) {
+    const ok = await konfirmasi('Buang perubahan?', 'Perubahan kontak yang belum disimpan akan hilang.', 'Buang', true);
+    if (!ok) return;
+  }
+  kembali(GURU_ROUTES.profil);
 }
 
 </script>
@@ -754,4 +801,24 @@ p {
   color: #747985;
 }
 
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+.btn-outline:disabled,
+.btn-chip:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.spin {
+  animation: putar 1s linear infinite;
+}
+
+@keyframes putar {
+  to { transform: rotate(360deg); }
+}
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.btn-chip { min-height: 32px; }
 </style>

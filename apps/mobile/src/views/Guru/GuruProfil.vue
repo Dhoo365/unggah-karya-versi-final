@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Menu">
+            <button class="icon-btn" type="button" aria-label="Menu" @click="bukaMenuGuru">
               <ion-icon :icon="menuOutline" />
             </button>
 
@@ -15,7 +15,7 @@
             </div>
           </div>
 
-          <button class="icon-btn" type="button" aria-label="Notifikasi">
+          <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
             <ion-icon :icon="notificationsOutline" />
             <i class="notification-dot"></i>
           </button>
@@ -29,7 +29,7 @@
               <p>Portal Pengesahan &amp; Portofolio Prestasi</p>
             </div>
 
-            <button class="icon-btn" type="button" aria-label="Pengaturan">
+            <button class="icon-btn" type="button" aria-label="Pengaturan" @click="pengaturan">
               <ion-icon :icon="settingsOutline" />
             </button>
           </section>
@@ -40,7 +40,7 @@
 
             <div class="profile-card__body">
               <div class="avatar-wrap">
-                <div class="avatar-lg">AF</div>
+                <div class="avatar-lg">{{ inisial }}</div>
                 <span class="avatar-badge"><ion-icon :icon="checkmarkCircle" /></span>
               </div>
 
@@ -58,11 +58,11 @@
               </div>
 
               <dl class="id-rows">
-                <div>
+                <div role="button" tabindex="0" title="Ketuk untuk menyalin" @click="salin('NUPTK', guru.nuptk)">
                   <dt>NUPTK</dt>
                   <dd>{{ guru.nuptk }}</dd>
                 </div>
-                <div>
+                <div role="button" tabindex="0" title="Ketuk untuk menyalin" @click="salin('NIP', guru.nip)">
                   <dt>NIP</dt>
                   <dd>{{ guru.nip }}</dd>
                 </div>
@@ -78,7 +78,7 @@
             </div>
 
             <div class="stats">
-              <div v-for="s in statistik" :key="s.label" class="stat">
+              <button v-for="s in statistik" :key="s.label" type="button" class="stat" @click="buka(s.to, s.label)">
                 <span class="stat__icon" :class="'tone-' + s.tone">
                   <ion-icon :icon="s.icon" />
                 </span>
@@ -87,7 +87,7 @@
                   <small>{{ s.label }}</small>
                   <strong>{{ s.nilai }} <span>{{ s.satuan }}</span></strong>
                 </div>
-              </div>
+              </button>
             </div>
           </section>
 
@@ -103,8 +103,8 @@
                 <span class="doc__pdf">PDF</span>
 
                 <div>
-                  <strong>SK Kepala Sekolah Penetapan Pembimbing Lomba 2026</strong>
-                  <small>No: 421.2/108/SMPN1-MND/I/2026 • PDF 1.8 MB</small>
+                  <strong>{{ sk.judul }}</strong>
+                  <small>{{ sk.info }}</small>
                 </div>
               </div>
 
@@ -199,8 +199,9 @@
                     :class="{ 'switch--on': notifikasi }"
                     role="switch"
                     :aria-checked="notifikasi"
+                    :disabled="menyimpanNotif"
                     aria-label="Notifikasi WhatsApp dan Email"
-                    @click="notifikasi = !notifikasi"
+                    @click="ubahNotifikasi"
                   >
                     <i></i>
                   </button>
@@ -219,7 +220,7 @@
               </li>
 
               <li>
-                <button type="button" class="menu__item" @click="bantuan">
+                <button type="button" class="menu__item" @click="bukaBantuan">
                   <ion-icon :icon="headsetOutline" class="menu__icon" />
                   <span class="menu__text">
                     <strong>Pusat Bantuan &amp; Hotline Cabdin</strong>
@@ -266,14 +267,14 @@
       </div>
     </ion-content>
 
-    <GuruTabBar active="/guru/profil" />
+    <GuruTabbar active="/guru/profil" />
   </ion-page>
 </template>
 
 
 <script setup lang="ts">
 
-import { ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 
 import {
   IonPage,
@@ -310,10 +311,20 @@ import {
   logOutOutline
 } from 'ionicons/icons';
 
-// Sesuaikan path dengan lokasi GuruTabBar di proyek Anda
-import GuruTabBar from './GuruTabBar.vue';
+import GuruTabbar from './GuruTabbar.vue';
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import {
+  ambilUrlSK, unggahSK, ambilUrlSertifikat, ambilUrlPanduan,
+  simpanKontak, aturNotifikasi, gantiKataSandi,
+} from '../../services/guruService';
 
-const guru = {
+const {
+  buka, bukaUrl, bukaMenuGuru, bukaNotifikasi, bukaBantuan, keluar,
+  jalankan, formAlert, pilihMenu, pilihBerkas, toast,
+} = useGuruAksi();
+
+// TODO: ambil profil guru dari database
+const guru = reactive({
   nama: 'Ahmad Fauzi, S.Pd.',
   peran: 'Guru Pembimbing Kontingen • Pembina OSIS & TIK',
   sekolah: 'SMP Negeri 1 Manado • Cabdin Wilayah Manado-Tomohon',
@@ -321,14 +332,29 @@ const guru = {
   nip: '19820415 2008011 009',
   email: 'ahmad.fauzi@guru.smp.belajar.id',
   telepon: '+62 812-3456-7890'
-};
+});
+
+const inisial = computed(() =>
+  guru.nama
+    .replace(/,.*$/, '')
+    .split(' ')
+    .map((k) => k[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+);
 
 const statistik = [
-  { label: 'Total Bimbingan', nilai: 120, satuan: 'Siswa', icon: peopleOutline, tone: 'blue' },
-  { label: 'Karya Dikurasi', nilai: 35, satuan: 'Karya', icon: layersOutline, tone: 'blue' },
-  { label: 'Siswa Juara', nilai: 12, satuan: 'Prestasi', icon: trophyOutline, tone: 'amber' },
-  { label: 'Sertifikat Resmi', nilai: 4, satuan: 'Berkas', icon: medalOutline, tone: 'blue' }
+  { label: 'Total Bimbingan', nilai: 120, satuan: 'Siswa', icon: peopleOutline, tone: 'blue', to: GURU_ROUTES.siswa },
+  { label: 'Karya Dikurasi', nilai: 35, satuan: 'Karya', icon: layersOutline, tone: 'blue', to: GURU_ROUTES.karya },
+  { label: 'Siswa Juara', nilai: 12, satuan: 'Prestasi', icon: trophyOutline, tone: 'amber', to: `${GURU_ROUTES.karya}?status=diterima` },
+  { label: 'Sertifikat Resmi', nilai: 4, satuan: 'Berkas', icon: medalOutline, tone: 'blue', to: GURU_ROUTES.sertifikat }
 ];
+
+const sk = reactive({
+  judul: 'SK Kepala Sekolah Penetapan Pembimbing Lomba 2026',
+  info: 'No: 421.2/108/SMPN1-MND/I/2026 • PDF 1.8 MB'
+});
 
 const sertifikat = [
   {
@@ -345,25 +371,133 @@ const sertifikat = [
   }
 ];
 
+/* ---------- Header ---------- */
+
+async function pengaturan() {
+  const p = await pilihMenu('Pengaturan', [
+    { text: 'Ubah Informasi Kontak', value: 'kontak' },
+    { text: 'Keamanan & Kata Sandi', value: 'sandi' },
+    { text: 'Pusat Bantuan', value: 'bantuan' },
+    { text: 'Keluar', value: 'keluar', danger: true },
+  ]);
+  if (p === 'kontak') editKontak();
+  else if (p === 'sandi') keamanan();
+  else if (p === 'bantuan') bukaBantuan();
+  else if (p === 'keluar') keluar();
+}
+
+async function salin(label: string, nilai: string) {
+  try {
+    await navigator.clipboard.writeText(nilai.replace(/\s/g, ''));
+    toast(`${label} disalin.`, 'success');
+  } catch {
+    toast(`Gagal menyalin ${label}.`, 'danger');
+  }
+}
+
+/* ---------- SK & sertifikat ---------- */
+
+async function lihatSK() {
+  const url = await jalankan('Membuka dokumen...', ambilUrlSK);
+  if (url) bukaUrl(url);
+}
+
+async function unduhSK() {
+  const url = await jalankan('Menyiapkan unduhan...', ambilUrlSK);
+  if (!url) return;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'SK-Pembimbing-2026.pdf';
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.click();
+}
+
+async function perbaruiSK() {
+  const file = await pilihBerkas('application/pdf', 5);
+  if (!file) return;
+  const r = await jalankan('Mengunggah SK...', () => unggahSK(file), 'SK berhasil diperbarui. Menunggu verifikasi Cabdin.');
+  if (r) sk.info = `${file.name} • PDF ${(file.size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+async function unduhSertifikat(c: { judul: string }) {
+  const url = await jalankan('Menyiapkan sertifikat...', () => ambilUrlSertifikat(c.judul));
+  if (url) bukaUrl(url);
+}
+
+function semuaSertifikat() {
+  buka(GURU_ROUTES.sertifikat, 'Halaman semua sertifikat');
+}
+
+/* ---------- Akun ---------- */
+
+async function editKontak() {
+  const d = await formAlert(
+    'Informasi Kontak',
+    [
+      { name: 'email', type: 'email', placeholder: 'Email', value: guru.email },
+      { name: 'telepon', type: 'tel', placeholder: 'No. WhatsApp', value: guru.telepon },
+    ],
+    'Simpan',
+    (v) => {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email ?? '')) return 'Format email tidak valid.';
+      if ((v.telepon ?? '').replace(/\D/g, '').length < 10) return 'Nomor WhatsApp minimal 10 digit.';
+      return '';
+    },
+  );
+  if (!d) return;
+  const data = { email: d.email.trim(), telepon: d.telepon.trim() };
+  const r = await jalankan('Menyimpan kontak...', () => simpanKontak(data), 'Kontak berhasil diperbarui.');
+  if (r) Object.assign(guru, data);
+}
+
 const notifikasi = ref(true);
+const menyimpanNotif = ref(false);
 
-function lihatSK() { console.log('lihat SK'); }
-function unduhSK() { console.log('unduh SK'); }
-function perbaruiSK() { console.log('perbarui SK'); }
-function unduhSertifikat(c: { judul: string }) { console.log('unduh', c.judul); }
-function semuaSertifikat() { console.log('semua sertifikat'); }
-function editKontak() { console.log('edit kontak'); }
-function keamanan() { console.log('keamanan'); }
-function bantuan() { console.log('bantuan'); }
-function panduan() { console.log('panduan'); }
+async function ubahNotifikasi() {
+  if (menyimpanNotif.value) return;
+  const nilaiBaru = !notifikasi.value;
+  notifikasi.value = nilaiBaru; // langsung berubah agar terasa cepat
+  menyimpanNotif.value = true;
+  try {
+    await aturNotifikasi(nilaiBaru);
+    toast(nilaiBaru ? 'Notifikasi diaktifkan.' : 'Notifikasi dimatikan.', 'success');
+  } catch {
+    notifikasi.value = !nilaiBaru; // kembalikan jika gagal
+    toast('Gagal menyimpan pengaturan notifikasi.', 'danger');
+  } finally {
+    menyimpanNotif.value = false;
+  }
+}
 
-function keluar() {
-  // TODO: hapus sesi login lalu arahkan ke halaman login
-  console.log('keluar');
+async function keamanan() {
+  const d = await formAlert(
+    'Ubah Kata Sandi',
+    [
+      { name: 'lama', type: 'password', placeholder: 'Kata sandi lama' },
+      { name: 'baru', type: 'password', placeholder: 'Kata sandi baru (min. 8 karakter)' },
+      { name: 'ulang', type: 'password', placeholder: 'Ulangi kata sandi baru' },
+    ],
+    'Ubah',
+    (v) => {
+      if (!v.lama) return 'Kata sandi lama wajib diisi.';
+      if ((v.baru ?? '').length < 8) return 'Kata sandi baru minimal 8 karakter.';
+      if (!/[A-Za-z]/.test(v.baru) || !/\d/.test(v.baru)) return 'Kata sandi baru harus berisi huruf dan angka.';
+      if (v.baru !== v.ulang) return 'Konfirmasi kata sandi tidak sama.';
+      if (v.baru === v.lama) return 'Kata sandi baru harus berbeda dari yang lama.';
+      return '';
+    },
+  );
+  if (!d) return;
+  await jalankan('Mengubah kata sandi...', () => gantiKataSandi(d.lama, d.baru), 'Kata sandi berhasil diubah.');
+}
+
+async function panduan() {
+  const url = await ambilUrlPanduan();
+  bukaUrl(url);
 }
 
 </script>
-
 
 <style scoped>
 
@@ -1090,4 +1224,31 @@ small {
   color: #00639a;
 }
 
+/* ---------- Tambahan: tombol interaktif ---------- */
+.stat {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  transition: transform 0.15s ease;
+}
+.id-rows > div {
+  cursor: pointer;
+}
+.switch:disabled {
+  opacity: 0.7;
+}
+.stat:active,
+.actions button:active,
+.btn-logout:active,
+.menu__item:active {
+  transform: scale(0.98);
+}
+.stat:focus-visible,
+.id-rows > div:focus-visible,
+.actions button:focus-visible,
+.link:focus-visible,
+.cert__dl:focus-visible {
+  outline: 2px solid #00639a;
+  outline-offset: 2px;
+}
 </style>

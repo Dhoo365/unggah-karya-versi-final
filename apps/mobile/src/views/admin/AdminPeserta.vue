@@ -19,12 +19,12 @@
           </div>
 
           <div class="bar__actions">
-            <button class="icon-btn" type="button">
+            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
-              <i class="notification-badge">24</i>
+              <i v-if="menunggu" class="notification-badge">{{ menunggu }}</i>
             </button>
 
-            <button class="profile" type="button">
+            <button class="profile" type="button" aria-label="Akun" @click="bukaMenuAkun">
               SU
             </button>
           </div>
@@ -55,17 +55,17 @@
 
               <div class="hero-stat">
                 <span>Menunggu</span>
-                <strong>24</strong>
+                <strong>{{ menunggu }}</strong>
               </div>
 
               <div class="hero-stat">
                 <span>Tervalidasi</span>
-                <strong>382</strong>
+                <strong>{{ tervalidasi }}</strong>
               </div>
 
               <div class="hero-stat">
                 <span>E-Sertifikat</span>
-                <strong>116</strong>
+                <strong>{{ sertifikat }}</strong>
               </div>
 
             </div>
@@ -79,7 +79,7 @@
                 type="text"
                 placeholder="Cari NISN, nama peserta, atau sekolah..."
               />
-              <button type="button" class="filter-btn">
+              <button type="button" class="filter-btn" aria-label="Filter sekolah" @click="pilihSekolah">
                 <ion-icon :icon="optionsOutline" />
               </button>
             </div>
@@ -93,7 +93,7 @@
             >
               <ion-icon :icon="checkmarkCircleOutline" />
               Validasi Prestasi
-              <span>24</span>
+              <span>{{ menunggu }}</span>
             </button>
             <button
               type="button"
@@ -103,7 +103,7 @@
               <ion-icon :icon="ribbonOutline" />
               Kurasi Talenta
             </button>
-            <button type="button" class="small-tab">
+            <button type="button" class="small-tab" aria-label="Urutkan" @click="urutkan">
               <ion-icon :icon="optionsOutline" />
             </button>
           </section>
@@ -134,7 +134,7 @@
               </div>
 
 
-              <div class="talenta-item">
+              <div class="talenta-item" role="button" tabindex="0" @click="buka(ADMIN_ROUTES.talenta, 'Halaman Kurasi Talenta')">
                 <div class="rank">
                   #1
                 </div>
@@ -156,173 +156,196 @@
                 <div>
                   <h2>Daftar Antrean Validasi</h2>
                   <span class="waiting">
-                    24 Menunggu
+                    {{ menunggu }} Menunggu
                   </span>
                 </div>
 
-                <button type="button">
-                  Lihat Semua →
+                <button v-if="antreanTampil.length > BATAS" type="button" @click="tampilSemua = !tampilSemua">
+                  {{ tampilSemua ? 'Ringkas ↑' : 'Lihat Semua →' }}
                 </button>
               </div>
 
-              <article
-                v-for="peserta in pesertaList"
-                :key="peserta.nama"
-                class="participant-card"
-              >
+              <p v-if="filterSekolah || query" class="filter-info">
+                Filter: {{ [query && `"${query}"`, filterSekolah].filter(Boolean).join(' • ') }}
+                <button type="button" @click="resetFilter">Hapus filter</button>
+              </p>
 
-                <div class="participant-head">
+              <TransitionGroup name="list">
+                <article
+                  v-for="peserta in antreanDitampilkan"
+                  :key="peserta.nisn"
+                  class="participant-card"
+                >
 
-                  <div class="person-info">
+                  <div class="participant-head">
 
-                    <div
-                      class="avatar"
-                      :class="peserta.avatarTone"
+                    <div class="person-info">
+
+                      <div
+                        class="avatar"
+                        :class="peserta.avatarTone"
+                      >
+                        {{ peserta.initial }}
+                      </div>
+
+                      <div>
+                        <strong>{{ peserta.nama }}</strong>
+
+                        <span>
+                          {{ peserta.asal }}
+                        </span>
+
+                        <small class="verified">
+                          <ion-icon :icon="checkmarkCircleOutline" />
+                          Dapodik Terverifikasi
+                        </small>
+
+                        <small class="nisn">
+                          NISN: {{ peserta.nisn }}
+                        </small>
+                      </div>
+
+                    </div>
+
+                    <span
+                      class="status"
+                      :class="peserta.statusTone"
                     >
-                      {{ peserta.initial }}
-                    </div>
-
-                    <div>
-                      <strong>{{ peserta.nama }}</strong>
-
-                      <span>
-                        {{ peserta.asal }}
-                      </span>
-
-                      <small class="verified">
-                        <ion-icon :icon="checkmarkCircleOutline" />
-                        Dapodik Terverifikasi
-                      </small>
-
-                      <small class="nisn">
-                        NISN: {{ peserta.nisn }}
-                      </small>
-                    </div>
+                      {{ peserta.status }}
+                    </span>
 
                   </div>
 
-                  <span
-                    class="status"
-                    :class="peserta.statusTone"
-                  >
-                    {{ peserta.status }}
-                  </span>
+                  <div class="achievement">
+                    <div class="achievement-head">
+                      <div>
+                        <strong>{{ peserta.lomba }}</strong>
+                        <span>
+                          {{ peserta.waktu }}
+                        </span>
+                      </div>
+                    </div>
 
-                </div>
+                    <p>
+                      "{{ peserta.judul }}"
+                    </p>
 
-                <div class="achievement">
-                  <div class="achievement-head">
-                    <div>
-                      <strong>{{ peserta.lomba }}</strong>
-                      <span>
-                        {{ peserta.waktu }}
-                      </span>
+                    <div class="files">
+                      <button
+                        v-for="file in peserta.files"
+                        :key="file.nama"
+                        type="button"
+                        class="file"
+                        @click="bukaBerkas(peserta, file)"
+                      >
+                        <ion-icon :icon="file.icon" />
+
+                        <span>
+                          {{ file.nama }}
+                        </span>
+
+                        <small>
+                          {{ file.size }}
+                        </small>
+                      </button>
                     </div>
                   </div>
 
-                  <p>
-                    "{{ peserta.judul }}"
-                  </p>
+                  <div class="tte-status">
+                    <span>
+                      <ion-icon :icon="documentTextOutline" />
+                      TTE BSEr
+                    </span>
 
-                  <div class="files">
-                    <div
-                      v-for="file in peserta.files"
-                      :key="file.nama"
-                      class="file"
+                    <strong>
+                      <ion-icon :icon="checkmarkCircleOutline" />
+                      Siap
+                    </strong>
+                  </div>
+
+                  <div class="actions">
+
+                    <button
+                      type="button"
+                      class="btn-reject"
+                      :disabled="sibuk === peserta.nisn"
+                      @click="tolak(peserta)"
                     >
-                      <ion-icon :icon="file.icon" />
+                      <ion-icon :icon="closeCircleOutline" />
+                      Minta Revisi / Tolak
+                    </button>
 
-                      <span>
-                        {{ file.nama }}
-                      </span>
+                    <button
+                      type="button"
+                      class="btn-validate"
+                      :disabled="sibuk === peserta.nisn"
+                      @click="validasi(peserta)"
+                    >
+                      <ion-icon :icon="checkmarkCircleOutline" />
+                      {{ sibuk === peserta.nisn ? 'Mengesahkan...' : 'Validasi & Sahkan TTE' }}
+                    </button>
+                  </div>
+                </article>
 
-                      <small>
-                        {{ file.size }}
-                      </small>
+                <article
+                  v-for="v in validTampil"
+                  :key="'v-' + v.nisn"
+                  class="participant-card validated-card"
+                >
+                  <div class="participant-head">
+                    <div class="person-info">
+                      <div class="avatar avatar-yellow">{{ v.initial }}</div>
+                      <div>
+                        <strong>{{ v.nama }}</strong>
+                        <span>
+                          {{ v.asal }}
+                        </span>
+
+                        <small class="verified">
+                          <ion-icon :icon="checkmarkCircleOutline" />
+                          Dapodik Terverifikasi
+                        </small>
+                      </div>
                     </div>
+
+                    <span class="status status-success">
+                      Tervalidasi
+                      <br />
+                      (E-Sertifikat Terbit)
+                    </span>
                   </div>
-                </div>
 
-                <div class="tte-status">
-                  <span>
-                    <ion-icon :icon="documentTextOutline" />
-                    TTE BSEr
-                  </span>
-
-                  <strong>
-                    <ion-icon :icon="checkmarkCircleOutline" />
-                    Siap
-                  </strong>
-                </div>
-
-                <div class="actions">
-
-                  <button
-                    type="button"
-                    class="btn-reject"
-                  >
-                    <ion-icon :icon="closeCircleOutline" />
-                    Minta Revisi / Tolak
-                  </button>
-
-                  <button
-                    type="button"
-                    class="btn-validate"
-                  >
-                    <ion-icon :icon="checkmarkCircleOutline" />
-                    Validasi & Sahkan TTE
-                  </button>
-                </div>
-              </article>
-
-              <article class="participant-card validated-card">
-                <div class="participant-head">
-                  <div class="person-info">
-                    <div class="avatar avatar-yellow">CS</div>
-                    <div>
-                      <strong>Clarissa</strong>
-                      <span>
-                        SMAN 1 Manado
-                      </span>
-
-                      <small class="verified">
-                        <ion-icon :icon="checkmarkCircleOutline" />
-                        Dapodik Terverifikasi
-                      </small>
+                  <div class="achievement">
+                    <div class="achievement-title">
+                      {{ v.lomba }}
                     </div>
+
+                    <p>
+                      "{{ v.judul }}"
+                    </p>
+
                   </div>
 
-                  <span class="status status-success">
-                    Tervalidasi
-                    <br />
-                    (E-Sertifikat Terbit)
-                  </span>
-                </div>
 
-                <div class="achievement">
-                  <div class="achievement-title">
-                    FLS2N Solo Vocal Putri Kota Manado 2025
+                  <div class="archive-info">
+                    <span>
+                      Diarsipkan di SIM-Prestasi Sulut
+                    </span>
+
+                    <button type="button" @click="unduhSertifikat(v)">
+                      <ion-icon :icon="downloadOutline" />
+                      Unduh E-Sertifikat
+                    </button>
                   </div>
+                </article>
+              </TransitionGroup>
 
-                  <p>
-                    "Lagu Wajib Daerah: O Ina Ni Keke"
-                    & Vokal Klasik Nusantara"
-                  </p>
-
-                </div>
-
-
-                <div class="archive-info">
-                  <span>
-                    Diarsipkan di SIM-Prestasi Sulut
-                  </span>
-
-                  <button type="button">
-                    <ion-icon :icon="downloadOutline" />
-                    Unduh E-Sertifikat
-                  </button>
-                </div>
-              </article>
+              <p v-if="!antreanTampil.length && !validTampil.length" class="empty">
+                Tidak ada peserta yang cocok dengan pencarian / filter.
+              </p>
+              <p v-else-if="!antreanTampil.length" class="empty empty--ok">
+                <ion-icon :icon="checkmarkCircleOutline" /> Semua antrean validasi sudah diproses.
+              </p>
 
             </section>
             <section class="data-center">
@@ -344,8 +367,10 @@
             </section>
 
             <button
+              v-if="antreanTampil.length"
               type="button"
               class="mass-validation"
+              @click="validasiSemua"
             >
               <ion-icon :icon="checkmarkCircleOutline" />
               Validasi Massal
@@ -368,7 +393,7 @@
                 unggulan Kota Manado.
               </p>
 
-              <button type="button">
+              <button type="button" @click="buka(ADMIN_ROUTES.talenta, 'Halaman Kurasi Talenta')">
                 Mulai Kurasi Talenta
                 <ion-icon :icon="arrowForwardOutline" />
               </button>
@@ -384,8 +409,7 @@
 
 
 <script setup lang="ts">
-
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import {
   IonPage,
@@ -395,85 +419,180 @@ import {
 
 import { shieldCheckmarkOutline, notificationsOutline, searchOutline, optionsOutline, checkmarkCircleOutline, ribbonOutline, trophyOutline, documentTextOutline, closeCircleOutline, downloadOutline, serverOutline, arrowForwardOutline, fileTrayFullOutline } from 'ionicons/icons';
 
-
 import AdminTabBar from './AdminTabBar.vue';
+import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
+import {
+  validasiPrestasi, tolakPrestasi, validasiMassal, ambilUrlDokumenAdmin,
+} from '../../services/adminService';
+
+const {
+  buka, bukaNotifikasi, bukaMenuAkun, formAlert, pilihMenu, konfirmasi, jalankan, bukaUrl, unduhUrl, toast,
+} = useAdminAksi();
+
 const query = ref('');
 const activeTab = ref<'validasi' | 'kurasi'>('validasi');
+const filterSekolah = ref('');
+const urutan = ref<'terbaru' | 'nama'>('terbaru');
+const tampilSemua = ref(false);
+const sibuk = ref('');
+const BATAS = 5;
 
-const pesertaList = [
+type Berkas = { nama: string; size: string; icon: string };
+type Peserta = {
+  initial: string; avatarTone: string; nama: string; asal: string; nisn: string;
+  status: string; statusTone: string; lomba: string; waktu: string; judul: string; files: Berkas[];
+};
+type Tervalidasi = { initial: string; nama: string; asal: string; nisn: string; lomba: string; judul: string };
+
+// TODO: ambil antrean validasi dari database
+const pesertaList = ref<Peserta[]>([
   {
-    initial: 'KW',
-    avatarTone: 'avatar-purple',
-    nama: 'Kezia Wenas',
-    asal: 'SMK N 1 Manado',
-    nisn: '0064829104',
-    status: 'Menunggu Validasi',
-    statusTone: 'status-warning',
-    lomba: 'Lomba Cipta Animasi Budaya Manado',
-    waktu: 'Diajukan: 2 jam lalu',
-    judul:
-      'Eksplorasi Legenda Waraney dalam Animasi 3D Sinematik',
-
+    initial: 'KW', avatarTone: 'avatar-purple', nama: 'Kezia Wenas', asal: 'SMK N 1 Manado', nisn: '0064829104',
+    status: 'Menunggu Validasi', statusTone: 'status-warning',
+    lomba: 'Lomba Cipta Animasi Budaya Manado', waktu: 'Diajukan: 2 jam lalu',
+    judul: 'Eksplorasi Legenda Waraney dalam Animasi 3D Sinematik',
     files: [
-
-      {
-        nama: 'Video Karya (MP4, 4K)',
-        size: '184 MB',
-        icon: fileTrayFullOutline
-      },
-
-      {
-        nama: 'Proposal & Naskah',
-        size: '2 MB',
-        icon: documentTextOutline
-      }
-
-    ]
-
+      { nama: 'Video Karya (MP4, 4K)', size: '184 MB', icon: fileTrayFullOutline },
+      { nama: 'Proposal & Naskah', size: '2 MB', icon: documentTextOutline },
+    ],
   },
-
-
   {
-    initial: 'JM',
-    avatarTone: 'avatar-blue',
-
-    nama: 'Jonathan Mandey',
-
-    asal: 'SMK N 2 Manado',
-
-    nisn: '0064829152',
-
-    status: 'Menunggu Validasi',
-    statusTone: 'status-warning',
-
-    lomba:
-      'Karya Ilmiah Remaja (KIR) – Konservasi Pesisir Teluk Manado',
-
-    waktu: 'Diajukan: Kemarin',
-
-    judul:
-      'Pemanfaatan Potensi Panas Bumi Danau Linow untuk Ketahanan Energi Desa',
-
+    initial: 'JM', avatarTone: 'avatar-blue', nama: 'Jonathan Mandey', asal: 'SMK N 2 Manado', nisn: '0064829152',
+    status: 'Menunggu Validasi', statusTone: 'status-warning',
+    lomba: 'Karya Ilmiah Remaja (KIR) – Konservasi Pesisir Teluk Manado', waktu: 'Diajukan: Kemarin',
+    judul: 'Pemanfaatan Potensi Panas Bumi Danau Linow untuk Ketahanan Energi Desa',
     files: [
+      { nama: 'Jurnal_Lengkap_Final.pdf', size: '12 MB', icon: documentTextOutline },
+      { nama: 'Lembar Pengesahan', size: '1 MB', icon: documentTextOutline },
+    ],
+  },
+]);
 
-      {
-        nama: 'Jurnal_Lengkap_Final.pdf',
-        size: '12 MB',
-        icon: documentTextOutline
-      },
+const validList = ref<Tervalidasi[]>([
+  {
+    initial: 'CS', nama: 'Clarissa', asal: 'SMAN 1 Manado', nisn: '0061234567',
+    lomba: 'FLS2N Solo Vocal Putri Kota Manado 2025',
+    judul: 'Lagu Wajib Daerah: O Ina Ni Keke & Vokal Klasik Nusantara',
+  },
+]);
 
-      {
-        nama: 'Lembar Pengesahan',
-        size: '1 MB',
-        icon: documentTextOutline
-      }
+// TODO: ambil angka ringkasan dari database (sekarang: angka contoh + perubahan lokal)
+const menunggu = ref(24);
+const tervalidasi = ref(382);
+const sertifikat = ref(116);
 
-    ]
+/* ---------- Cari, filter, urut ---------- */
 
-  }
+const cocok = (p: { nama: string; asal: string; nisn: string }) => {
+  const q = query.value.trim().toLowerCase();
+  return (
+    (!filterSekolah.value || p.asal === filterSekolah.value) &&
+    (!q || `${p.nama} ${p.asal} ${p.nisn}`.toLowerCase().includes(q))
+  );
+};
 
-];
+const antreanTampil = computed(() => {
+  const list = pesertaList.value.filter(cocok);
+  return urutan.value === 'nama' ? [...list].sort((a, b) => a.nama.localeCompare(b.nama)) : list;
+});
+const antreanDitampilkan = computed(() =>
+  tampilSemua.value ? antreanTampil.value : antreanTampil.value.slice(0, BATAS),
+);
+const validTampil = computed(() => validList.value.filter(cocok));
 
+async function pilihSekolah() {
+  const sekolah = [...new Set([...pesertaList.value, ...validList.value].map((p) => p.asal))];
+  const p = await pilihMenu('Filter Sekolah', [
+    { text: 'Semua Sekolah', value: '__semua' },
+    ...sekolah.map((s) => ({ text: s, value: s })),
+  ]);
+  if (p) filterSekolah.value = p === '__semua' ? '' : p;
+}
+
+async function urutkan() {
+  const p = await pilihMenu('Urutkan Antrean', [
+    { text: 'Pengajuan terbaru', value: 'terbaru' },
+    { text: 'Nama peserta A–Z', value: 'nama' },
+  ]);
+  if (p) urutan.value = p as typeof urutan.value;
+}
+
+function resetFilter() {
+  query.value = '';
+  filterSekolah.value = '';
+}
+
+/* ---------- Aksi peserta ---------- */
+
+async function bukaBerkas(p: Peserta, f: Berkas) {
+  const url = await jalankan('Membuka berkas...', () => ambilUrlDokumenAdmin(`berkas-${p.nisn}`, f.nama));
+  if (url) bukaUrl(url);
+}
+
+function pindahKeValid(p: Peserta) {
+  pesertaList.value = pesertaList.value.filter((x) => x.nisn !== p.nisn);
+  validList.value.unshift({ initial: p.initial, nama: p.nama, asal: p.asal, nisn: p.nisn, lomba: p.lomba, judul: p.judul });
+  menunggu.value = Math.max(0, menunggu.value - 1);
+  tervalidasi.value += 1;
+  sertifikat.value += 1;
+}
+
+async function validasi(p: Peserta) {
+  const ok = await konfirmasi(
+    'Validasi & sahkan TTE?',
+    `Prestasi ${p.nama} (${p.lomba}) akan disahkan dengan TTE BSrE dan e-sertifikat diterbitkan otomatis.`,
+    'Sahkan',
+  );
+  if (!ok) return;
+  sibuk.value = p.nisn;
+  const r = await jalankan('Mengesahkan TTE...', () => validasiPrestasi(p.nisn), `Prestasi ${p.nama} tervalidasi.`);
+  sibuk.value = '';
+  if (r) pindahKeValid(p);
+}
+
+async function tolak(p: Peserta) {
+  const d = await formAlert(
+    'Minta Revisi / Tolak',
+    [{ name: 'alasan', type: 'textarea', placeholder: 'Tulis alasan revisi untuk guru pembimbing...' }],
+    'Kirim',
+    (v) => ((v.alasan ?? '').trim().length < 10 ? 'Alasan minimal 10 karakter.' : ''),
+    `${p.nama} • ${p.lomba}`,
+  );
+  if (!d) return;
+  sibuk.value = p.nisn;
+  const r = await jalankan(
+    'Mengirim permintaan revisi...',
+    () => tolakPrestasi(p.nisn, d.alasan.trim()),
+    'Permintaan revisi dikirim ke guru pembimbing.',
+  );
+  sibuk.value = '';
+  if (!r) return;
+  pesertaList.value = pesertaList.value.filter((x) => x.nisn !== p.nisn);
+  menunggu.value = Math.max(0, menunggu.value - 1);
+}
+
+async function validasiSemua() {
+  const list = antreanTampil.value;
+  if (!list.length) return;
+  const ok = await konfirmasi(
+    'Validasi massal?',
+    `${list.length} peserta yang sedang ditampilkan akan disahkan sekaligus dengan TTE BSrE. Pastikan semua berkas sudah diperiksa.`,
+    `Sahkan ${list.length} Peserta`,
+  );
+  if (!ok) return;
+  const r = await jalankan(
+    'Memproses validasi massal...',
+    () => validasiMassal(list.map((p) => p.nisn)),
+    `${list.length} peserta berhasil divalidasi.`,
+  );
+  if (r) [...list].forEach(pindahKeValid);
+}
+
+async function unduhSertifikat(v: Tervalidasi) {
+  const url = await jalankan('Menyiapkan e-sertifikat...', () => ambilUrlDokumenAdmin('e-sertifikat', v.nisn));
+  if (url) unduhUrl(url, `E-Sertifikat-${v.nama}.pdf`);
+  else toast('E-sertifikat belum tersedia.', 'warning');
+}
 </script>
 
 
@@ -1380,4 +1499,81 @@ p {
   font-size: 13px;
 }
 
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+.files .file {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.files .file:active,
+.actions button:active,
+.archive-info button:active {
+  transform: scale(0.98);
+}
+
+.actions button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.talenta-item {
+  cursor: pointer;
+}
+
+.filter-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #eef4fd;
+  font-size: 10px;
+  color: #3d4452;
+}
+
+.filter-info button {
+  font-size: 10px;
+  font-weight: 700;
+  color: #00639a;
+}
+
+.empty {
+  padding: 14px 0;
+  text-align: center;
+  font-size: 11px;
+  color: #747985;
+}
+
+.empty--ok {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #087443;
+}
+
+.list-enter-active,
+.list-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.list-enter-from,
+.list-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.actions button { min-height: 40px; font-size: 11px; line-height: 1.25; text-align: center; }
+.archive-info button { min-height: 32px; padding: 6px 10px; font-size: 11px; white-space: nowrap; }
+.archive-info ion-icon { font-size: 14px; }
+.file { min-height: 34px; }
+.file span, .file small { font-size: 10px; }
 </style>

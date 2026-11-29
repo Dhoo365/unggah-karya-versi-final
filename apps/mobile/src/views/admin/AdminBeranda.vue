@@ -11,7 +11,7 @@
             </div>
           </div>
           <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Notifikasi">
+            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" /><i class="badge"></i>
             </button>
             <button class="icon-btn" type="button" aria-label="Menu" @click="drawer = true">
@@ -35,7 +35,7 @@
             </div>
             <div class="hero__foot">
               <span class="hero__access"><ion-icon :icon="shieldCheckmarkOutline" /> Hak Akses Verifikator Utama</span>
-              <a href="#quick">Pusat Kontrol <ion-icon :icon="arrowForwardOutline" /></a>
+              <a href="#quick" @click.prevent="keBuatLomba">Pusat Kontrol <ion-icon :icon="arrowForwardOutline" /></a>
             </div>
           </section>
 
@@ -64,12 +64,12 @@
             </div>
           </section>
 
-          <section id="quick" class="create">
+          <section id="quick" ref="quickRef" class="create">
             <div class="create__left">
               <div class="create__ico"><ion-icon :icon="addCircleOutline" /></div>
               <div><h3>Buat Lomba Baru</h3><p>Unggah juknis, atur kuota, dan tanggal seleksi</p></div>
             </div>
-            <button class="create__btn" type="button">+ Buat</button>
+            <button class="create__btn" type="button" @click="buatLombaBaru">+ Buat</button>
           </section>
 
           <section class="stack12">
@@ -78,18 +78,18 @@
                 <h2 class="lg">Data Lomba Terkini</h2>
                 <p class="muted">Kelola status kuota kecamatan/sub-rayon, jadwal &amp; juknis</p>
               </div>
-              <a class="manage" href="#">Kelola Semua</a>
+              <a class="manage" href="#" @click.prevent="buka(ADMIN_ROUTES.lomba, 'Halaman semua lomba')">Kelola Semua</a>
             </div>
 
-            <article v-for="l in lombas" :key="l.title" class="card stack12">
+            <article v-for="l in lombaTampil" :key="l.id" class="card stack12">
               <div class="between top">
                 <div class="row gap8">
                   <span class="pill" :class="l.levelTone">{{ l.level }}</span>
                   <span class="pill" :class="l.statusTone">{{ l.status }}</span>
                 </div>
                 <div class="row">
-                  <button class="mini" type="button"><ion-icon :icon="createOutline" /></button>
-                  <button class="mini mini--danger" type="button"><ion-icon :icon="trashOutline" /></button>
+                  <button class="mini" type="button" aria-label="Ubah lomba" @click="editLomba(l)"><ion-icon :icon="createOutline" /></button>
+                  <button class="mini mini--danger" type="button" aria-label="Hapus lomba" @click="hapus(l)"><ion-icon :icon="trashOutline" /></button>
                 </div>
               </div>
 
@@ -107,15 +107,17 @@
                   <div class="track"><div :class="'bg-' + l.quota.tone" :style="{ width: l.quota.pct + '%' }"></div></div>
                 </div>
                 <div class="card__foot">
-                  <span class="card__file" :class="l.foot.tone"><ion-icon :icon="l.foot.icon" />{{ l.foot.text }}</span>
-                  <button class="more" type="button">{{ l.foot.btn }} <ion-icon :icon="chevronForwardOutline" /></button>
+                  <span class="card__file" :class="l.foot.tone" role="button" tabindex="0" @click="bukaFileLomba(l)"><ion-icon :icon="l.foot.icon" />{{ l.foot.text }}</span>
+                  <button class="more" type="button" @click="aksiFoot(l)">{{ l.foot.btn }} <ion-icon :icon="chevronForwardOutline" /></button>
                 </div>
               </template>
               <div v-else class="between top small">
                 <span class="muted2">Siswa Lolos Verifikasi: <strong>112 Atlet</strong></span>
-                <button class="link" type="button">Kelola Kuota Kecamatan</button>
+                <button class="link" type="button" @click="kelolaKuota(l)">Kelola Kuota Kecamatan</button>
               </div>
             </article>
+
+            <p v-if="!lombaTampil.length" class="empty">Tidak ada lomba yang cocok dengan pencarian / filter.</p>
           </section>
 
           <section class="card stack8">
@@ -136,12 +138,12 @@
               </div>
               <div class="between jury__foot">
                 <div class="avatars"><div v-for="a in juri" :key="a.i" :class="a.tone">{{ a.i }}</div></div>
-                <button class="assign" type="button">Tentukan Penugasan Juri <ion-icon :icon="arrowForwardOutline" /></button>
+                <button class="assign" type="button" @click="buka(ADMIN_ROUTES.juri, 'Halaman Kelola Dewan Juri')">Tentukan Penugasan Juri <ion-icon :icon="arrowForwardOutline" /></button>
               </div>
             </div>
             <div class="row gap8">
-              <button class="act act--soft" type="button"><ion-icon :icon="personAddOutline" /> SK Dewan Juri</button>
-              <button class="act act--line" type="button"><ion-icon :icon="idCardOutline" /> Pakta Integritas</button>
+              <button class="act act--soft" type="button" @click="bukaDok('sk-dewan-juri', 'Membuka SK Dewan Juri...')"><ion-icon :icon="personAddOutline" /> SK Dewan Juri</button>
+              <button class="act act--line" type="button" @click="bukaDok('pakta-integritas-juri', 'Membuka Pakta Integritas...')"><ion-icon :icon="idCardOutline" /> Pakta Integritas</button>
             </div>
           </section>
 
@@ -151,7 +153,7 @@
                 <div class="sq sq--blue"><ion-icon :icon="clipboardOutline" /></div>
                 <div><h2 class="lg">Kriteria &amp; Rubrik Skor</h2><p class="muted">Bobot penilaian standar Disdikbud Kota Manado</p></div>
               </div>
-              <button class="tune" type="button" aria-label="Ubah rubrik"><ion-icon :icon="optionsOutline" /></button>
+              <button class="tune" type="button" aria-label="Ubah rubrik" @click="buka(ADMIN_ROUTES.kriteria, 'Halaman Kriteria & Rubrik')"><ion-icon :icon="optionsOutline" /></button>
             </div>
             <div class="stack8">
               <div v-for="k in kriteria" :key="k.title" class="crit">
@@ -173,7 +175,7 @@
                 <span class="pill pill--bold" :class="p.tone">{{ p.badge }}</span>
               </div>
             </div>
-            <button class="release" type="button"><ion-icon :icon="cloudUploadOutline" /> Rilis Pengumuman Resmi Baru</button>
+            <button class="release" type="button" @click="rilis"><ion-icon :icon="cloudUploadOutline" /> Rilis Pengumuman Resmi Baru</button>
           </section>
         </main>
       </div>
@@ -193,13 +195,13 @@
         <button class="icon-btn" type="button" aria-label="Tutup" @click="drawer = false"><ion-icon :icon="closeOutline" /></button>
       </div>
       <nav class="drawer__nav">
-        <a v-for="(m, i) in menus" :key="m.label" href="#" :class="{ on: i === 0 }">
+        <a v-for="(m, i) in menus" :key="m.label" href="#" :class="{ on: i === 0 }" @click.prevent="pilihMenuDrawer(m)">
           <ion-icon :icon="m.icon" /><span>{{ m.label }}</span>
         </a>
       </nav>
       <div class="drawer__foot">
         <div class="drawer__ver"><span>Wilayah: Rayon Kota Manado</span><b>Ver. 3.4.1</b></div>
-        <button class="logout" type="button"><ion-icon :icon="logOutOutline" /><span>Keluar Portal Admin</span></button>
+        <button class="logout" type="button" @click="keluarDariDrawer"><ion-icon :icon="logOutOutline" /><span>Keluar Portal Admin</span></button>
       </div>
     </aside>
 
@@ -208,46 +210,69 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { IonPage, IonContent, IonFooter, IonIcon } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, menuOutline, closeOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, ribbonOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, businessOutline, gridOutline, statsChartOutline, settingsOutline, logOutOutline,} from 'ionicons/icons';
+import { computed, ref } from 'vue';
+import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { shieldCheckmarkOutline, notificationsOutline, menuOutline, closeOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, ribbonOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, businessOutline, gridOutline, statsChartOutline, settingsOutline, logOutOutline } from 'ionicons/icons';
 import AdminTabBar from './AdminTabBar.vue';
+import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
+import { buatLomba, ubahLomba, hapusLomba, rilisPengumuman, ambilUrlDokumenAdmin } from '../../services/adminService';
 
-const route = useRoute();
-const router = useRouter();
+const { buka, bukaNotifikasi, keluar, formAlert, pilihRadio, konfirmasi, jalankan, bukaUrl, unduhUrl, info } = useAdminAksi();
+
 const drawer = ref(false);
 const query = ref('');
+const quickRef = ref<HTMLElement | null>(null);
 
 const jenjang = ['Semua Jenjang', 'SMA / MA', 'SMK Vokasi', 'SMP / MTs', 'SLB / Khusus'];
 const active = ref(jenjang[0]);
 
-const stats = [
-  { value: 12, label: 'Lomba Aktif', icon: trophyOutline, tone: 'tone-blue' },
+const toneJenjang: Record<string, string> = {
+  'SMA / MA': 'tone-blue',
+  'SMK Vokasi': 'tone-sky',
+  'SMP / MTs': 'tone-gray',
+  'SLB / Khusus': 'tone-amber',
+};
+
+// TODO: ambil statistik dari database
+const stats = computed(() => [
+  { value: lombas.value.length, label: 'Lomba Aktif', icon: trophyOutline, tone: 'tone-blue' },
   { value: 348, label: 'Siswa Terdaftar', icon: peopleOutline, tone: 'tone-sky' },
   { value: 18, label: 'Dewan Juri Aktif', icon: hammerOutline, tone: 'tone-amber' },
   { value: 156, label: 'Sertifikat Valid', icon: checkmarkCircleOutline, tone: 'tone-green' },
-];
+]);
 
-const lombas = [
+// TODO: ambil daftar lomba dari database
+const lombas = ref<any[]>([
   {
+    id: 1,
     level: 'SMA / MA', levelTone: 'tone-blue', status: 'Pendaftaran Buka', statusTone: 'tone-green',
     title: 'FLS2N Seni Budaya & Tari Kreasi 2026', meta: 'Tingkat Kota Manado • Seleksi Tahap I',
-    quota: { label: 'Kuota Sub-rayon (Malalayang, Tikala, Wenang, Sario):', value: '84 / 100 Peserta', pct: 84, tone: 'pri' },
+    quota: { label: 'Kuota Sub-rayon (Malalayang, Tikala, Wenang, Sario):', value: '84 / 100 Peserta', pct: 84, tone: 'pri', terisi: 84, total: 100, satuan: 'Peserta' },
     foot: { icon: documentTextOutline, text: 'Juknis_FLS2N_Manado_2026.pdf', tone: 'file', btn: 'Detail Kuota' },
   },
   {
+    id: 2,
     level: 'SMK Vokasi', levelTone: 'tone-sky', status: 'Tahap Penjurian', statusTone: 'tone-amber',
     title: 'Festival Inovasi Teknologi Rekayasa Vokasi', meta: 'Tingkat Kota Manado • Bidang IoT & Rekayasa Terapan',
-    quota: { label: 'Kuota Terisi:', value: '42 / 50 Tim Sekolah', pct: 84, tone: 'sec' },
+    quota: { label: 'Kuota Terisi:', value: '42 / 50 Tim Sekolah', pct: 84, tone: 'sec', terisi: 42, total: 50, satuan: 'Tim Sekolah' },
     foot: { icon: checkmarkCircleOutline, text: 'Rubrik Penilaian Terkunci', tone: 'ok', btn: 'Lihat Portofolio' },
   },
   {
+    id: 3,
     level: 'SMP / MTs', levelTone: 'tone-gray', status: 'Validasi Berkas', statusTone: 'tone-dim',
     title: 'O2SN Olahraga Atletik & Bulu Tangkis', meta: 'Tingkat Kota Manado • Seleksi Kontingen 11 Kecamatan Kota Manado',
     quota: null,
   },
-] as any[];
+]);
+
+const lombaTampil = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return lombas.value.filter(
+    (l) =>
+      (active.value === jenjang[0] || l.level === active.value) &&
+      (!q || `${l.title} ${l.meta} ${l.foot?.text ?? ''}`.toLowerCase().includes(q)),
+  );
+});
 
 const juri = [{ i: 'DR', tone: 'av-pri' }, { i: 'MK', tone: 'av-sec' }, { i: 'AL', tone: 'av-tert' }];
 
@@ -257,20 +282,182 @@ const kriteria = [
   { title: 'Presentasi & Penguasaan Materi', pct: 25, tone: 'tert', desc: 'Sesi tanya jawab panelis dewan juri daerah' },
 ];
 
-const pengumuman = [
+const pengumuman = ref([
   { title: 'Juara FLS2N Seni Tari Tingkat Kota Manado', sub: 'Diterbitkan • 26 Feb 2026', badge: 'Diterbitkan', icon: megaphoneOutline, box: 'ann--solid', tone: 'tone-green' },
   { title: 'Hasil Seleksi Portofolio Vokasi IoT', sub: 'Menunggu TTD Kadis Pendidikan Kota Manado', badge: 'Draft SK', icon: createOutline, box: 'ann--dashed', tone: 'tone-amber' },
-];
-
-
+]);
 
 const menus = [
-  { icon: gridOutline, label: 'Dashboard Utama' },
-  { icon: checkmarkCircleOutline, label: 'Sertifikat & Validasi' },
-  { icon: ribbonOutline, label: 'Kurasi Talenta Daerah' },
-  { icon: statsChartOutline, label: 'Laporan Rekapitulasi' },
-  { icon: settingsOutline, label: 'Pengaturan Akun Dinas' },
+  { icon: gridOutline, label: 'Dashboard Utama', to: ADMIN_ROUTES.dashboard },
+  { icon: checkmarkCircleOutline, label: 'Sertifikat & Validasi', to: ADMIN_ROUTES.peserta },
+  { icon: ribbonOutline, label: 'Kurasi Talenta Daerah', to: ADMIN_ROUTES.talenta },
+  { icon: statsChartOutline, label: 'Laporan Rekapitulasi', to: ADMIN_ROUTES.laporan },
+  { icon: settingsOutline, label: 'Pengaturan Akun Dinas', to: ADMIN_ROUTES.pengaturan },
 ];
+
+/* ---------- Drawer ---------- */
+
+function pilihMenuDrawer(m: (typeof menus)[number]) {
+  drawer.value = false;
+  if (m.to === ADMIN_ROUTES.dashboard) return; // sudah di sini
+  buka(m.to, m.label);
+}
+
+function keluarDariDrawer() {
+  drawer.value = false;
+  keluar();
+}
+
+/* ---------- Lomba ---------- */
+
+function keBuatLomba() {
+  quickRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+const hariIni = () => new Date().toISOString().slice(0, 10);
+
+async function buatLombaBaru() {
+  const tingkat = await pilihRadio(
+    'Jenjang Lomba',
+    jenjang.slice(1).map((j) => ({ label: j, value: j })),
+    'Lanjut',
+  );
+  if (!tingkat) return;
+
+  const d = await formAlert(
+    'Buat Lomba Baru',
+    [
+      { name: 'judul', type: 'text', placeholder: 'Nama lomba, mis. FLS2N Seni Lukis 2026' },
+      { name: 'kuota', type: 'number', placeholder: 'Kuota peserta', min: 1 },
+      { name: 'batas', type: 'date', min: hariIni() },
+    ],
+    'Buat',
+    (v) => {
+      if ((v.judul ?? '').trim().length < 5) return 'Nama lomba minimal 5 karakter.';
+      if (!(Number(v.kuota) > 0)) return 'Kuota harus lebih dari 0.';
+      if (!v.batas) return 'Tanggal batas pendaftaran wajib diisi.';
+      return '';
+    },
+  );
+  if (!d) return;
+
+  const data = { judul: d.judul.trim(), jenjang: tingkat, kuota: Number(d.kuota), batas: d.batas };
+  const r = await jalankan('Membuat lomba...', () => buatLomba(data), 'Lomba baru berhasil dibuat.');
+  if (!r) return;
+
+  const tgl = new Date(data.batas).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  lombas.value.unshift({
+    id: r.id,
+    level: tingkat, levelTone: toneJenjang[tingkat] ?? 'tone-gray',
+    status: 'Pendaftaran Buka', statusTone: 'tone-green',
+    title: data.judul, meta: `Tingkat Kota Manado • Batas pendaftaran ${tgl}`,
+    quota: { label: 'Kuota Terisi:', value: `0 / ${data.kuota} Peserta`, pct: 0, tone: 'pri', terisi: 0, total: data.kuota, satuan: 'Peserta' },
+    foot: { icon: documentTextOutline, text: 'Juknis belum diunggah', tone: 'file', btn: 'Detail Kuota' },
+  });
+  active.value = jenjang[0];
+}
+
+async function editLomba(l: any) {
+  const inputs: any[] = [{ name: 'judul', type: 'text', placeholder: 'Nama lomba', value: l.title }];
+  if (l.quota) inputs.push({ name: 'kuota', type: 'number', placeholder: 'Total kuota', value: l.quota.total, min: 1 });
+
+  const d = await formAlert('Ubah Lomba', inputs, 'Simpan', (v) => {
+    if ((v.judul ?? '').trim().length < 5) return 'Nama lomba minimal 5 karakter.';
+    if (l.quota && !(Number(v.kuota) >= l.quota.terisi)) return `Kuota tidak boleh kurang dari yang sudah terisi (${l.quota.terisi}).`;
+    return '';
+  });
+  if (!d) return;
+
+  const data: any = { judul: d.judul.trim() };
+  if (l.quota) data.kuota = Number(d.kuota);
+  const r = await jalankan('Menyimpan perubahan...', () => ubahLomba(l.id, data), 'Data lomba diperbarui.');
+  if (!r) return;
+
+  l.title = data.judul;
+  if (l.quota) {
+    l.quota.total = data.kuota;
+    l.quota.pct = Math.round((l.quota.terisi / data.kuota) * 100);
+    l.quota.value = `${l.quota.terisi} / ${data.kuota} ${l.quota.satuan}`;
+  }
+}
+
+async function hapus(l: any) {
+  const ok = await konfirmasi(
+    'Hapus lomba?',
+    `"${l.title}" beserta data pendaftarannya akan dihapus. Tindakan ini tidak bisa dibatalkan.`,
+    'Hapus',
+    true,
+  );
+  if (!ok) return;
+  const r = await jalankan('Menghapus lomba...', () => hapusLomba(l.id), 'Lomba dihapus.');
+  if (r) lombas.value = lombas.value.filter((x) => x.id !== l.id);
+}
+
+function aksiFoot(l: any) {
+  if (l.foot?.btn === 'Lihat Portofolio') {
+    buka(ADMIN_ROUTES.peserta, 'Halaman Portofolio Peserta');
+    return;
+  }
+  kelolaKuota(l);
+}
+
+function kelolaKuota(l: any) {
+  if (l.quota) {
+    info(
+      'Detail Kuota',
+      `${l.title}. ${l.quota.label} ${l.quota.value} (${l.quota.pct}% terisi). ` +
+        `Sisa kuota: ${l.quota.total - l.quota.terisi} ${l.quota.satuan}.`,
+    );
+  } else {
+    buka(ADMIN_ROUTES.lomba, 'Halaman pengelolaan kuota kecamatan');
+  }
+}
+
+async function bukaFileLomba(l: any) {
+  if (l.foot?.tone !== 'file') return;
+  const url = await jalankan('Membuka juknis...', () => ambilUrlDokumenAdmin('juknis', l.id));
+  if (url) unduhUrl(url, l.foot.text);
+}
+
+async function bukaDok(jenis: string, pesan: string) {
+  const url = await jalankan(pesan, () => ambilUrlDokumenAdmin(jenis));
+  if (url) bukaUrl(url);
+}
+
+/* ---------- Pengumuman ---------- */
+
+async function rilis() {
+  const d = await formAlert(
+    'Rilis Pengumuman Resmi',
+    [
+      { name: 'judul', type: 'text', placeholder: 'Judul pengumuman' },
+      { name: 'ringkasan', type: 'textarea', placeholder: 'Ringkasan isi pengumuman' },
+    ],
+    'Lanjut',
+    (v) => ((v.judul ?? '').trim().length < 5 ? 'Judul minimal 5 karakter.' : ''),
+  );
+  if (!d) return;
+
+  const ok = await konfirmasi(
+    'Terbitkan sekarang?',
+    `"${d.judul.trim()}" akan langsung tampil di portal siswa & guru.`,
+    'Terbitkan',
+  );
+  if (!ok) return;
+
+  const r = await jalankan(
+    'Menerbitkan pengumuman...',
+    () => rilisPengumuman({ judul: d.judul.trim(), ringkasan: (d.ringkasan ?? '').trim() }),
+    'Pengumuman berhasil diterbitkan.',
+  );
+  if (!r) return;
+
+  const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  pengumuman.value.unshift({
+    title: d.judul.trim(), sub: `Diterbitkan • ${tgl}`, badge: 'Diterbitkan',
+    icon: megaphoneOutline, box: 'ann--solid', tone: 'tone-green',
+  });
+}
 </script>
 
 <style scoped>
@@ -1449,4 +1636,26 @@ h1, h2, h3, p {
   background: #ffdad6;
 }
 
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+.empty {
+  padding: 16px 0;
+  text-align: center;
+  font-size: 12px;
+  color: #737783;
+}
+
+.card__file[role='button'] {
+  cursor: pointer;
+}
+
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.filters button { min-height: 34px; }
+.more { min-height: 32px; padding: 6px 12px; }
+.mini { min-width: 34px; min-height: 34px; align-items: center; justify-content: center; }
+.assign { min-height: 32px; }
 </style>

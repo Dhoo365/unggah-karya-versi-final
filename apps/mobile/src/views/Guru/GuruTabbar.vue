@@ -36,7 +36,7 @@ const tabs = [
   { label: 'Beranda', to: '/berandaguru', icon: homeOutline, iconActive: home },
   { label: 'Karya Saya', to: '/datasiswa', icon: folderOpenOutline, iconActive: folderOpen },
   { label: 'Penilaian', to: '/guru/penilaian', icon: checkboxOutline, iconActive: checkbox },
-  { label: 'Profil', to: '/guru/profil', icon: personCircleOutline, iconActive: personCircle },
+  { label: 'Profil', to: '/guruprofil', icon: personCircleOutline, iconActive: personCircle },
 ];
 </script>
 

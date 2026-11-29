@@ -11,12 +11,12 @@
             </div>
           </div>
           <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Kalender"><ion-icon :icon="calendarOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi">
+            <button class="topbar__btn" type="button" aria-label="Kalender" @click="bukaAgenda"><ion-icon :icon="calendarOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
               <i class="topbar__dot"></i>
             </button>
-            <div class="topbar__avatar">FS</div>
+            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">FS</div>
           </div>
         </header>
 
@@ -25,35 +25,38 @@
           <section class="welcome">
             <i class="welcome__circle"></i>
             <div class="welcome__top">
-              <span class="welcome__sync"><ion-icon :icon="syncOutline" /> Sinkronisasi Dapodik &amp; BSrE Aktif</span>
+              <span class="welcome__sync" role="button" @click="sinkron"><ion-icon :icon="syncOutline" :class="{ spin: menyinkron }" /> Sinkronisasi Dapodik &amp; BSrE Aktif</span>
               <span class="welcome__live"><i></i> Live</span>
             </div>
-            <p class="welcome__hello">Selamat Pagi, Yth.</p>
+            <p class="welcome__hello">{{ salam }}, Yth.</p>
             <h2 class="welcome__name">{{ pimpinan.name }}</h2>
             <p class="welcome__role">{{ pimpinan.role }}</p>
             <div class="welcome__foot">
               <span class="welcome__year"><i><ion-icon :icon="calendarNumberOutline" /></i> T.A. 2025/2026</span>
-              <small class="welcome__update">Update: Pk 08:15 WITA</small>
+              <small class="welcome__update">Update: Pk {{ waktuUpdate }} WITA</small>
             </div>
           </section>
 
           <!-- Prioritas TTE -->
-          <section class="priority">
+          <section class="priority" :class="{ 'priority--done': skTertanda }">
             <div class="priority__icon"><ion-icon :icon="createOutline" /></div>
             <div class="priority__body">
               <div class="priority__tags">
-                <span class="priority__tag">Prioritas 1</span>
+                <span class="priority__tag">{{ skTertanda ? 'Selesai' : 'Prioritas 1' }}</span>
                 <small class="priority__sub">Tanda Tangan Elektronik</small>
               </div>
-              <h3 class="priority__title">1 Draf SK Pemenang Menunggu TTE</h3>
+              <h3 class="priority__title">{{ skTertanda ? 'SK Pemenang Telah Ditandatangani' : '1 Draf SK Pemenang Menunggu TTE' }}</h3>
               <p class="priority__text">
                 Pengesahan juara Lomba O2SN Tingkat Kota Manado untuk penerbitan sertifikat digital BSrE.
               </p>
               <div class="priority__actions">
-                <button class="priority__btn priority__btn--dark" type="button">
-                  <ion-icon :icon="shieldCheckmarkOutline" /> Buka &amp; Tanda Tangani
+                <button class="priority__btn priority__btn--dark" type="button" :disabled="skTertanda" @click="tandaTangani">
+                  <ion-icon :icon="skTertanda ? checkmarkCircleOutline : shieldCheckmarkOutline" />
+                  {{ skTertanda ? 'Sudah Ditandatangani' : 'Buka & Tanda Tangani' }}
                 </button>
-                <button class="priority__btn priority__btn--light" type="button">Pratinjau Draf</button>
+                <button class="priority__btn priority__btn--light" type="button" @click="pratinjau">
+                  {{ skTertanda ? 'Lihat SK' : 'Pratinjau Draf' }}
+                </button>
               </div>
             </div>
           </section>
@@ -65,7 +68,7 @@
               <span class="section-head__note">Semester Genap</span>
             </div>
             <div class="kpis">
-              <div v-for="k in kpis" :key="k.label" class="kpi">
+              <div v-for="k in kpis" :key="k.label" class="kpi" role="button" @click="buka(k.to)">
                 <div class="kpi__head">
                   <span class="kpi__icon" :class="'kpi__icon--' + k.tone"><ion-icon :icon="k.icon" /></span>
                   <span class="kpi__badge" :class="'kpi__badge--' + k.badgeTone">{{ k.badge }}</span>
@@ -92,7 +95,7 @@
               <div class="alert__track"><div class="alert__fill" :style="{ width: alertPercent + '%' }"></div></div>
               <div class="alert__foot">
                 <small>31 dari 43 karya telah dinilai ({{ alertPercent }}%)</small>
-                <a class="alert__link" href="#">Kirim Notif Juri <ion-icon :icon="arrowForwardOutline" /></a>
+                <a class="alert__link" href="#" @click.prevent="ingatkanJuri('FLS2N Desain Poster Manado')">Kirim Notif Juri <ion-icon :icon="arrowForwardOutline" /></a>
               </div>
             </div>
           </section>
@@ -104,7 +107,7 @@
                 <h2 class="card__title">Peta Partisipasi Sekolah</h2>
                 <p class="card__sub">Cakupan registrasi karya per kecamatan di Manado</p>
               </div>
-              <button class="card__map" type="button" aria-label="Peta"><ion-icon :icon="mapOutline" /></button>
+              <button class="card__map" type="button" aria-label="Peta" @click="bukaPeta"><ion-icon :icon="mapOutline" /></button>
             </div>
 
             <div class="zones">
@@ -131,7 +134,7 @@
                 <h2 class="card__title">Peringkat Prestasi Satdik</h2>
                 <p class="card__sub">Akumulasi perolehan skor karya tertinggi</p>
               </div>
-              <a class="card__link" href="#">Lihat Semua</a>
+              <a class="card__link" href="#" @click.prevent="buka(PIMPINAN_ROUTES.prestasi)">Lihat Semua</a>
             </div>
             <div v-for="(r, i) in ranking" :key="r.name" class="rank">
               <span class="rank__no" :class="{ 'rank__no--gold': i === 0 }">{{ i + 1 }}</span>
@@ -146,16 +149,16 @@
           <!-- Aksi cepat -->
           <section>
             <h2 class="section-head__title section-head__title--solo">Aksi Cepat Pimpinan</h2>
-            <button class="quick quick--main" type="button">
+            <button class="quick quick--main" type="button" @click="unduhRingkasan">
               <ion-icon class="quick__lead" :icon="documentsOutline" />
               <span>Unduh Ringkasan Eksekutif (1 Lembar PDF)</span>
               <ion-icon class="quick__trail" :icon="downloadOutline" />
             </button>
             <div class="quick__grid">
-              <button class="quick quick--soft" type="button">
+              <button class="quick quick--soft" type="button" @click="buka(PIMPINAN_ROUTES.lomba)">
                 <ion-icon :icon="pulseOutline" /> Pantau Live Skor Juri
               </button>
-              <button class="quick quick--gray" type="button">
+              <button class="quick quick--gray" type="button" @click="buka(PIMPINAN_ROUTES.prestasi)">
                 <ion-icon :icon="trophyOutline" /> Daftar 54 Siswa Unggulan
               </button>
             </div>
@@ -169,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   businessOutline,
@@ -178,6 +182,7 @@ import {
   syncOutline,
   createOutline,
   shieldCheckmarkOutline,
+  checkmarkCircleOutline,
   trophyOutline,
   folderOpenOutline,
   clipboardOutline,
@@ -192,17 +197,30 @@ import {
 } from 'ionicons/icons';
 
 import PimpinanTabbar from './PimpinanTabbar.vue';
+import { usePimpinanAksi, PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
+import {
+  sinkronDashboard,
+  ambilUrlDraftSk,
+  unduhRingkasanEksekutif,
+  ambilUrlPetaPartisipasi,
+} from '../../services/pimpinanService';
 
+const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, buka, bukaUrl, jalankan, tandaTanganSk, ingatkanJuri } =
+  usePimpinanAksi();
+
+// TODO: ganti dengan data dari server
 const pimpinan = {
   name: 'Dr. Femmy Sulistyowati, M.Pd.',
   role: 'Kepala Balai & Dewan Pengarah Talenta • Wilayah Kota Manado',
 };
 
+const ID_SK = 'sk-juara-o2sn-2026';
+
 const kpis = [
-  { label: 'Kompetisi Aktif', value: '8', note: 'FLS2N, O2SN, OSN, Fiksi', icon: trophyOutline, tone: 'blue', badge: '+2 Bulan', badgeTone: 'green' },
-  { label: 'Karya Terunggah', value: '428', note: 'Dari 451 target sekolah', icon: folderOpenOutline, tone: 'blue', badge: '91.2%', badgeTone: 'blue' },
-  { label: 'Progres Penjurian', value: '78.5%', note: 'Seleksi dinilai juri', icon: clipboardOutline, tone: 'blue', badge: '336 / 428', badgeTone: 'plain' },
-  { label: 'Talenta Unggulan', value: '54', note: 'Lolos tiket Prov/Nasional', icon: radioButtonOnOutline, tone: 'amber', badge: 'Tervalidasi', badgeTone: 'amber' },
+  { label: 'Kompetisi Aktif', value: '8', note: 'FLS2N, O2SN, OSN, Fiksi', icon: trophyOutline, tone: 'blue', badge: '+2 Bulan', badgeTone: 'green', to: PIMPINAN_ROUTES.lomba },
+  { label: 'Karya Terunggah', value: '428', note: 'Dari 451 target sekolah', icon: folderOpenOutline, tone: 'blue', badge: '91.2%', badgeTone: 'blue', to: PIMPINAN_ROUTES.lomba },
+  { label: 'Progres Penjurian', value: '78.5%', note: 'Seleksi dinilai juri', icon: clipboardOutline, tone: 'blue', badge: '336 / 428', badgeTone: 'plain', to: PIMPINAN_ROUTES.lomba },
+  { label: 'Talenta Unggulan', value: '54', note: 'Lolos tiket Prov/Nasional', icon: radioButtonOnOutline, tone: 'amber', badge: 'Tervalidasi', badgeTone: 'amber', to: PIMPINAN_ROUTES.prestasi },
 ];
 
 const alertPercent = 72;
@@ -224,6 +242,52 @@ const ranking = [
   { name: 'SMKN 1 Manado', karya: 15, emas: 4, score: '91.2' },
   { name: 'SMAS MIS (Manado Independent)', karya: 12, emas: 3, score: '89.6' },
 ];
+
+/* ---------- Salam & sinkronisasi ---------- */
+
+const jam = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' });
+const waktuUpdate = ref('08:15');
+const menyinkron = ref(false);
+
+const salam = computed(() => {
+  const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Makassar' }));
+  return h < 11 ? 'Selamat Pagi' : h < 15 ? 'Selamat Siang' : h < 19 ? 'Selamat Sore' : 'Selamat Malam';
+});
+
+async function sinkron() {
+  if (menyinkron.value) return;
+  menyinkron.value = true;
+  const r = await jalankan('Menyinkronkan Dapodik & BSrE...', sinkronDashboard, 'Data terbaru berhasil dimuat.');
+  menyinkron.value = false;
+  if (r) waktuUpdate.value = jam();
+}
+
+/* ---------- SK & TTE ---------- */
+
+const skTertanda = ref(false);
+
+async function tandaTangani() {
+  if (skTertanda.value) return;
+  const ok = await tandaTanganSk(ID_SK, 'SK Pemenang Lomba O2SN Tingkat Kota Manado');
+  if (ok) skTertanda.value = true;
+}
+
+async function pratinjau() {
+  const url = await jalankan('Membuka dokumen...', () => ambilUrlDraftSk(ID_SK));
+  if (url) bukaUrl(url);
+}
+
+/* ---------- Lainnya ---------- */
+
+async function bukaPeta() {
+  const url = await jalankan('Membuka peta...', ambilUrlPetaPartisipasi);
+  if (url) bukaUrl(url);
+}
+
+async function unduhRingkasan() {
+  const url = await jalankan('Menyiapkan ringkasan eksekutif...', unduhRingkasanEksekutif, 'Ringkasan siap diunduh.');
+  if (url) bukaUrl(url);
+}
 </script>
 
 <style scoped>
@@ -242,7 +306,7 @@ const ranking = [
   flex-shrink: 0;
 }
 
-.eks button {
+:where(.eks) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -251,10 +315,7 @@ const ranking = [
   cursor: pointer;
 }
 
-.eks h1,
-.eks h2,
-.eks h3,
-.eks p {
+:where(.eks) h1, :where(.eks) h2, :where(.eks) h3, :where(.eks) p {
   margin: 0;
 }
 
@@ -1004,4 +1065,41 @@ const ranking = [
   background: #e6e8ea !important;
   color: #191c1e !important;
 }
-</style>
+
+.topbar__avatar {
+  cursor: pointer;
+}
+
+.welcome__sync,
+.kpi {
+  cursor: pointer;
+}
+
+.kpi:active {
+  opacity: 0.8;
+}
+
+.priority--done {
+  border-color: #b8e6cb;
+  background: #e6f7ee;
+}
+
+.priority__btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.priority__actions { grid-template-columns: 1fr; }
+.priority__btn { min-height: 44px; white-space: nowrap; }
+</style>

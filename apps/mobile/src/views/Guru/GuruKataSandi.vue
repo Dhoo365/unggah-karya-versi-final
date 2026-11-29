@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(GURU_ROUTES.profil)">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -14,7 +14,7 @@
             </div>
           </div>
 
-          <button class="icon-btn" type="button" aria-label="Bantuan">
+          <button class="icon-btn" type="button" aria-label="Bantuan" @click="bukaBantuan">
             <ion-icon :icon="helpCircleOutline" />
           </button>
         </header>
@@ -84,9 +84,9 @@
               </ul>
             </div>
 
-            <button type="submit" class="btn-validate" :disabled="!bisaSimpan">
+            <button type="submit" class="btn-validate" :disabled="!bisaSimpan || mengirim" :aria-busy="mengirim">
               <ion-icon :icon="saveOutline" />
-              Perbarui Kata Sandi
+              {{ mengirim ? 'Menyimpan...' : 'Perbarui Kata Sandi' }}
             </button>
 
             <p v-if="berhasil" class="success" role="status">
@@ -111,8 +111,7 @@
 
 <script setup lang="ts">
 
-import { computed, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, reactive, ref, watch } from 'vue';
 
 import {
   IonPage,
@@ -133,7 +132,11 @@ import {
   saveOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { gantiKataSandi } from '../../services/guruService';
+
+const { kembali, bukaBantuan, jalankan, toast } = useGuruAksi();
+
 
 const akun = {
   nama: 'Drs. Robby Gerungan, M.Pd',
@@ -175,6 +178,7 @@ const fields: {
 const form = reactive<Record<Key, string>>({ lama: '', baru: '', konfirmasi: '' });
 const lihat = reactive<Record<Key, boolean>>({ lama: false, baru: false, konfirmasi: false });
 const berhasil = ref(false);
+const mengirim = ref(false);
 
 const minimal8 = computed(() => form.baru.length >= 8);
 const kombinasi = computed(() => /[A-Za-z]/.test(form.baru) && /\d/.test(form.baru));
@@ -190,15 +194,33 @@ const bisaSimpan = computed(
     form.konfirmasi === form.baru
 );
 
-function simpan() {
-  if (!bisaSimpan.value) return;
+// Hilangkan pesan "berhasil" saat pengguna mulai mengetik lagi
+watch(form, () => {
+  if (berhasil.value && (form.lama || form.baru || form.konfirmasi)) berhasil.value = false;
+});
 
-  // TODO: kirim form.lama dan form.baru ke API ubah kata sandi.
+async function simpan() {
+  if (!bisaSimpan.value || mengirim.value) return;
+
+  if (form.baru === form.lama) {
+    toast('Kata sandi baru harus berbeda dari kata sandi saat ini.', 'warning');
+    return;
+  }
+
+  mengirim.value = true;
   // Jangan menulis kata sandi ke console atau log.
+  const r = await jalankan(
+    'Memperbarui kata sandi...',
+    () => gantiKataSandi(form.lama, form.baru),
+    'Kata sandi berhasil diperbarui.'
+  );
+  mengirim.value = false;
+  if (!r) return;
 
   form.lama = '';
   form.baru = '';
   form.konfirmasi = '';
+  lihat.lama = lihat.baru = lihat.konfirmasi = false;
   berhasil.value = true;
 }
 
@@ -561,4 +583,8 @@ ul {
   color: #b3b8c2;
 }
 
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
 </style>

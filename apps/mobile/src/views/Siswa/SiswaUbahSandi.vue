@@ -6,7 +6,7 @@
         <!-- Header -->
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(SISWA_ROUTES.profil)">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -17,7 +17,7 @@
           </div>
 
           <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Bantuan">
+            <button class="icon-btn" type="button" aria-label="Bantuan" @click="hubungiOperator">
               <ion-icon :icon="helpCircleOutline" />
             </button>
           </div>
@@ -78,7 +78,7 @@
 
               <div class="field__row-hint">
                 <small class="help">Kata sandi akun aktif Anda</small>
-                <button type="button" class="link-btn" @click="lupaSandi">Lupa kata sandi?</button>
+                <button type="button" class="link-btn" @click="lupaSandiKlik">Lupa kata sandi?</button>
               </div>
               <p v-if="show('sandiLama')" class="error" role="alert">{{ show('sandiLama') }}</p>
             </div>
@@ -168,7 +168,7 @@
           </section>
 
           <!-- Tautan Batal / Kembali ke Profil -->
-          <button type="button" class="btn-cancel" @click="router.back()">
+          <button type="button" class="btn-cancel" @click="kembali(SISWA_ROUTES.profil)">
             <ion-icon :icon="closeOutline" />
             Batal / Kembali ke Profil
           </button>
@@ -190,7 +190,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   arrowBack,
@@ -207,7 +206,10 @@ import {
   shieldCheckmark
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { ubahSandiSiswa } from '../../services/siswaService';
+
+const { kembali, jalankan, lupaSandi, hubungiOperator } = useSiswaAksi();
 
 /* State Form */
 const form = reactive({
@@ -235,12 +237,15 @@ const syaratSimbolKhusus = computed(() => /[^A-Za-z0-9]/.test(form.sandiBaru));
 /* Validasi Keseluruhan */
 const errors = computed<Record<string, string>>(() => ({
   sandiLama: form.sandiLama ? '' : 'Kata sandi saat ini wajib diisi.',
-  sandiBaru:
-    form.sandiBaru.length >= 8
-      ? ''
-      : 'Kata sandi baru minimal 8 karakter.',
+  sandiBaru: !syaratMinimalKarakter.value
+    ? 'Kata sandi baru minimal 8 karakter.'
+    : !syaratKombinasiKarakter.value
+      ? 'Gunakan kombinasi huruf besar, huruf kecil, dan angka.'
+      : form.sandiBaru === form.sandiLama
+        ? 'Kata sandi baru harus berbeda dari kata sandi saat ini.'
+        : '',
   konfirmasiSandi:
-    form.konfirmasiSandi === form.sandiBaru
+    form.konfirmasiSandi && form.konfirmasiSandi === form.sandiBaru
       ? ''
       : 'Konfirmasi kata sandi tidak cocok dengan kata sandi baru.'
 }));
@@ -268,15 +273,25 @@ async function simpanKataSandi() {
 
   menyimpan.value = true;
   try {
-    // TODO: Kirim permintaan ubah kata sandi ke API backend
-    console.log('Menyimpan kata sandi baru...');
+    const r = await jalankan(
+      'Menyimpan kata sandi...',
+      () => ubahSandiSiswa(form.sandiLama, form.sandiBaru),
+      'Kata sandi berhasil diperbarui.',
+    );
+    if (!r) return;
+    form.sandiLama = '';
+    form.sandiBaru = '';
+    form.konfirmasiSandi = '';
+    dicoba.value = false;
+    Object.keys(touched).forEach((k) => delete touched[k]);
+    kembali(SISWA_ROUTES.profil);
   } finally {
     menyimpan.value = false;
   }
 }
 
-function lupaSandi() {
-  console.log('Proses pemulihan / lupa kata sandi');
+function lupaSandiKlik() {
+  lupaSandi();
 }
 </script>
 

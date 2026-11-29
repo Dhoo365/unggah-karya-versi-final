@@ -3,7 +3,7 @@
     <ion-header class="ion-no-border">
       <ion-toolbar class="topbar">
         <ion-buttons slot="start">
-          <ion-button @click="router.back()" aria-label="Kembali">
+          <ion-button aria-label="Kembali" @click="kembali()">
             <ion-icon slot="icon-only" :icon="arrowBack" />
           </ion-button>
         </ion-buttons>
@@ -12,8 +12,8 @@
           <p><ion-icon :icon="checkmarkCircle" /> Portal Resmi Dikda Prov. Sulut</p>
         </div>
         <ion-buttons slot="end">
-          <ion-button aria-label="Cari"><ion-icon slot="icon-only" :icon="searchOutline" /></ion-button>
-          <ion-button aria-label="Notifikasi" class="bell">
+          <ion-button aria-label="Cari" @click="cari"><ion-icon slot="icon-only" :icon="searchOutline" /></ion-button>
+          <ion-button aria-label="Notifikasi" class="bell" @click="bukaNotifikasi">
             <ion-icon slot="icon-only" :icon="notificationsOutline" />
             <span class="bell__dot" />
           </ion-button>
@@ -36,7 +36,7 @@
         <!-- Kategori jenjang -->
         <div class="sect-head">
           <h2>Kategori Jenjang</h2>
-          <button class="sect-head__btn"><ion-icon :icon="optionsOutline" /> Sesuaikan</button>
+          <button class="sect-head__btn" @click="sesuaikan"><ion-icon :icon="optionsOutline" /> {{ labelUrut }}</button>
         </div>
         <div class="chips" role="tablist">
           <button
@@ -52,14 +52,20 @@
           </button>
         </div>
 
+        <!-- Hasil pencarian -->
+        <div v-if="kataKunci" class="search-tag">
+          <span><ion-icon :icon="searchOutline" /> Hasil untuk "<b>{{ kataKunci }}</b>"</span>
+          <button aria-label="Hapus pencarian" @click="kataKunci = ''"><ion-icon :icon="closeCircle" /></button>
+        </div>
+
         <!-- Info wilayah -->
         <section class="info">
           <ion-icon :icon="megaphoneOutline" class="info__icon" />
           <div>
             <b>Informasi Wilayah Sulawesi Utara</b>
             <p>
-              Menampilkan 6 Lomba Resmi Dinas Pendidikan Daerah Prov. Sulut Periode 2026 khusus
-              tingkat SMP.
+              Menampilkan {{ tampil.length }} Lomba Resmi Dinas Pendidikan Daerah Prov. Sulut Periode 2026 khusus
+              tingkat {{ jenjang === 'smp' ? 'SMP' : 'SMA/SMK' }}.
             </p>
           </div>
         </section>
@@ -116,15 +122,19 @@
               </div>
               <div class="box__row box__row--line">
                 <span class="kuota">Sisa Kuota SMPN 1:</span>
-                <span class="chip-blue">{{ l.sisaKuota }}</span>
+                <span class="chip-blue">{{ l.sisaKuota > 0 ? `${l.sisaKuota} Siswa / Karya` : 'Kuota Penuh' }}</span>
               </div>
             </template>
+            <div v-if="l.terdaftar.length" class="box__row box__row--line">
+              <span class="kuota">Sudah didaftarkan:</span>
+              <span class="chip-blue">{{ l.terdaftar.length }} Siswa</span>
+            </div>
           </div>
 
           <!-- Tombol -->
           <template v-if="l.status === 'dibuka'">
             <template v-if="l.layout === 'stack'">
-              <button class="btn-navy btn-navy--lg" @click="daftar(l)">
+              <button class="btn-navy btn-navy--lg" :disabled="l.sisaKuota === 0" @click="daftar(l)">
                 <ion-icon :icon="personAddOutline" /> Daftarkan Siswa (+)
               </button>
               <button class="btn-outline btn-outline--lg" @click="unduh(l)">
@@ -148,55 +158,86 @@
             <p class="soon-note">{{ l.catatan }}</p>
             <div class="soon-foot">
               <em>{{ l.petunjuk }}</em>
-              <button class="btn-remind" @click="ingatkan(l)">
-                <ion-icon :icon="notificationsOutline" /> Ingatkan
+              <button class="btn-remind" :class="{ 'btn-remind--on': l.diingatkan }" @click="ingatkan(l)">
+                <ion-icon :icon="l.diingatkan ? notifications : notificationsOutline" />
+                {{ l.diingatkan ? 'Diingatkan' : 'Ingatkan' }}
               </button>
             </div>
           </template>
         </article>
 
         <p v-if="!tampil.length" class="empty">
-          Belum ada lomba untuk jenjang ini. Pilih "Jenjang SMP" untuk melihat katalog sekolah Anda.
+          {{ kataKunci ? 'Tidak ada lomba yang cocok dengan pencarian.' : 'Belum ada lomba untuk jenjang ini. Pilih "Jenjang SMP" untuk melihat katalog sekolah Anda.' }}
         </p>
 
         <!-- Bantuan -->
-        <section class="help">
+        <section class="help" role="button" tabindex="0" @click="bukaBantuan" @keydown.enter="bukaBantuan">
           <div class="help__icon"><ion-icon :icon="helpCircleOutline" /></div>
           <b>Butuh bantuan pendaftaran?</b>
-          <p>Hubungi Panitia Provinsi melalui menu Profil &gt; Bantuan.</p>
+          <p>Ketuk di sini untuk menghubungi Panitia Provinsi.</p>
         </section>
       </div>
     </ion-content>
 
-    <GuruTabbar />
+    <GuruTabbar active="/guru/lomba" />
   </ion-page>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { IonPage, IonHeader, IonToolbar, IonContent, IonButtons, IonButton, IonIcon } from '@ionic/vue';
 import {
-  arrowBack, searchOutline, notificationsOutline, checkmarkCircle, checkmark, schoolOutline,
+  arrowBack, searchOutline, notificationsOutline, notifications, checkmarkCircle, checkmark, schoolOutline,
   optionsOutline, megaphoneOutline, trophyOutline, calendarOutline, timeOutline,
   personAddOutline, documentsOutline, downloadOutline, documentTextOutline,
   lockClosedOutline, helpCircleOutline, colorPaletteOutline, micOutline, brushOutline,
-  filmOutline, fitnessOutline, bulbOutline, musicalNotesOutline,
+  filmOutline, fitnessOutline, bulbOutline, musicalNotesOutline, closeCircle,
 } from 'ionicons/icons';
 import GuruTabbar from './GuruTabbar.vue';
+import { useGuruAksi } from '../../composables/useGuruAksi';
+import {
+  ambilSiswaAktif, daftarkanSiswaLomba, ambilUrlJuknis, aturPengingatLomba,
+} from '../../services/guruService';
 
-// Sesuaikan path jika GuruTabBar ada di folder lain (mis. './GuruTabBar.vue')
+const {
+  kembali, bukaNotifikasi, bukaBantuan, formAlert, pilihMenu, pilihRadio, konfirmasi, jalankan, bukaUrl, toast,
+} = useGuruAksi();
 
+type Lomba = {
+  id: number;
+  jenjang: 'smp' | 'smasmk';
+  status: 'dibuka' | 'segera';
+  layout?: 'stack' | 'split' | 'icon';
+  badge?: { label: string; icon: string };
+  tagKanan?: string;
+  tagKananIcon?: string;
+  tagKananWarna?: 'amber';
+  judul: string;
+  deskripsi: string;
+  cabang?: { nama: string; icon: string }[];
+  bidang?: [string, string];
+  batasLabel?: string;
+  batas?: string;
+  batasTanggal?: string; // format YYYY-MM-DD untuk pengurutan
+  batasIcon?: string;
+  sisaHari?: string;
+  kuota?: string;
+  sisaKuota: number;
+  ukuranJuknis?: string;
+  catatan?: string;
+  petunjuk?: string;
+  diingatkan?: boolean;
+  terdaftar: string[]; // NISN siswa yang sudah didaftarkan
+};
 
-const router = useRouter();
-
-const jenjang = ref('smp');
+const jenjang = ref<'smp' | 'smasmk'>('smp');
 const jenjangList = [
-  { key: 'smp', label: 'Jenjang SMP (Terfilter Sekolah)' },
-  { key: 'smasmk', label: 'Jenjang SMA/SMK' },
+  { key: 'smp' as const, label: 'Jenjang SMP (Terfilter Sekolah)' },
+  { key: 'smasmk' as const, label: 'Jenjang SMA/SMK' },
 ];
 
-const lomba = ref([
+// TODO: ambil daftar lomba dari database
+const lomba = ref<Lomba[]>([
   {
     id: 1, jenjang: 'smp', status: 'dibuka', layout: 'stack',
     badge: { label: 'Provinsi Sulut 2026', icon: trophyOutline },
@@ -208,22 +249,24 @@ const lomba = ref([
       { nama: 'Desain Ilustrasi Digital', icon: brushOutline },
       { nama: 'Sinematografi', icon: filmOutline },
     ],
-    batasLabel: 'Batas Akhir:', batas: '28 Juni 2026', sisaHari: '14 Hari Lagi',
-    kuota: '2 Karya/Cabang', sisaKuota: '1 Siswa / Karya', ukuranJuknis: '2.4 MB',
+    batasLabel: 'Batas Akhir:', batas: '28 Juni 2026', batasTanggal: '2026-06-28', sisaHari: '14 Hari Lagi',
+    kuota: '2 Karya/Cabang', sisaKuota: 1, ukuranJuknis: '2.4 MB', terdaftar: [],
   },
   {
     id: 2, jenjang: 'smp', status: 'dibuka', layout: 'split',
     tagKanan: 'Olahraga', tagKananIcon: fitnessOutline,
     judul: 'O2SN SMP Cabang Pencak Silat & Atletik',
     deskripsi: 'Olimpiade Olahraga Siswa Nasional - Tingkat Kabupaten/Provinsi',
-    batasLabel: 'Batas Registrasi:', batas: '10 Juli 2026', batasIcon: calendarOutline,
+    batasLabel: 'Batas Registrasi:', batas: '10 Juli 2026', batasTanggal: '2026-07-10', batasIcon: calendarOutline,
+    sisaKuota: -1, terdaftar: [],
   },
   {
     id: 3, jenjang: 'smp', status: 'dibuka', layout: 'icon',
     tagKanan: 'Riset Pelajar', tagKananIcon: bulbOutline, tagKananWarna: 'amber',
     judul: 'Lomba Kreativitas & Inovasi Pelajar SMP Sulut',
     deskripsi: '', bidang: ['Karya Ilmiah Remaja', 'Teknologi Tepat Guna'],
-    batasLabel: 'Batas Pengumpulan:', batas: '15 Juli 2026', batasIcon: timeOutline,
+    batasLabel: 'Batas Pengumpulan:', batas: '15 Juli 2026', batasTanggal: '2026-07-15', batasIcon: timeOutline,
+    sisaKuota: -1, terdaftar: [],
   },
   {
     id: 4, jenjang: 'smp', status: 'segera',
@@ -232,27 +275,103 @@ const lomba = ref([
     deskripsi: '',
     catatan: 'Pelestarian alat musik tradisional khas Minahasa & Sulawesi Utara tingkat satuan pendidikan.',
     petunjuk: 'Petunjuk Teknis sedang disiapkan Panitia Provinsi.',
+    sisaKuota: -1, terdaftar: [],
   },
 ]);
+// Catatan: sisaKuota -1 = tanpa batas kuota sekolah.
 
-const tampil = computed(() => lomba.value.filter((l) => l.jenjang === jenjang.value));
+/* ---------- Cari & urutkan ---------- */
 
-function daftar(l) {
-  // TODO: arahkan ke form pendaftaran siswa untuk lomba ini
-  console.log('daftar', l.id);
+const kataKunci = ref('');
+const urut = ref<'default' | 'batas' | 'judul'>('default');
+const labelUrut = computed(() => ({ default: 'Sesuaikan', batas: 'Batas Terdekat', judul: 'Judul A–Z' })[urut.value]);
+
+const tampil = computed(() => {
+  const q = kataKunci.value.toLowerCase();
+  const list = lomba.value.filter(
+    (l) =>
+      l.jenjang === jenjang.value &&
+      (!q || [l.judul, l.deskripsi, ...(l.cabang?.map((c) => c.nama) ?? []), ...(l.bidang ?? [])]
+        .join(' ').toLowerCase().includes(q)),
+  );
+  if (urut.value === 'judul') return [...list].sort((a, b) => a.judul.localeCompare(b.judul));
+  if (urut.value === 'batas')
+    return [...list].sort((a, b) => (a.batasTanggal ?? '9999').localeCompare(b.batasTanggal ?? '9999'));
+  return list;
+});
+
+async function cari() {
+  const d = await formAlert(
+    'Cari Lomba',
+    [{ name: 'q', type: 'search', placeholder: 'Judul, cabang, atau bidang lomba', value: kataKunci.value }],
+    'Cari',
+  );
+  if (d) kataKunci.value = (d.q ?? '').trim();
 }
-function unduh(l) {
-  // TODO: unduh juknis PDF
-  console.log('unduh juknis', l.id);
+
+async function sesuaikan() {
+  const p = await pilihMenu('Urutkan Lomba', [
+    { text: 'Urutan bawaan', value: 'default' },
+    { text: 'Batas pendaftaran terdekat', value: 'batas' },
+    { text: 'Judul A–Z', value: 'judul' },
+  ]);
+  if (p) urut.value = p as typeof urut.value;
 }
-function ingatkan(l) {
-  // TODO: simpan pengingat pembukaan lomba
-  console.log('ingatkan', l.id);
+
+/* ---------- Aksi kartu ---------- */
+
+async function daftar(l: Lomba) {
+  if (l.sisaKuota === 0) {
+    toast('Kuota sekolah untuk lomba ini sudah penuh.', 'warning');
+    return;
+  }
+  const siswa = await jalankan('Memuat data siswa...', ambilSiswaAktif);
+  if (!siswa) return;
+
+  const belum = siswa.filter((s) => !l.terdaftar.includes(s.nisn));
+  if (!belum.length) {
+    toast('Semua siswa aktif sudah didaftarkan ke lomba ini.', 'warning');
+    return;
+  }
+
+  const nisn = await pilihRadio(
+    'Pilih Siswa',
+    belum.map((s) => ({ label: `${s.nama} (${s.kelas})`, value: s.nisn })),
+    'Lanjut',
+  );
+  if (!nisn) return;
+
+  const nama = belum.find((s) => s.nisn === nisn)?.nama ?? nisn;
+  const ok = await konfirmasi('Daftarkan siswa?', `${nama} akan didaftarkan ke ${l.judul}.`, 'Daftarkan');
+  if (!ok) return;
+
+  const r = await jalankan('Mendaftarkan siswa...', () => daftarkanSiswaLomba(l.id, nisn), `${nama} berhasil didaftarkan.`);
+  if (!r) return;
+  l.terdaftar.push(nisn);
+  if (l.sisaKuota > 0) l.sisaKuota -= 1;
+}
+
+async function unduh(l: Lomba) {
+  const url = await jalankan('Menyiapkan juknis...', () => ambilUrlJuknis(l.id));
+  if (url) bukaUrl(url);
+}
+
+async function ingatkan(l: Lomba) {
+  const aktif = !l.diingatkan;
+  const r = await jalankan(
+    aktif ? 'Menyimpan pengingat...' : 'Menghapus pengingat...',
+    () => aturPengingatLomba(l.id, aktif),
+    aktif ? 'Anda akan diberi tahu saat pendaftaran dibuka.' : 'Pengingat dihapus.',
+  );
+  if (r) l.diingatkan = aktif;
 }
 </script>
 
 <style scoped>
-ion-page {
+/* IonPage dirender sebagai <div class="ion-page">, jadi selector-nya harus .ion-page */
+.ion-page {
+  color: var(--ink);
+  color-scheme: light;
   --navy: #0b2f7a;
   --green: #0f9d6b;
   --red: #b3171c;
@@ -358,4 +477,50 @@ button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 .help__icon { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #cfdcf2; color: var(--navy); font-size: 22px; }
 .help b { display: block; margin-top: 8px; font-size: 13px; }
 .help p { margin: 4px 0 0; font-size: 12px; color: #475569; }
+
+/* ---------- Tambahan: tombol interaktif ---------- */
+.search-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  color: #334155;
+}
+.search-tag span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.search-tag button {
+  display: flex;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 20px;
+  color: #94a3b8;
+}
+.btn-navy:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-remind--on {
+  background: #d6e6fb;
+  color: #0b4fa6;
+}
+.help {
+  cursor: pointer;
+}
+.btn-navy:active,
+.btn-outline:active,
+.btn-remind:active,
+.chip:active,
+.help:active {
+  transform: scale(0.98);
+}
 </style>

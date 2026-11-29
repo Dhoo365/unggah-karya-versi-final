@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali()">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -16,11 +16,11 @@
           </div>
 
           <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Filter">
+            <button class="icon-btn" type="button" aria-label="Filter" @click="pilihKategori">
               <ion-icon :icon="optionsOutline" />
             </button>
 
-            <button class="icon-btn" type="button" aria-label="Notifikasi">
+            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
               <i class="notification-dot"></i>
             </button>
@@ -145,7 +145,7 @@
                     :key="a.i"
                     class="avatar"
                     :class="'avatar-' + a.tone"
-                    :style="{ zIndex: 3 - i }"
+                    :style="{ zIndex: 3 - Number(i) }"
                   >{{ a.i }}</span>
 
                   <small>{{ item.wilayah }}</small>
@@ -169,7 +169,7 @@
       </div>
     </ion-content>
 
-    <GuruTabBar active="/guru/beranda" />
+    <GuruTabbar active="/guru/beranda" />
   </ion-page>
 </template>
 
@@ -177,7 +177,6 @@
 <script setup lang="ts">
 
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import {
   IonPage,
@@ -208,9 +207,12 @@ import {
 } from 'ionicons/icons';
 
 // Sesuaikan path dengan lokasi GuruTabBar di proyek Anda
-import GuruTabBar from './GuruTabBar.vue';
+import GuruTabbar from './GuruTabbar.vue';
 
-const router = useRouter();
+import { useGuruAksi } from '../../composables/useGuruAksi';
+import { ambilUrlDokumen, ambilTautanZoom } from '../../services/guruService';
+
+const { kembali, bukaNotifikasi, pilihMenu, jalankan, bukaUrl } = useGuruAksi();
 
 const kategori = ref('semua');
 
@@ -297,29 +299,38 @@ const tampil = computed(() =>
     : pengumuman.filter((p) => p.kategori.includes(kategori.value))
 );
 
+async function pilihKategori() {
+  const p = await pilihMenu(
+    'Tampilkan Pengumuman',
+    kategoriList.map((k) => ({ text: k.label, value: k.key }))
+  );
+  if (p) kategori.value = p;
+}
+
+/** Ambil URL dari server lalu buka. */
+async function bukaDokumen(pesan: string, ambil: () => Promise<string>) {
+  const url = await jalankan(pesan, ambil);
+  if (url) bukaUrl(url);
+}
+
 function unduh(item: any) {
-  // TODO: unduh surat edaran
-  console.log('unduh', item.id);
+  bukaDokumen('Menyiapkan surat edaran...', () => ambilUrlDokumen('edaran', item.id));
 }
 
 function lihatFormat(item: any) {
-  // TODO: buka format & template
-  console.log('lihat format', item.id);
+  bukaDokumen('Membuka format & template...', () => ambilUrlDokumen('format', item.id));
 }
 
 function bukaZoom(item: any) {
-  // TODO: buka tautan Zoom
-  console.log('zoom', item.id);
+  bukaDokumen('Membuka tautan Zoom...', () => ambilTautanZoom(item.id));
 }
 
 function notulensi(item: any) {
-  // TODO: buka notulensi
-  console.log('notulensi', item.id);
+  bukaDokumen('Membuka notulensi...', () => ambilUrlDokumen('notulensi', item.id));
 }
 
 function bukaDaftar(item: any) {
-  // TODO: buka daftar nominasi
-  console.log('buka daftar', item.id);
+  bukaDokumen('Membuka daftar nominasi...', () => ambilUrlDokumen('nominasi', item.id));
 }
 
 </script>
@@ -852,6 +863,19 @@ p {
   text-align: center;
   font-size: 11px;
   color: #747985;
+}
+
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+.btn-validate:active,
+.btn-teal:active,
+.btn-outline:active,
+.btn-soft:active,
+.content-tabs button:active {
+  transform: scale(.98);
 }
 
 </style>

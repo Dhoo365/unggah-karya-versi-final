@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="siswa-content">
       <div class="siswa">
         <header class="topbar">
-          <button class="topbar__btn" type="button" aria-label="Kembali" @click="router.back()">
+          <button class="topbar__btn" type="button" aria-label="Kembali" @click="kembali()">
             <ion-icon :icon="arrowBackOutline" />
           </button>
           <div class="topbar__text">
@@ -11,8 +11,12 @@
             <p class="topbar__subtitle">SIKARYA Dikda Sulut</p>
           </div>
           <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Cari"><ion-icon :icon="searchOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi"><ion-icon :icon="notificationsOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Cari" @click="fokusCari">
+              <ion-icon :icon="searchOutline" />
+            </button>
+            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
+              <ion-icon :icon="notificationsOutline" />
+            </button>
           </div>
         </header>
 
@@ -32,7 +36,13 @@
           <!-- Pencarian & filter -->
           <div class="search">
             <ion-icon class="search__icon" :icon="searchOutline" />
-            <input v-model="query" class="search__input" type="text" placeholder="Cari nama atau NISN siswa..." />
+            <input
+              ref="searchRef"
+              v-model="query"
+              class="search__input"
+              type="search"
+              placeholder="Cari nama atau NISN siswa..."
+            />
             <button v-if="query" class="search__clear" type="button" aria-label="Hapus" @click="query = ''">
               <ion-icon :icon="closeCircle" />
             </button>
@@ -41,53 +51,62 @@
           <div class="filters">
             <button
               v-for="f in filters"
-              :key="f"
+              :key="f.key"
               class="filters__item"
-              :class="{ 'filters__item--active': active === f }"
+              :class="{ 'filters__item--active': active === f.key }"
               type="button"
-              @click="active = f"
+              @click="active = f.key"
             >
-              <ion-icon v-if="active === f" :icon="checkmarkOutline" />
-              {{ f }}
+              <ion-icon v-if="active === f.key" :icon="checkmarkOutline" />
+              {{ f.label }} ({{ f.count }})
             </button>
           </div>
 
           <!-- Daftar siswa -->
           <div class="section-head">
             <h2 class="section-head__title">Daftar Siswa Bimbingan</h2>
-            <small class="section-head__note">Menampilkan 4 dari 120</small>
+            <small class="section-head__note">Menampilkan {{ tampil.length }} dari {{ siswa.length }}</small>
           </div>
 
-          <article v-for="s in siswa" :key="s.nisn" class="student" :class="{ 'student--focus': s.focus }">
-            <span v-if="s.focus" class="student__flag"><ion-icon :icon="createOutline" /> Fokus Edit</span>
+          <article
+            v-for="s in tampil"
+            :key="s.nisn"
+            class="student"
+            :class="{ 'student--focus': s.nisn === fokusNisn }"
+          >
+            <span v-if="s.nisn === fokusNisn" class="student__flag"><ion-icon :icon="createOutline" /> Fokus Edit</span>
 
             <div class="student__top">
-              <div class="student__avatar" :class="'student__avatar--' + s.tone">{{ s.initial }}</div>
+              <div class="student__avatar" :class="'student__avatar--' + toneAvatar(s)">{{ s.nama[0] }}</div>
               <div class="student__info">
                 <b class="student__name">
-                  {{ s.name }}
-                  <ion-icon v-if="s.focus" class="student__verified" :icon="checkmarkCircleOutline" />
+                  {{ s.nama }}
+                  <ion-icon v-if="s.nisn === fokusNisn" class="student__verified" :icon="checkmarkCircleOutline" />
                 </b>
                 <p class="student__meta">
                   NISN: {{ s.nisn }} <i class="student__sep"></i> <span>Kelas {{ s.kelas }}</span>
                 </p>
               </div>
-              <span class="status" :class="s.graduated ? 'status--gray' : 'status--green'">
-                <i></i> {{ s.graduated ? 'Lulus' : 'Aktif' }}
+              <span class="status" :class="s.status === 'aktif' ? 'status--green' : 'status--gray'">
+                <i></i> {{ labelStatus[s.status] }}
               </span>
             </div>
 
             <div class="student__foot">
               <span class="student__note"><ion-icon :icon="s.noteIcon" /> {{ s.note }}</span>
-              <button v-if="s.focus" class="student__manage" type="button">
+              <button v-if="s.nisn === fokusNisn" class="student__manage" type="button" @click="bukaHalamanStatus(s)">
                 <ion-icon :icon="peopleOutline" /> Kelola Status
               </button>
-              <a v-else class="student__link" href="#">{{ s.action }} <ion-icon :icon="chevronForwardOutline" /></a>
+              <a v-else class="student__link" href="#" @click.prevent="pilihSiswa(s)">
+                {{ s.status === 'lulus' ? 'Arsip Nilai' : 'Lihat Riwayat' }} <ion-icon :icon="chevronForwardOutline" />
+              </a>
             </div>
           </article>
 
+          <p v-if="!tampil.length" class="empty">Tidak ada siswa yang cocok dengan pencarian.</p>
+
           <!-- Panel kelola status -->
-          <section class="panel">
+          <section v-if="detail" ref="panelRef" class="panel">
             <i class="panel__handle"></i>
 
             <div class="panel__head">
@@ -107,25 +126,39 @@
             </div>
 
             <p class="panel__label">Ubah Status Siswa:</p>
-            <div class="options">
+            <div class="options" role="radiogroup">
               <label
                 v-for="o in options"
                 :key="o.value"
                 class="option"
                 :class="{ 'option--selected': status === o.value }"
+                role="radio"
+                :aria-checked="status === o.value"
+                tabindex="0"
                 @click="status = o.value"
+                @keydown.enter.prevent="status = o.value"
+                @keydown.space.prevent="status = o.value"
               >
                 <span class="option__radio"><i></i></span>
                 <span class="option__text">
                   <b class="option__title">{{ o.title }}</b>
                   <small class="option__desc">{{ o.desc }}</small>
                 </span>
-                <i v-if="status === o.value" class="option__dot"></i>
+                <i v-if="detail.status === o.value" class="option__dot" title="Status sekarang"></i>
               </label>
             </div>
 
             <p class="panel__label panel__label--small">Catatan Guru Pembimbing (Wajib untuk Audit):</p>
-            <textarea v-model="catatan" class="note" rows="3" placeholder="Tulis alasan perubahan status..."></textarea>
+            <textarea
+              v-model="catatan"
+              class="note"
+              :class="{ 'note--error': errorCatatan }"
+              rows="3"
+              maxlength="250"
+              placeholder="Tulis alasan perubahan status..."
+              @input="errorCatatan = ''"
+            ></textarea>
+            <small v-if="errorCatatan" class="error">{{ errorCatatan }}</small>
 
             <div class="history__head">
               <span class="history__title"><ion-icon :icon="timeOutline" /> Riwayat Perubahan Status</span>
@@ -133,23 +166,25 @@
             </div>
 
             <ol class="timeline">
-              <li v-for="h in history" :key="h.date" class="timeline__item">
+              <li v-for="(h, i) in detail.riwayat" :key="h.date + h.time" class="timeline__item">
                 <i class="timeline__dot" :class="'timeline__dot--' + h.tone"></i>
-                <div class="log" :class="{ 'log--plain': h.first }">
+                <div class="log" :class="{ 'log--plain': i === 0 }">
                   <div class="log__head">
                     <b class="log__date">{{ h.date }}</b>
                     <small class="log__time">{{ h.time }}</small>
                   </div>
-                  <p class="log__text" v-html="h.text"></p>
-                  <p class="log__by"><ion-icon :icon="h.byIcon" /> <span v-html="h.by"></span></p>
+                  <p class="log__text">{{ h.text }}</p>
+                  <p class="log__by"><ion-icon :icon="h.byIcon" /> {{ h.by }}</p>
                   <p v-if="h.note" class="log__note">{{ h.note }}</p>
                 </div>
               </li>
             </ol>
 
             <div class="panel__actions">
-              <button class="btn btn--outline" type="button">Batal</button>
-              <button class="btn btn--primary" type="button"><ion-icon :icon="saveOutline" /> Simpan Perubahan</button>
+              <button class="btn btn--outline" type="button" :disabled="menyimpan" @click="batal">Batal</button>
+              <button class="btn btn--primary" type="button" :disabled="menyimpan" @click="simpan">
+                <ion-icon :icon="saveOutline" /> {{ menyimpan ? 'Menyimpan...' : 'Simpan Perubahan' }}
+              </button>
             </div>
           </section>
 
@@ -160,13 +195,12 @@
       </div>
     </ion-content>
 
-    <GuruTabbar active="/guru/karya" />
+    <GuruTabbar active="/guru/siswa" />
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, computed, nextTick, watch } from 'vue';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   arrowBackOutline,
@@ -190,65 +224,186 @@ import {
 } from 'ionicons/icons';
 
 import GuruTabbar from './GuruTabbar.vue';
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { ubahStatusSiswa, type StatusSiswa } from '../../services/guruService';
 
-const router = useRouter();
-const query = ref('Budi');
-const filters = ['Semua (120)', 'Siswa Aktif (105)', 'Siswa Lulus (15)'];
-const active = ref(filters[0]);
+const { buka, kembali, bukaNotifikasi, konfirmasi, jalankan, toast } = useGuruAksi();
 
-const siswa = [
+type Riwayat = { date: string; time: string; tone: string; text: string; byIcon: string; by: string; note?: string };
+type Siswa = {
+  nama: string; nisn: string; kelas: string; status: StatusSiswa;
+  noteIcon: string; note: string; riwayat: Riwayat[];
+};
+
+const NAMA_GURU = 'Ahmad Fauzi, S.Pd.'; // TODO: ambil dari sesi login
+const SEKOLAH = 'SMP Negeri 1 Manado';
+
+const labelStatus: Record<StatusSiswa, string> = {
+  aktif: 'Aktif',
+  lulus: 'Lulus',
+  nonaktif: 'Pindah',
+  ditangguhkan: 'Ditangguhkan',
+};
+
+// TODO: ambil daftar siswa dari database
+const siswa = ref<Siswa[]>([
   {
-    initial: 'A', tone: 'light', name: 'Andi Pratama', nisn: '123456', kelas: 'IX-A',
-    noteIcon: trophyOutline, note: '2 Karya Kompetisi Dikda', action: 'Lihat Riwayat',
+    nama: 'Andi Pratama', nisn: '123456', kelas: 'IX-A', status: 'aktif',
+    noteIcon: trophyOutline, note: '2 Karya Kompetisi Dikda',
+    riwayat: [
+      { date: '10 Juli 2025', time: '08:15 WITA', tone: 'blue', text: 'Status Aktif (Kenaikan Kelas IX)', byIcon: serverOutline, by: 'Sistem Otomatis Dapodik Sulut' },
+    ],
   },
   {
-    initial: 'B', tone: 'dark', name: 'Budi Santoso', nisn: '123457', kelas: 'IX-B', focus: true,
+    nama: 'Budi Santoso', nisn: '123457', kelas: 'IX-B', status: 'aktif',
     noteIcon: schoolOutline, note: 'Jenjang: SMP Negeri 1 Manado',
+    riwayat: [
+      { date: '10 Juli 2025', time: '08:15 WITA', tone: 'blue', text: 'Status Aktif (Kenaikan Kelas IX)', byIcon: serverOutline, by: 'Sistem Otomatis Dapodik Sulut' },
+      { date: '12 Juli 2024', time: '09:00 WITA', tone: 'gray', text: 'Status Aktif (Pendaftaran Siswa Baru SMP)', byIcon: personOutline, by: 'Admin PPDB SMP Negeri 1 Manado' },
+    ],
   },
   {
-    initial: 'C', tone: 'light', name: 'Citra Wenas', nisn: '123458', kelas: 'VIII-C',
-    noteIcon: folderOutline, note: '1 Proposal Inovasi', action: 'Lihat Riwayat',
+    nama: 'Citra Wenas', nisn: '123458', kelas: 'VIII-C', status: 'aktif',
+    noteIcon: folderOutline, note: '1 Proposal Inovasi',
+    riwayat: [
+      { date: '12 Juli 2025', time: '09:00 WITA', tone: 'gray', text: 'Status Aktif (Pendaftaran Siswa Baru SMP)', byIcon: personOutline, by: 'Admin PPDB SMP Negeri 1 Manado' },
+    ],
   },
   {
-    initial: 'D', tone: 'gray', name: 'Dimas Pangemanan', nisn: '123459', kelas: 'IX-A', graduated: true,
-    noteIcon: schoolOutline, note: 'Alumni TP 2025/2026', action: 'Arsip Nilai',
+    nama: 'Dimas Pangemanan', nisn: '123459', kelas: 'IX-A', status: 'lulus',
+    noteIcon: schoolOutline, note: 'Alumni TP 2025/2026',
+    riwayat: [
+      { date: '15 Juni 2026', time: '10:42 WITA', tone: 'dark', text: 'Status diubah dari Aktif ke Lulus', byIcon: personOutline, by: `Oleh Guru: ${NAMA_GURU}`, note: 'Catatan: "Kelulusan Angkatan TP 2025/2026"' },
+    ],
   },
-] as any[];
+]);
 
-const detail = { nama: 'Budi Santoso', nisn: '123457', kelas: 'IX-B', sekolah: 'SMP Negeri 1 Manado' };
-const detailRows = [
-  { label: 'Nama Lengkap', value: detail.nama },
-  { label: 'NISN', value: detail.nisn, blue: true },
-  { label: 'Kelas', value: detail.kelas },
-  { label: 'Jenjang Sekolah', value: detail.sekolah },
-];
+/* ---------- Cari & filter ---------- */
 
-const options = [
+const query = ref('');
+const active = ref<'semua' | 'aktif' | 'lulus'>('semua');
+const searchRef = ref<HTMLInputElement | null>(null);
+
+const filters = computed(() => [
+  { key: 'semua' as const, label: 'Semua', count: siswa.value.length },
+  { key: 'aktif' as const, label: 'Siswa Aktif', count: siswa.value.filter((s) => s.status === 'aktif').length },
+  { key: 'lulus' as const, label: 'Siswa Lulus', count: siswa.value.filter((s) => s.status === 'lulus').length },
+]);
+
+const tampil = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return siswa.value.filter((s) => {
+    const cocokFilter = active.value === 'semua' || s.status === active.value;
+    const cocokCari = !q || s.nama.toLowerCase().includes(q) || s.nisn.includes(q);
+    return cocokFilter && cocokCari;
+  });
+});
+
+function fokusCari() {
+  searchRef.value?.focus();
+  searchRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+const toneAvatar = (s: Siswa) => (s.nisn === fokusNisn.value ? 'dark' : s.status === 'aktif' ? 'light' : 'gray');
+
+/* ---------- Panel kelola status ---------- */
+
+const options: { value: StatusSiswa; title: string; desc: string }[] = [
   { value: 'aktif', title: 'Aktif', desc: 'Dapat mengajukan karya & mengikuti lomba' },
   { value: 'lulus', title: 'Lulus', desc: 'Telah menyelesaikan masa studi di SMPN 1 Manado' },
-  { value: 'pindah', title: 'Tidak Aktif / Pindah', desc: 'Mutasi ke luar daerah atau non-aktif' },
+  { value: 'nonaktif', title: 'Tidak Aktif / Pindah', desc: 'Mutasi ke luar daerah atau non-aktif' },
 ];
-const status = ref('aktif');
-const catatan = ref('Verifikasi kelayakan berkas kepesertaan olimpiade Dikda Sulut 2026.');
 
-const history = [
-  {
-    date: '15 Juni 2026', time: '10:42 WITA', tone: 'dark', first: true,
-    text: 'Status diubah dari <b class="green">Aktif</b> ke Lulus',
-    byIcon: personOutline, by: 'Oleh Guru: <b>Ahmad Fauzi, S.Pd.</b>',
-    note: 'Catatan: "Kelulusan Angkatan TP 2025/2026"',
-  },
-  {
-    date: '10 Juli 2025', time: '08:15 WITA', tone: 'blue',
-    text: 'Status Aktif (Kenaikan Kelas IX)',
-    byIcon: serverOutline, by: 'Sistem Otomatis Dapodik Sulut',
-  },
-  {
-    date: '12 Juli 2024', time: '09:00 WITA', tone: 'gray',
-    text: 'Status Aktif (Pendaftaran Siswa Baru SMP)',
-    byIcon: personOutline, by: 'Admin PPDB SMP Negeri 1 Manado',
-  },
-] as any[];
+const fokusNisn = ref('123457');
+const detail = computed(() => siswa.value.find((s) => s.nisn === fokusNisn.value) ?? null);
+const detailRows = computed(() =>
+  detail.value
+    ? [
+        { label: 'Nama Lengkap', value: detail.value.nama },
+        { label: 'NISN', value: detail.value.nisn, blue: true },
+        { label: 'Kelas', value: detail.value.kelas },
+        { label: 'Jenjang Sekolah', value: SEKOLAH },
+      ]
+    : [],
+);
+
+const status = ref<StatusSiswa>('aktif');
+const catatan = ref('');
+const errorCatatan = ref('');
+const menyimpan = ref(false);
+const panelRef = ref<HTMLElement | null>(null);
+
+// Isi ulang form setiap kali siswa yang difokuskan berganti.
+watch(detail, (d) => {
+  status.value = d?.status ?? 'aktif';
+  catatan.value = '';
+  errorCatatan.value = '';
+}, { immediate: true });
+
+const adaPerubahan = computed(() => !!detail.value && (status.value !== detail.value.status || catatan.value.trim() !== ''));
+
+async function pilihSiswa(s: Siswa) {
+  if (adaPerubahan.value && !(await konfirmasi('Buang perubahan?', 'Perubahan status yang belum disimpan akan hilang.', 'Buang', true))) return;
+  fokusNisn.value = s.nisn;
+  await nextTick();
+  panelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function bukaHalamanStatus(s: Siswa) {
+  buka(GURU_ROUTES.kelolaStatus(s.nisn), 'Halaman Kelola Status');
+}
+
+function batal() {
+  if (!detail.value) return;
+  status.value = detail.value.status;
+  catatan.value = '';
+  errorCatatan.value = '';
+  toast('Perubahan dibatalkan.');
+}
+
+function formatWaktu(d: Date) {
+  return {
+    date: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+    time: d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WITA',
+  };
+}
+
+async function simpan() {
+  const d = detail.value;
+  if (!d || menyimpan.value) return;
+
+  if (status.value === d.status) {
+    toast('Pilih status yang berbeda dari status sekarang.', 'warning');
+    return;
+  }
+  if (catatan.value.trim().length < 5) {
+    errorCatatan.value = 'Catatan wajib diisi (minimal 5 karakter) untuk audit.';
+    return;
+  }
+  const ok = await konfirmasi(
+    'Simpan perubahan status?',
+    `${d.nama}: ${labelStatus[d.status]} → ${labelStatus[status.value]}. Perubahan tercatat di audit trail.`,
+    'Simpan',
+  );
+  if (!ok) return;
+
+  menyimpan.value = true;
+  const r = await jalankan('Menyimpan status...', () => ubahStatusSiswa(d.nisn, status.value, catatan.value.trim()), 'Status siswa diperbarui.');
+  menyimpan.value = false;
+  if (!r) return;
+
+  // Perbarui data lokal (nanti bisa diganti dengan memuat ulang dari database).
+  d.riwayat.unshift({
+    ...formatWaktu(r.waktu),
+    tone: 'dark',
+    text: `Status diubah dari ${labelStatus[d.status]} ke ${labelStatus[status.value]}`,
+    byIcon: personOutline,
+    by: `Oleh Guru: ${NAMA_GURU}`,
+    note: `Catatan: "${catatan.value.trim()}"`,
+  });
+  d.status = status.value;
+  catatan.value = '';
+}
 </script>
 
 <style scoped>
@@ -267,7 +422,7 @@ const history = [
   flex-shrink: 0;
 }
 
-.siswa button {
+:where(.siswa) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -276,9 +431,7 @@ const history = [
   cursor: pointer;
 }
 
-.siswa h1,
-.siswa h2,
-.siswa p {
+:where(.siswa) h1, :where(.siswa) h2, :where(.siswa) p {
   margin: 0;
 }
 
@@ -1037,4 +1190,43 @@ const history = [
   text-align: center;
   color: #737783;
 }
+
+/* ---------- Tambahan: tombol interaktif ---------- */
+.search__input::-webkit-search-cancel-button {
+  display: none;
+}
+.empty {
+  margin: 8px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #737783;
+}
+.note--error {
+  border-color: #ba1a1a;
+}
+.error {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #ba1a1a;
+}
+.btn:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.option:focus-visible,
+.siswa button:focus-visible,
+.student__link:focus-visible {
+  outline: 2px solid #00639a;
+  outline-offset: 2px;
+}
+.btn:active,
+.student__manage:active,
+.filters__item:active {
+  transform: scale(0.98);
+}
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.student__manage { flex: none; white-space: nowrap; }
+.btn--primary { white-space: nowrap; font-size: 13px; }
 </style>

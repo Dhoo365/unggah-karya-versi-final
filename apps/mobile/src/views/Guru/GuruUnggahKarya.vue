@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="tutup">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -18,7 +18,7 @@
           <div class="bar__actions">
             <span class="emblem"><ion-icon :icon="ribbonOutline" /></span>
 
-            <button class="icon-btn" type="button" aria-label="Bantuan">
+            <button class="icon-btn" type="button" aria-label="Bantuan" @click="bukaBantuan">
               <ion-icon :icon="helpCircleOutline" />
             </button>
           </div>
@@ -312,37 +312,38 @@
             </div>
           </section>
 
+          <!-- Aksi (menempel di bawah saat digulir) -->
+          <div class="dock dock--sticky">
+            <div class="dock__row">
+              <button type="button" class="btn-outline" :disabled="mengirim" @click="simpanDraf">
+                <ion-icon :icon="saveOutline" />
+                Draf
+              </button>
+
+              <button type="button" class="btn-validate" :disabled="mengirim" :aria-busy="mengirim" @click="kirim">
+                {{ mengirim ? 'Mengirim...' : 'Verifikasi & Kirim Karya' }}
+                <ion-icon :icon="sendOutline" />
+              </button>
+            </div>
+
+            <p class="dock__note">
+              <ion-icon :icon="checkmarkCircleOutline" />
+              Enkripsi data dinas terverifikasi BSrE • SIKARYA Dikda Sulut
+            </p>
+          </div>
+
         </main>
       </div>
     </ion-content>
 
-    <!-- Aksi tetap di bawah -->
-    <div class="dock">
-      <div class="dock__row">
-        <button type="button" class="btn-outline" @click="simpanDraf">
-          <ion-icon :icon="saveOutline" />
-          Draf
-        </button>
-
-        <button type="button" class="btn-validate" :disabled="mengirim" :aria-busy="mengirim" @click="kirim">
-          {{ mengirim ? 'Mengirim...' : 'Verifikasi & Kirim Karya' }}
-          <ion-icon :icon="sendOutline" />
-        </button>
-      </div>
-
-      <p class="dock__note">
-        <ion-icon :icon="checkmarkCircleOutline" />
-        Enkripsi data dinas terverifikasi BSrE • SIKARYA Dikda Sulut
-      </p>
-    </div>
   </ion-page>
 </template>
 
 
 <script setup lang="ts">
 
-import { computed, nextTick, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
 
 import {
   IonPage,
@@ -376,7 +377,11 @@ import {
   sendOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { kirimKaryaLengkap } from '../../services/guruService';
+
+const route = useRoute();
+const { kembali, buka, bukaBantuan, konfirmasi, jalankan, toast } = useGuruAksi();
 
 /* ---------- Data pokok (TODO: ganti dengan data dari API) ---------- */
 
@@ -387,7 +392,8 @@ const daftarSiswa = [
   { nama: 'Citra Wenas', nisn: '123458', kelas: 'VIII-C' }
 ];
 
-const siswa = ref(daftarSiswa[0]);
+// Siswa awal bisa dikirim dari halaman lain: /guru/karya/unggah?nisn=123456
+const siswa = ref(daftarSiswa.find((s) => s.nisn === route.query.nisn) ?? daftarSiswa[0]);
 const pilihSiswaTerbuka = ref(false);
 
 function pilihSiswa(s: (typeof daftarSiswa)[number]) {
@@ -471,8 +477,11 @@ function hapusUtama() {
 }
 
 function lihatBerkas() {
-  // TODO: tampilkan pratinjau berkas utama
-  console.log('lihat berkas');
+  if (!berkasUtama.value) return;
+  // Pratinjau berkas langsung dari perangkat (belum diunggah)
+  const url = URL.createObjectURL(berkasUtama.value);
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 // Dokumen administrasi
@@ -570,18 +579,100 @@ async function kirim() {
     return;
   }
 
+  const ok = await konfirmasi(
+    'Kirim karya?',
+    `"${form.judul.trim()}" milik ${siswa.value.nama} akan dikirim ke Tim Kurasi Dispen Sulut. ` +
+      'Setelah dikirim, karya tidak bisa diubah sampai hasil verifikasi keluar.',
+    'Kirim Karya'
+  );
+  if (!ok) return;
+
   mengirim.value = true;
+  const r = await jalankan(
+    'Mengunggah karya...',
+    () =>
+      kirimKaryaLengkap({
+        nisn: siswa.value.nisn,
+        cabang: cabang.nama,
+        judul: form.judul.trim(),
+        deskripsi: form.deskripsi.trim(),
+        tautan: form.tautan || undefined,
+        berkasUtama: berkasUtama.value as File,
+        suratOrisinalitas: dokumenAdmin[0].file as File,
+        suratRekomendasi: dokumenAdmin[1].file as File
+      }),
+    'Karya berhasil dikirim dan menunggu verifikasi.'
+  );
+  mengirim.value = false;
+  if (!r) return;
+
+  hapusDraf();
+  buka(`${GURU_ROUTES.karya}?status=menunggu`, 'Halaman Karya Siswa');
+}
+
+/* ---------- Draf (disimpan di perangkat, tanpa berkas) ---------- */
+
+const KUNCI_DRAF = 'sikarya-draf-unggah-karya';
+
+function simpanDraf() {
   try {
-    // TODO: kirim form, berkasUtama, dan dokumenAdmin ke API unggah karya.
-    // Setelah berhasil, arahkan ke halaman riwayat portofolio siswa.
-  } finally {
-    mengirim.value = false;
+    localStorage.setItem(
+      KUNCI_DRAF,
+      JSON.stringify({
+        nisn: siswa.value.nisn,
+        judul: form.judul,
+        deskripsi: form.deskripsi,
+        tautan: form.tautan,
+        disimpan: new Date().toISOString()
+      })
+    );
+    toast('Draf tersimpan. Berkas perlu dipilih ulang saat melanjutkan.', 'success');
+  } catch {
+    toast('Draf tidak dapat disimpan di perangkat ini.', 'danger');
   }
 }
 
-function simpanDraf() {
-  // TODO: simpan isian form sebagai draf (berkas yang sudah dipilih tidak ikut tersimpan lokal)
-  console.log('simpan draf');
+function hapusDraf() {
+  try {
+    localStorage.removeItem(KUNCI_DRAF);
+  } catch {
+    /* abaikan */
+  }
+}
+
+onMounted(() => {
+  try {
+    const raw = localStorage.getItem(KUNCI_DRAF);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (!route.query.nisn) siswa.value = daftarSiswa.find((s) => s.nisn === d.nisn) ?? siswa.value;
+    form.judul = d.judul ?? '';
+    form.deskripsi = d.deskripsi ?? '';
+    form.tautan = d.tautan ?? '';
+    toast('Draf sebelumnya dimuat.');
+  } catch {
+    /* abaikan */
+  }
+});
+
+const adaIsian = computed(
+  () =>
+    !!(form.judul || form.deskripsi || form.tautan || berkasUtama.value ||
+      dokumenAdmin.some((d) => d.file))
+);
+
+/** Tombol kembali: tawarkan simpan draf jika ada isian. */
+async function tutup() {
+  if (adaIsian.value && !mengirim.value) {
+    const ok = await konfirmasi(
+      'Tinggalkan halaman?',
+      'Isian yang belum dikirim akan hilang. Tekan "Draf" dulu jika ingin menyimpannya.',
+      'Tinggalkan',
+      true
+    );
+    if (!ok) return;
+  }
+  kembali(GURU_ROUTES.karya);
 }
 
 </script>
@@ -1494,7 +1585,8 @@ textarea:focus {
   box-shadow: 0 2px 6px rgba(0, 49, 120, .22);
 }
 
-.btn-validate:disabled {
+.btn-validate:disabled,
+.btn-outline:disabled {
   opacity: .7;
   cursor: progress;
 }
@@ -1527,6 +1619,19 @@ textarea:focus {
 .student__change:focus-visible {
   outline: 2px solid #00639a;
   outline-offset: 2px;
+}
+
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+/* Tombol aksi menempel di bawah saat digulir (tidak tertutup tab bar) */
+.dock--sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 4px -14px -24px;
 }
 
 </style>

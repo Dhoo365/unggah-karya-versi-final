@@ -11,12 +11,12 @@
             </div>
           </div>
           <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Kalender"><ion-icon :icon="calendarOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi">
+            <button class="topbar__btn" type="button" aria-label="Kalender" @click="bukaAgenda"><ion-icon :icon="calendarOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
               <i class="topbar__dot"></i>
             </button>
-            <div class="topbar__avatar">FS</div>
+            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">FS</div>
           </div>
         </header>
 
@@ -48,7 +48,7 @@
               </div>
             </div>
             <dl class="detail">
-              <div v-for="d in detail" :key="d.label" class="detail__row">
+              <div v-for="d in detail" :key="d.label" class="detail__row" role="button" @click="salin(d)">
                 <dt>{{ d.label }}</dt>
                 <dd>{{ d.value }}</dd>
               </div>
@@ -62,13 +62,13 @@
               <span class="section-head__note">T.A. 2024/2025</span>
             </div>
             <div class="stats">
-              <div v-for="s in stats" :key="s.label" class="stat">
+              <div v-for="s in stats" :key="s.label" class="stat" role="button" @click="buka(s.to)">
                 <span class="stat__icon" :class="'stat__icon--' + s.tone"><ion-icon :icon="s.icon" /></span>
                 <b class="stat__value">{{ s.value }}</b>
                 <small class="stat__label">{{ s.label }}</small>
               </div>
             </div>
-            <button class="audit" type="button">
+            <button class="audit" type="button" @click="bukaDokumen('log-audit-tte')">
               <ion-icon class="audit__icon" :icon="clipboardOutline" />
               <span>Lihat Log Audit Tanda Tangan Digital Pimpinan</span>
               <ion-icon :icon="arrowForwardOutline" />
@@ -91,8 +91,8 @@
                   </div>
                   <span class="cert__valid">Valid</span>
                 </div>
-                <p class="cert__id">ID: <b>BSrE-SULUT-981240</b> Masa Berlaku: <b>24 Des 2026</b></p>
-                <button class="cert__sync" type="button"><ion-icon :icon="syncOutline" /> Sinkronisasi &amp; Perbarui Sertifikat Digital</button>
+                <p class="cert__id">ID: <b>BSrE-SULUT-981240</b> Masa Berlaku: <b>{{ berlaku }}</b></p>
+                <button class="cert__sync" type="button" :disabled="menyinkron" @click="sinkronSertifikat"><ion-icon :icon="syncOutline" :class="{ spin: menyinkron }" /> Sinkronisasi &amp; Perbarui Sertifikat Digital</button>
               </div>
 
               <div class="option">
@@ -102,7 +102,7 @@
                   <small>Sidik Jari &amp; Face ID untuk persetujuan cepat</small>
                 </div>
                 <label class="switch">
-                  <input v-model="biometrik" type="checkbox" />
+                  <input v-model="biometrik" type="checkbox" @change="ubahBiometrik" />
                   <span></span>
                 </label>
               </div>
@@ -113,7 +113,7 @@
                   <b>PIN Pengesahan SK &amp; Piagam</b>
                   <small>6 Digit Terkonfigurasi Aman</small>
                 </div>
-                <button class="option__btn" type="button">Ubah PIN</button>
+                <button class="option__btn" type="button" @click="ubahPin">Ubah PIN</button>
               </div>
             </div>
           </section>
@@ -131,7 +131,7 @@
                   <small>{{ n.desc }}</small>
                 </div>
                 <label class="switch">
-                  <input v-model="n.on" type="checkbox" />
+                  <input v-model="n.on" type="checkbox" @change="ubahNotif(n)" />
                   <span></span>
                 </label>
               </div>
@@ -144,7 +144,7 @@
               <h3 class="section-head__title"><ion-icon :icon="headsetOutline" /> Bantuan &amp; Protokoler Khusus</h3>
             </div>
             <div class="card help">
-              <div v-for="h in help" :key="h.title" class="help__row">
+              <div v-for="h in help" :key="h.title" class="help__row" role="button" @click="bukaBantuanItem(h.key)">
                 <span class="help__icon" :class="'help__icon--' + h.tone"><ion-icon :icon="h.icon" /></span>
                 <div class="help__text">
                   <b>{{ h.title }}</b>
@@ -155,7 +155,7 @@
             </div>
           </section>
 
-          <button class="logout" type="button"><ion-icon :icon="logOutOutline" /> Keluar dari Portal Eksekutif</button>
+          <button class="logout" type="button" @click="keluar"><ion-icon :icon="logOutOutline" /> Keluar dari Portal Eksekutif</button>
           <p class="version">SIKARYA DIKDA SULUT • v2.4.0 (Build 2024.11–BSSN)</p>
         </div>
       </div>
@@ -192,7 +192,20 @@ import {
 } from 'ionicons/icons';
 
 import PimpinanTabbar from './PimpinanTabbar.vue';
+import { usePimpinanAksi, PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
+import {
+  sinkronSertifikatTte,
+  ubahPinPengesahan,
+  aturBiometrik,
+  aturNotifikasiPimpinan,
+  HOTLINE_IT,
+} from '../../services/pimpinanService';
 
+const {
+  bukaAgenda, bukaNotifikasi, bukaMenuAkun, bukaDokumen, buka, bukaUrl, keluar, jalankan, toast, formAlert, konfirmasi,
+} = usePimpinanAksi();
+
+// TODO: ganti dengan data profil dari server
 const pimpinan = {
   name: 'Dr. Femmy Sulistyowati, M.Pd.',
   role: 'Kepala Balai & Dewan Pengarah Talenta',
@@ -207,12 +220,75 @@ const detail = [
 ];
 
 const stats = [
-  { value: '14', label: 'SK Diterbitkan', icon: documentOutline, tone: 'blue' },
-  { value: '124', label: 'E-Sertifikat Sah', icon: trophyOutline, tone: 'amber' },
-  { value: '100%', label: 'Sekolah Manado', icon: schoolOutline, tone: 'sky' },
+  { value: '14', label: 'SK Diterbitkan', icon: documentOutline, tone: 'blue', to: PIMPINAN_ROUTES.prestasi },
+  { value: '124', label: 'E-Sertifikat Sah', icon: trophyOutline, tone: 'amber', to: PIMPINAN_ROUTES.prestasi },
+  { value: '100%', label: 'Sekolah Manado', icon: schoolOutline, tone: 'sky', to: PIMPINAN_ROUTES.lomba },
 ];
 
+async function salin(d: { label: string; value: string }) {
+  try {
+    await navigator.clipboard.writeText(d.value);
+    toast(`${d.label} disalin.`, 'success');
+  } catch {
+    toast(`${d.label}: ${d.value}`);
+  }
+}
+
+/* ---------- Sertifikat & keamanan ---------- */
+
+const berlaku = ref('24 Des 2026');
+const menyinkron = ref(false);
+
+async function sinkronSertifikat() {
+  menyinkron.value = true;
+  const r = await jalankan('Menyinkronkan sertifikat BSrE...', sinkronSertifikatTte, 'Sertifikat digital diperbarui.');
+  menyinkron.value = false;
+  if (r) berlaku.value = r.berlaku;
+}
+
 const biometrik = ref(true);
+
+async function ubahBiometrik() {
+  const aktif = biometrik.value;
+  if (!aktif) {
+    const ok = await konfirmasi(
+      'Nonaktifkan biometrik?',
+      'Setiap persetujuan dan tanda tangan akan memerlukan PIN 6 digit.',
+      'Nonaktifkan',
+      true,
+    );
+    if (!ok) {
+      biometrik.value = true;
+      return;
+    }
+  }
+  const r = await jalankan('Menyimpan pengaturan...', () => aturBiometrik(aktif));
+  if (!r) biometrik.value = !aktif; // gagal → kembalikan posisi switch
+  else toast(aktif ? 'Autentikasi biometrik aktif.' : 'Autentikasi biometrik dinonaktifkan.', 'success');
+}
+
+async function ubahPin() {
+  const pin6 = (v?: string) => /^\d{6}$/.test((v ?? '').trim());
+  const isian = await formAlert(
+    'Ubah PIN Pengesahan',
+    [
+      { name: 'lama', type: 'password', placeholder: 'PIN lama', attributes: { inputmode: 'numeric', maxlength: 6 } },
+      { name: 'baru', type: 'password', placeholder: 'PIN baru (6 digit)', attributes: { inputmode: 'numeric', maxlength: 6 } },
+      { name: 'ulang', type: 'password', placeholder: 'Ulangi PIN baru', attributes: { inputmode: 'numeric', maxlength: 6 } },
+    ],
+    'Simpan',
+    (d) =>
+      !pin6(d.lama) ? 'PIN lama harus 6 digit angka.'
+        : !pin6(d.baru) ? 'PIN baru harus 6 digit angka.'
+          : d.baru === d.lama ? 'PIN baru harus berbeda dari PIN lama.'
+            : d.baru !== d.ulang ? 'Ulangi PIN baru tidak cocok.'
+              : '',
+  );
+  if (!isian) return;
+  await jalankan('Menyimpan PIN...', () => ubahPinPengesahan(isian.lama.trim(), isian.baru.trim()), 'PIN pengesahan diperbarui.');
+}
+
+/* ---------- Notifikasi ---------- */
 
 const notifs = ref([
   { title: 'Notifikasi Lomba Kritis (< 24 Jam)', desc: 'Pemberitahuan darurat batas penilaian juri', on: true },
@@ -220,10 +296,28 @@ const notifs = ref([
   { title: 'Pemberitahuan Pleno Dewan Juri', desc: 'Pemberitahuan langsung saat rekapitulasi nilai tuntas', on: true },
 ]);
 
+async function ubahNotif(n: { title: string; on: boolean }) {
+  const aktif = n.on;
+  try {
+    await aturNotifikasiPimpinan(n.title, aktif);
+    toast(`${aktif ? 'Diaktifkan' : 'Dinonaktifkan'}: ${n.title}`);
+  } catch {
+    n.on = !aktif;
+    toast('Gagal menyimpan pengaturan.', 'danger');
+  }
+}
+
+/* ---------- Bantuan ---------- */
+
 const help = [
-  { title: 'Hotline Tim Teknis IT Dikda', desc: 'Layanan Prioritas Ajudan & Sekretariat', icon: headsetOutline, tone: 'blue', action: callOutline },
-  { title: 'Buku Saku Protokol TTE Digital', desc: 'Panduan resmi pejabat Pemprov Sulut (PDF)', icon: bookOutline, tone: 'blue', action: downloadOutline },
+  { key: 'hotline', title: 'Hotline Tim Teknis IT Dikda', desc: 'Layanan Prioritas Ajudan & Sekretariat', icon: headsetOutline, tone: 'blue', action: callOutline },
+  { key: 'buku-saku', title: 'Buku Saku Protokol TTE Digital', desc: 'Panduan resmi pejabat Pemprov Sulut (PDF)', icon: bookOutline, tone: 'blue', action: downloadOutline },
 ];
+
+function bukaBantuanItem(key: string) {
+  if (key === 'hotline') bukaUrl(HOTLINE_IT);
+  else bukaDokumen('buku-saku-tte');
+}
 </script>
 
 <style scoped>
@@ -242,7 +336,7 @@ const help = [
   flex-shrink: 0;
 }
 
-.profil button {
+:where(.profil) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -251,12 +345,7 @@ const help = [
   cursor: pointer;
 }
 
-.profil h1,
-.profil h2,
-.profil h3,
-.profil p,
-.profil dl,
-.profil dd {
+:where(.profil) h1, :where(.profil) h2, :where(.profil) h3, :where(.profil) p, :where(.profil) dl, :where(.profil) dd {
   margin: 0;
 }
 
@@ -975,4 +1064,33 @@ const help = [
   text-align: center;
   color: #64748b;
 }
-</style>
+
+.topbar__avatar,
+.detail__row,
+.stat,
+.help__row {
+  cursor: pointer;
+}
+
+.stat:active,
+.help__row:active {
+  opacity: 0.8;
+}
+
+.cert__sync:disabled {
+  opacity: 0.7;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.option__btn { min-height: 34px; white-space: nowrap; }
+</style>

@@ -6,7 +6,7 @@
         <!-- Header -->
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali()">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -17,7 +17,7 @@
           </div>
 
           <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Bantuan">
+            <button class="icon-btn" type="button" aria-label="Bantuan" @click="hubungiOperator">
               <ion-icon :icon="helpCircleOutline" />
             </button>
           </div>
@@ -48,7 +48,7 @@
               class="tabs__btn"
               :class="{ 'tabs__btn--active': tabAktif === 'unggah' }"
               :aria-selected="tabAktif === 'unggah'"
-              @click="tabAktif = 'unggah'"
+              @click="keFormulir"
             >
               <ion-icon :icon="addCircleOutline" />
               Unggah Baru
@@ -69,7 +69,7 @@
           </div>
 
           <!-- Panel Formulir Data Prestasi -->
-          <section class="panel">
+          <section ref="formSection" class="panel">
             <div class="panel__head panel__head--col">
               <h2>Formulir Data Prestasi Siswa</h2>
               <p class="panel__sub">
@@ -321,7 +321,7 @@
 
     <!-- Bottom Tab Navigation -->
     <nav class="bottom-nav" aria-label="Navigasi Utama">
-      <button type="button" class="bottom-nav__item" @click="router.push('/unggah-karya')">
+      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.unggah)">
         <span class="bottom-nav__pill">
           <ion-icon :icon="cloudUploadOutline" />
         </span>
@@ -335,7 +335,7 @@
         <small>Karya Saya</small>
       </button>
 
-      <button type="button" class="bottom-nav__item" @click="router.push('/profil')">
+      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.profil)">
         <span class="bottom-nav__pill">
           <ion-icon :icon="personOutline" />
         </span>
@@ -347,7 +347,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   arrowBack,
@@ -375,9 +374,19 @@ import {
   hourglassOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { kirimSertifikat, unggahUlangSkSertifikat } from '../../services/siswaService';
+
+const { kembali, ganti, jalankan, info, pilihBerkas, bukaDokumen, hubungiOperator } = useSiswaAksi();
 const tabAktif = ref<'unggah' | 'riwayat'>('unggah');
 const riwayatSection = ref<HTMLElement | null>(null);
+
+const formSection = ref<HTMLElement | null>(null);
+
+function keFormulir() {
+  tabAktif.value = 'unggah';
+  formSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 function scrollKeRiwayat() {
   tabAktif.value = 'riwayat';
@@ -528,6 +537,20 @@ const daftarPengajuan = ref<PengajuanItem[]>([
 
 /* ---------- Aksi ---------- */
 
+const NAMA_TINGKAT: Record<string, string> = Object.fromEntries(daftarTingkat.map((t) => [t.value, t.label]));
+
+function resetForm() {
+  form.namaPrestasi = '';
+  form.tingkat = 'kota';
+  form.tahun = '2024';
+  form.penyelenggara = 'Dinas Pendidikan dan Kebud';
+  form.pernyataan = true;
+  berkasSertifikat.value = null;
+  pesanBerkas.value = '';
+  dicoba.value = false;
+  Object.keys(touched).forEach((k) => delete touched[k]);
+}
+
 async function kirim() {
   if (mengirim.value) return;
   dicoba.value = true;
@@ -542,25 +565,66 @@ async function kirim() {
     return;
   }
 
+  const berkas = berkasSertifikat.value as File;
   mengirim.value = true;
   try {
-    // TODO: Kirim payload form + berkasSertifikat ke API validasi sertifikat
-    console.log('Mengirim sertifikat:', { ...form, file: berkasSertifikat.value?.name });
+    const r = await jalankan(
+      'Mengirim sertifikat...',
+      () =>
+        kirimSertifikat({
+          namaPrestasi: form.namaPrestasi.trim(),
+          tingkat: form.tingkat,
+          tahun: form.tahun,
+          penyelenggara: form.penyelenggara.trim(),
+          berkas,
+        }),
+      'Sertifikat terkirim untuk divalidasi.',
+    );
+    if (!r) return;
+    daftarPengajuan.value.unshift({
+      id: r.id,
+      status: 'review',
+      statusLabel: 'Sedang Ditinjau Admin Kota',
+      badgeColor: 'amber',
+      badgeIcon: hourglassOutline,
+      tanggal: 'Baru saja',
+      judul: form.namaPrestasi.trim(),
+      tingkat: NAMA_TINGKAT[form.tingkat] ?? form.tingkat,
+      penyelenggara: form.penyelenggara.trim(),
+      estimasi: 'Estimasi: 1–3 hari kerja verifikasi',
+      namaFile: berkas.name,
+    });
+    resetForm();
+    await nextTick();
+    scrollKeRiwayat();
   } finally {
     mengirim.value = false;
   }
 }
 
 function lihatSertifikat(item: PengajuanItem) {
-  console.log('Lihat sertifikat:', item.nomorBsre);
+  bukaDokumen('e-sertifikat', item.nomorBsre ?? item.id);
 }
 
 function detailCatatan(item: PengajuanItem) {
-  console.log('Detail catatan:', item.id);
+  info('Catatan Validator Dikbud Manado', `${item.judul}. ${item.catatan ?? ''}`);
 }
 
-function unggahUlangSk(item: PengajuanItem) {
-  console.log('Unggah ulang SK untuk:', item.id);
+async function unggahUlangSk(item: PengajuanItem) {
+  const file = await pilihBerkas('.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png', 5);
+  if (!file) return;
+  const r = await jalankan('Mengunggah SK...', () => unggahUlangSkSertifikat(item.id, file), 'SK terunggah. Menunggu peninjauan ulang.');
+  if (!r) return;
+  Object.assign(item, {
+    status: 'review',
+    statusLabel: 'Sedang Ditinjau Admin Kota',
+    badgeColor: 'amber',
+    badgeIcon: hourglassOutline,
+    tanggal: 'Baru saja',
+    estimasi: 'Estimasi: 1–3 hari kerja verifikasi',
+    namaFile: file.name,
+    catatan: undefined,
+  });
 }
 </script>
 
@@ -1424,4 +1488,7 @@ b {
 .bottom-nav__item--active small {
   font-weight: 800;
 }
+
+/* === Perbaikan ukuran tombol (otomatis) === */
+.btn-mini { min-height: 34px; }
 </style>

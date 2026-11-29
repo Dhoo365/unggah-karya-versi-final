@@ -14,7 +14,7 @@
               <span>SULAWESI UTARA</span>
             </div>
           </div>
-          <button class="icon-btn icon-btn--help" type="button" aria-label="Bantuan">
+          <button class="icon-btn icon-btn--help" type="button" aria-label="Bantuan" @click="bukaBantuan">
             <ion-icon :icon="helpCircleOutline" />
           </button>
         </header>
@@ -64,12 +64,14 @@
                 placeholder="10 digit NISN aktif"
                 @input="onNisnInput"
               />
-              <button class="btn-check" type="button" @click="cekDapodik">
+              <button class="btn-check" :class="{ 'btn-check--ok': dapodikOk }" type="button" :disabled="mengecek" @click="cekDapodik">
                 <ion-icon :icon="checkmarkCircleOutline" />
-                Cek Dapodik
+                {{ mengecek ? 'Memeriksa...' : dapodikOk ? 'Terverifikasi' : 'Cek Dapodik' }}
               </button>
             </div>
-            <small class="hint">Ketik 10 angka NISN Anda lalu klik tombol Cek Dapodik.</small>
+            <small class="hint" :class="{ 'hint--ok': dapodikOk }">
+              {{ dapodikOk ? 'NISN ditemukan di Dapodik. Nama dan sekolah terisi otomatis.' : 'Ketik 10 angka NISN Anda lalu klik tombol Cek Dapodik.' }}
+            </small>
           </div>
 
           <div class="field">
@@ -208,9 +210,9 @@
             </span>
           </label>
 
-          <button class="cta" type="submit">
-            Daftar Sekarang
-            <ion-icon :icon="arrowForwardOutline" />
+          <button class="cta" type="submit" :disabled="mengirim">
+            {{ mengirim ? 'Mendaftarkan...' : 'Daftar Sekarang' }}
+            <ion-icon v-if="!mengirim" :icon="arrowForwardOutline" />
           </button>
 
           <p class="login">
@@ -221,9 +223,9 @@
 
         <footer class="foot">
           <div class="foot__links">
-            <a href="#"><ion-icon :icon="helpBuoyOutline" /> Helpdesk Teknis</a>
+            <a href="#" @click.prevent="bukaBantuan"><ion-icon :icon="helpBuoyOutline" /> Helpdesk Teknis</a>
             <i class="foot__dot"></i>
-            <a href="#"><ion-icon :icon="shieldCheckmarkOutline" /> Kebijakan Privasi</a>
+            <a href="#" @click.prevent="kebijakanPrivasi"><ion-icon :icon="shieldCheckmarkOutline" /> Kebijakan Privasi</a>
           </div>
           <p>
             © 2025 Dinas Pendidikan Daerah Provinsi Sulawesi Utara.<br />
@@ -237,7 +239,6 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   arrowBackOutline,
@@ -267,7 +268,10 @@ import {
   shieldCheckmarkOutline,
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { cekNisnDapodik, daftarSiswa } from '../../services/siswaService';
+
+const { kembali, buka, ganti, jalankan, toast, info, bukaBantuan, rayakan } = useSiswaAksi();
 
 const levels = [
   { value: 'SMA', label: 'Menengah Atas' },
@@ -299,6 +303,9 @@ const form = reactive({
 
 const showPass = ref(false);
 const showConfirm = ref(false);
+const dapodikOk = ref(false);
+const mengecek = ref(false);
+const mengirim = ref(false);
 
 // 0 = kosong, 1 = lemah, 2 = sedang, 3 = kuat
 const strength = computed(() => {
@@ -314,24 +321,88 @@ const strength = computed(() => {
 
 function onNisnInput() {
   form.nisn = form.nisn.replace(/\D/g, '').slice(0, 10);
+  dapodikOk.value = false;
 }
 
-function cekDapodik() {
-  if (form.nisn.length !== 10) return;
-  // TODO: panggil API validasi Dapodik
+async function cekDapodik() {
+  if (form.nisn.length !== 10) return toast('NISN harus 10 digit angka.', 'danger');
+  mengecek.value = true;
+  const r = await jalankan('Memeriksa NISN di Dapodik...', () => cekNisnDapodik(form.nisn));
+  mengecek.value = false;
+  if (r === null) return;
+  if (!r) {
+    dapodikOk.value = false;
+    return toast('NISN tidak ditemukan di Dapodik. Hubungi operator sekolah.', 'danger');
+  }
+  dapodikOk.value = true;
+  form.nama = r.nama;
+  form.sekolah = r.sekolah;
+  form.kelas = form.kelas || r.kelas;
+  if (levels.some((l) => l.value === r.jenjang)) form.jenjang = r.jenjang;
+  toast('NISN terverifikasi Dapodik.', 'success');
 }
 
-function submit() {
-  if (!form.agree || form.password !== form.confirm) return;
-  // TODO: kirim data registrasi
+function cekForm(): string {
+  if (form.nisn.length !== 10) return 'NISN harus 10 digit angka.';
+  if (!dapodikOk.value) return 'Tekan "Cek Dapodik" untuk memverifikasi NISN terlebih dahulu.';
+  if (form.nama.trim().length < 3) return 'Nama lengkap wajib diisi.';
+  if (!form.cabdin) return 'Pilih wilayah Cabang Dinas.';
+  if (form.sekolah.trim().length < 3) return 'Asal sekolah wajib diisi.';
+  if (form.kelas.trim().length < 2) return 'Kelas & jurusan wajib diisi.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return 'Alamat email tidak valid.';
+  if (form.wa.replace(/\D/g, '').length < 10) return 'Nomor WhatsApp tidak valid.';
+  if (form.password.length < 8 || !/[a-zA-Z]/.test(form.password) || !/\d/.test(form.password))
+    return 'Kata sandi minimal 8 karakter berisi huruf dan angka.';
+  if (form.password !== form.confirm) return 'Konfirmasi kata sandi tidak cocok.';
+  if (!form.agree) return 'Centang pernyataan kebenaran data terlebih dahulu.';
+  return '';
+}
+
+async function submit() {
+  if (mengirim.value) return;
+  const err = cekForm();
+  if (err) return toast(err, 'danger');
+  mengirim.value = true;
+  try {
+    const r = await jalankan('Mendaftarkan akun...', () =>
+      daftarSiswa({
+        nisn: form.nisn, nama: form.nama.trim(), jenjang: form.jenjang, cabdin: form.cabdin,
+        sekolah: form.sekolah.trim(), kelas: form.kelas.trim(), email: form.email.trim(), wa: form.wa.trim(),
+        password: form.password,
+      }),
+    );
+    if (!r) return;
+    // Simpan ringkasan (tanpa kata sandi) untuk halaman verifikasi OTP & status
+    try {
+      sessionStorage.setItem(
+        'sikarya_daftar',
+        JSON.stringify({ nama: form.nama.trim(), nisn: form.nisn, sekolah: form.sekolah.trim(), email: form.email.trim(), wa: form.wa.trim(), tiket: r.tiket }),
+      );
+    } catch {
+      /* abaikan */
+    }
+    form.password = '';
+    form.confirm = '';
+    rayakan('Pendaftaran Terkirim!', 'Masukkan kode OTP yang kami kirim ke email & WhatsApp Anda.');
+    ganti(SISWA_ROUTES.verifikasiOtp);
+  } finally {
+    mengirim.value = false;
+  }
+}
+
+function kebijakanPrivasi() {
+  info(
+    'Kebijakan Privasi',
+    'Data siswa hanya digunakan untuk keperluan lomba dan validasi Dapodik oleh Dinas Pendidikan Daerah Provinsi Sulawesi Utara, dan tidak dibagikan kepada pihak lain.',
+  );
 }
 
 function goBack() {
-  router.back();
+  kembali(SISWA_ROUTES.login);
 }
 
 function goLogin() {
-  router.push('/login');
+  buka(SISWA_ROUTES.login, 'Halaman masuk');
 }
 </script>
 
@@ -828,5 +899,18 @@ function goLogin() {
   .strength__bars span {
     transition: none;
   }
+}
+
+.btn-check:disabled {
+  opacity: 0.7;
+}
+.btn-check--ok {
+  background: #15803d;
+}
+.hint--ok {
+  color: #15803d;
+}
+.cta:disabled {
+  opacity: 0.7;
 }
 </style>

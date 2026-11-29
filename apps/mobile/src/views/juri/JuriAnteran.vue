@@ -11,8 +11,8 @@
             </div>
           </div>
           <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Jadwal"><ion-icon :icon="calendarOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi">
+            <button class="topbar__btn" type="button" aria-label="Jadwal" @click="bukaJadwal"><ion-icon :icon="calendarOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
               <ion-icon :icon="notificationsOutline" />
               <i class="topbar__dot"></i>
             </button>
@@ -26,17 +26,17 @@
               <h2 class="heading__title">Antrean Penilaian</h2>
               <p class="heading__subtitle">Penjurian Tahap Final Tingkat Kota 2026</p>
             </div>
-            <span class="heading__badge"><ion-icon :icon="shieldCheckmarkOutline" /> Juri Resmi</span>
+            <span class="heading__badge" role="button" @click="buka(JURI_ROUTES.profil, 'Profil juri')"><ion-icon :icon="shieldCheckmarkOutline" /> Juri Resmi</span>
           </section>
 
           <!-- Status beban -->
           <section class="beban">
             <div class="beban__head">
               <span class="beban__title"><ion-icon :icon="gridOutline" /> Status Beban Penilaian</span>
-              <span class="beban__deadline"><ion-icon :icon="calendarOutline" /> Tenggat: 28 Feb 2026</span>
+              <span class="beban__deadline" role="button" @click="bukaJadwal"><ion-icon :icon="calendarOutline" /> Tenggat: 28 Feb 2026</span>
             </div>
             <div class="beban__grid">
-              <div v-for="b in beban" :key="b.label" class="beban__card">
+              <div v-for="b in beban" :key="b.label" class="beban__card" role="button" @click="tampilkan(b.filter)">
                 <div class="beban__label">
                   <span>{{ b.label }}</span>
                   <i class="beban__dot" :class="'beban__dot--' + b.tone"></i>
@@ -50,25 +50,35 @@
           <div class="search">
             <ion-icon class="search__icon" :icon="searchOutline" />
             <input v-model="query" class="search__input" type="text" placeholder="Cari nomor undian atau nama peserta..." />
-            <ion-icon class="search__filter" :icon="optionsOutline" />
+            <button v-if="query" class="search__clear" type="button" aria-label="Hapus pencarian" @click="query = ''">
+              <ion-icon :icon="closeCircle" />
+            </button>
+            <button class="search__filter" type="button" aria-label="Urutkan" @click="pilihUrutan">
+              <ion-icon :icon="optionsOutline" />
+            </button>
           </div>
 
           <div class="filters">
             <button
               v-for="f in filters"
-              :key="f"
+              :key="f.key"
               class="filters__item"
-              :class="{ 'filters__item--active': active === f }"
+              :class="{ 'filters__item--active': active === f.key }"
               type="button"
-              @click="active = f"
+              @click="active = f.key"
             >
-              <ion-icon v-if="active === f" :icon="checkmarkOutline" />
-              {{ f }}
+              <ion-icon v-if="active === f.key" :icon="checkmarkOutline" />
+              {{ f.label }}
             </button>
           </div>
 
           <!-- Antrean -->
-          <article v-for="a in antrean" :key="a.no" class="item" :class="{ 'item--active': a.status === 'draft' }">
+          <p v-if="!tampil.length" class="empty">
+            <ion-icon :icon="checkmarkDoneOutline" />
+            {{ antrean.length ? 'Tidak ada karya yang cocok dengan pencarian.' : 'Semua karya sudah dinilai. Terima kasih!' }}
+          </p>
+
+          <article v-for="a in tampil" :key="a.no" class="item" :class="{ 'item--active': a.status === 'draft' }">
             <div class="item__top">
               <span class="item__tag"><ion-icon :icon="a.tagIcon" /> Antrean #{{ a.no }} • {{ a.lomba }}</span>
               <span class="item__status" :class="'item__status--' + a.status">{{ a.statusLabel }}</span>
@@ -83,7 +93,7 @@
             </p>
 
             <div v-if="a.files" class="item__files">
-              <span v-for="f in a.files" :key="f.label" class="file"><ion-icon :icon="f.icon" /> {{ f.label }}</span>
+              <span v-for="f in a.files" :key="f.label" class="file" role="button" @click="bukaBerkas(a, f.label)"><ion-icon :icon="f.icon" /> {{ f.label }}</span>
             </div>
             <p v-if="a.time" class="item__time"><ion-icon :icon="timeOutline" /> {{ a.time }}</p>
 
@@ -104,7 +114,7 @@
             <div v-if="a.status === 'wait'" class="item__divider"></div>
             <div v-if="a.status === 'idle'" class="item__divider"></div>
 
-            <button class="cta" :class="'cta--' + a.status" type="button">
+            <button class="cta" :class="'cta--' + a.status" type="button" @click="nilai(a)">
               {{ a.cta }}
               <ion-icon :icon="a.ctaIcon" />
             </button>
@@ -130,8 +140,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { ref, computed } from 'vue';
+import { useRoute } from 'vue-router';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   hammerOutline,
   calendarOutline,
@@ -154,22 +165,40 @@ import {
   createOutline,
   readerOutline,
   informationCircleOutline,
+  closeCircle,
+  checkmarkDoneOutline,
 } from 'ionicons/icons';
 
 import JuriTabbar from './JuriTabbar.vue';
+import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
+import { ambilUrlBerkasKarya } from '../../services/juriService';
 
-const query = ref('');
-const filters = ['Semua Antrean (6)', 'FLS2N Tari (4)', 'Kriya Vokasi (2)'];
-const active = ref(filters[0]);
+const route = useRoute();
+const { bukaNotifikasi, bukaJadwal, buka, bukaUrl, jalankan, pilihMenu, nilaiKarya } = useJuriAksi();
 
-const beban = [
-  { label: 'Menunggu Dinilai', value: 6, unit: 'Karya', tone: 'amber' },
-  { label: 'Draf Berjalan', value: 2, unit: 'Belum Final', tone: 'blue' },
-];
+type Status = 'wait' | 'draft' | 'idle';
+interface Karya {
+  no: string;
+  lomba: string;
+  kategori: 'tari' | 'kriya';
+  tagIcon: string;
+  status: Status;
+  statusLabel: string;
+  title: string;
+  name: string;
+  school: string;
+  files?: { label: string; icon: string }[];
+  time?: string;
+  nilai?: Record<string, number | null>;
+  progress?: { filled: number; total: number; score: string; criteria: { name: string; done: boolean }[] };
+  cta: string;
+  ctaIcon: string;
+}
 
-const antrean = [
+// TODO: ganti dengan data dari server (mis. ambilAntrean() di juriService)
+const antrean = ref<Karya[]>([
   {
-    no: '01', lomba: 'FLS2N Tari Kreasi', tagIcon: playForwardOutline, status: 'wait', statusLabel: 'Menunggu Juri',
+    no: '01', lomba: 'FLS2N Tari Kreasi', kategori: 'tari', tagIcon: playForwardOutline, status: 'wait', statusLabel: 'Menunggu Juri',
     title: 'Tari Kreasi Nuansa Mapalus Minahasa', name: 'Kevin Pangkey', school: 'SMP Negeri 1 Manado',
     files: [
       { label: 'Video MP4 (8 Menit)', icon: playCircleOutline },
@@ -178,8 +207,9 @@ const antrean = [
     time: '14.20 WITA', cta: 'Mulai Menilai Sekarang', ctaIcon: arrowForwardOutline,
   },
   {
-    no: '02', lomba: 'FLS2N Tari Kreasi', tagIcon: radioButtonOnOutline, status: 'draft', statusLabel: 'Draf Tersimpan',
+    no: '02', lomba: 'FLS2N Tari Kreasi', kategori: 'tari', tagIcon: radioButtonOnOutline, status: 'draft', statusLabel: 'Draf Tersimpan',
     title: 'Harmoni Danau Tondano & Teluk Manado', name: 'Kezia Wenas', school: 'SMKN 1 Manado',
+    nilai: { Wiraga: 80, Wirama: 78, Wirasa: 77, Kreativitas: null },
     progress: {
       filled: 3, total: 4, score: '78.50',
       criteria: [
@@ -192,7 +222,7 @@ const antrean = [
     cta: 'Lanjutkan Penilaian', ctaIcon: createOutline,
   },
   {
-    no: '03', lomba: 'Festival Kriya', tagIcon: colorPaletteOutline, status: 'idle', statusLabel: 'Belum Dimulai',
+    no: '03', lomba: 'Festival Kriya', kategori: 'kriya', tagIcon: colorPaletteOutline, status: 'idle', statusLabel: 'Belum Dimulai',
     title: 'Kerajinan Anyaman Bambu Minahasa Modern', name: 'Jonathan Mandey', school: 'SMKN 2 Manado',
     files: [
       { label: 'Foto Portofolio HD (6 File)', icon: imageOutline },
@@ -200,7 +230,98 @@ const antrean = [
     ],
     cta: 'Buka Lembar Penilaian', ctaIcon: readerOutline,
   },
-] as any[];
+]);
+
+/* ---------- Filter, pencarian, urutan ---------- */
+
+const query = ref('');
+const active = ref<'semua' | 'tari' | 'kriya' | 'draft'>('semua');
+const urutan = ref<'no' | 'status' | 'judul'>('no');
+
+const hitung = (k: string) => antrean.value.filter((a) => a.kategori === k).length;
+const filters = computed(() => {
+  const f: { key: typeof active.value; label: string }[] = [
+    { key: 'semua', label: `Semua Antrean (${antrean.value.length})` },
+    { key: 'tari', label: `FLS2N Tari (${hitung('tari')})` },
+    { key: 'kriya', label: `Kriya Vokasi (${hitung('kriya')})` },
+  ];
+  if (active.value === 'draft') f.push({ key: 'draft', label: `Draf Berjalan (${jumlahDraf.value})` });
+  return f;
+});
+
+const jumlahDraf = computed(() => antrean.value.filter((a) => a.status === 'draft').length);
+const beban = computed(() => [
+  { label: 'Menunggu Dinilai', value: antrean.value.length, unit: 'Karya', tone: 'amber', filter: 'semua' as const },
+  { label: 'Draf Berjalan', value: jumlahDraf.value, unit: 'Belum Final', tone: 'blue', filter: 'draft' as const },
+]);
+
+const URUT_STATUS: Record<Status, number> = { draft: 0, wait: 1, idle: 2 };
+const tampil = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return antrean.value
+    .filter((a) => (active.value === 'semua' ? true : active.value === 'draft' ? a.status === 'draft' : a.kategori === active.value))
+    .filter((a) => !q || [a.no, `#${a.no}`, a.name, a.title, a.school].some((t) => t.toLowerCase().includes(q)))
+    .sort((x, y) =>
+      urutan.value === 'status'
+        ? URUT_STATUS[x.status] - URUT_STATUS[y.status]
+        : urutan.value === 'judul'
+          ? x.title.localeCompare(y.title)
+          : x.no.localeCompare(y.no),
+    );
+});
+
+function tampilkan(filter: typeof active.value) {
+  active.value = filter;
+  query.value = '';
+}
+
+async function pilihUrutan() {
+  const p = await pilihMenu('Urutkan Antrean', [
+    { text: 'Nomor undian', value: 'no' },
+    { text: 'Draf dahulu', value: 'status' },
+    { text: 'Judul karya (A–Z)', value: 'judul' },
+  ]);
+  if (p) urutan.value = p as typeof urutan.value;
+}
+
+// Dari halaman Lomba Tugas: /antreanjuri?lomba=tari
+onIonViewWillEnter(() => {
+  const l = String(route.query.lomba ?? '');
+  if (l === 'tari' || l === 'kriya') active.value = l;
+});
+
+/* ---------- Aksi kartu ---------- */
+
+async function bukaBerkas(a: Karya, berkas: string) {
+  const url = await jalankan('Membuka berkas...', () => ambilUrlBerkasKarya(a.no, berkas));
+  if (url) bukaUrl(url);
+}
+
+async function nilai(a: Karya) {
+  const hasil = await nilaiKarya(a.no, a.title, a.kategori, a.nilai ?? {});
+  if (!hasil) return;
+
+  if (hasil.final) {
+    // Nilai terkunci: keluar dari antrean, tampil di halaman Riwayat (dari server).
+    antrean.value = antrean.value.filter((x) => x.no !== a.no);
+    return;
+  }
+
+  Object.assign(a, {
+    status: 'draft',
+    statusLabel: 'Draf Tersimpan',
+    tagIcon: radioButtonOnOutline,
+    nilai: hasil.nilai,
+    progress: {
+      filled: hasil.terisi,
+      total: hasil.total,
+      score: hasil.skor.toFixed(2),
+      criteria: Object.entries(hasil.nilai).map(([name, v]) => ({ name, done: v !== null })),
+    },
+    cta: 'Lanjutkan Penilaian',
+    ctaIcon: createOutline,
+  });
+}
 </script>
 
 <style scoped>
@@ -219,7 +340,7 @@ const antrean = [
   flex-shrink: 0;
 }
 
-.antrean button {
+:where(.antrean) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -228,10 +349,7 @@ const antrean = [
   cursor: pointer;
 }
 
-.antrean h1,
-.antrean h2,
-.antrean h3,
-.antrean p {
+:where(.antrean) h1, :where(.antrean) h2, :where(.antrean) h3, :where(.antrean) p {
   margin: 0;
 }
 
@@ -483,11 +601,49 @@ const antrean = [
   box-shadow: 0 0 0 1px #00639a;
 }
 
-.search__filter {
+.search__filter,
+.search__clear {
   position: absolute;
   right: 14px;
+  display: flex;
   font-size: 22px;
   color: #434652;
+}
+
+.search__clear {
+  right: 48px;
+  font-size: 20px;
+  color: #737783;
+}
+
+.beban__card,
+.beban__deadline,
+.heading__badge,
+.file {
+  cursor: pointer;
+}
+
+.file:active,
+.beban__card:active {
+  opacity: 0.7;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  border: 1px dashed #c3c6d4;
+  border-radius: 16px;
+  font-size: 14px;
+  text-align: center;
+  color: #434652;
+}
+
+.empty ion-icon {
+  font-size: 32px;
+  color: #00639a;
 }
 
 .filters {
@@ -792,4 +948,4 @@ const antrean = [
   color: #434652;
 }
 
-</style>
+</style>

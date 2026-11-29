@@ -4,13 +4,13 @@
       <div class="unggah">
         <header class="topbar">
           <div class="topbar__brand">
-            <button class="topbar__btn" type="button" aria-label="Menu"><ion-icon :icon="menuOutline" /></button>
+            <button class="topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button>
             <div class="topbar__text">
               <h1 class="topbar__title">SIKARYA Dikda Sulut</h1>
               <p class="topbar__subtitle">Sulawesi Utara Unggul &amp; Berbudaya</p>
             </div>
           </div>
-          <button class="topbar__btn topbar__btn--notif" type="button" aria-label="Notifikasi">
+          <button class="topbar__btn topbar__btn--notif" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
             <ion-icon :icon="notificationsOutline" />
             <i class="topbar__badge"></i>
           </button>
@@ -136,7 +136,7 @@
                   <ion-icon v-if="!thumbnail" class="thumb__placeholder" :icon="imageOutline" />
                   <div class="thumb__overlay">
                     <span class="thumb__res">Resolusi: 1920x1080 (HD)</span>
-                    <b class="thumb__title">{{ form.judulKarya }}</b>
+                    <b class="thumb__title" role="button" @click="ubahJudul">{{ form.judulKarya }} <ion-icon :icon="createOutline" /></b>
                   </div>
                   <button class="thumb__btn" type="button" aria-label="Ganti poster" @click="posterInput?.click()">
                     <ion-icon :icon="cameraOutline" />
@@ -153,10 +153,10 @@
 
           <!-- Aksi -->
           <div class="actions">
-            <button class="actions__btn actions__btn--primary" type="button" :disabled="jumlahKata > maxKata">
-              <ion-icon :icon="sendOutline" /> Kirim Karya ke Penjurian
+            <button class="actions__btn actions__btn--primary" type="button" :disabled="jumlahKata > maxKata || mengirim" @click="kirim">
+              <ion-icon :icon="sendOutline" /> {{ mengirim ? 'Mengirim Karya...' : 'Kirim Karya ke Penjurian' }}
             </button>
-            <button class="actions__btn actions__btn--outline" type="button">
+            <button class="actions__btn actions__btn--outline" type="button" @click="simpanDraf">
               <ion-icon :icon="mailOutline" /> Simpan Draf Formulir
             </button>
           </div>
@@ -168,7 +168,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onUnmounted } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { useRoute } from 'vue-router';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   menuOutline,
   notificationsOutline,
@@ -186,19 +187,27 @@ import {
   checkmarkCircle,
   sendOutline,
   mailOutline,
+  createOutline,
 } from 'ionicons/icons';
+
+import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { kirimKarya, simpanDrafKarya } from '../../services/siswaService';
+
+const route = useRoute();
+const { bukaMenu, bukaNotifikasi, ganti, jalankan, toast, konfirmasi, formAlert } = useSiswaAksi();
 
 type FormKey = 'namaTim' | 'sekolah' | 'guru' | 'nip' | 'videoUrl' | 'sinopsis' | 'judulKarya';
 
 const steps = ['Identitas Awal', 'Unggah & Tautan', 'Finalisasi'];
-const currentStep = 2;
+const currentStep = ref(2);
 const maxKata = 200;
+const KUNCI_DRAF = 'sikarya_draf_karya';
 
-const lomba = {
+const lomba = reactive({
   tag: 'FLS2N SMA Tingkat Provinsi',
   title: 'Lomba Film Pendek & Dokumenter Budaya Sulawesi Utara',
   deadline: '28 Oktober 2025 • 23:59 WITA',
-};
+});
 
 const form = reactive<Record<FormKey, string>>({
   namaTim: 'CineMapalus SMAN 1',
@@ -209,6 +218,19 @@ const form = reactive<Record<FormKey, string>>({
   sinopsis:
     'Dokumenter ini merekam kearifan tradisi Mapalus di pedalaman Minahasa Tenggara sebagai cerminan gotong royong luhur yang kini bertransformasi di kalangan generasi muda digital.',
   judulKarya: 'Kain Penghubung Zaman: Mapalus Masa Kini',
+});
+
+// Dari Beranda: /unggahkarya?lomba=<judul lomba>. Draf tersimpan dimuat ulang jika ada.
+onIonViewWillEnter(() => {
+  currentStep.value = 2;
+  const l = String(route.query.lomba ?? '');
+  if (l) lomba.title = l;
+  try {
+    const d = JSON.parse(localStorage.getItem(KUNCI_DRAF) ?? 'null');
+    if (d && (!l || d.lomba === l)) Object.assign(form, d.form);
+  } catch {
+    /* abaikan */
+  }
 });
 
 const identitas: { key: FormKey; label: string; icon?: string; hint?: string; readonly?: boolean }[] = [
@@ -226,11 +248,15 @@ const berkas = ref([
   { name: 'Surat Pengantar Cabang Dinas', badge: 'Terverifikasi', fileName: 'surat-pengantar.pdf', size: '1.4 MB', info: 'No: 421/CADIS-MDO/89' },
   { name: 'Surat Orisinalitas Bermaterai', badge: 'Materai 10K', fileName: 'orisinalitas.pdf', size: '1.4 MB', info: 'Telah ditandatangani' },
 ]);
+// Berkas asli yang dipilih siswa (null = memakai berkas yang sudah terunggah sebelumnya)
+const berkasFile = ref<(File | null)[]>(berkas.value.map(() => null));
+const posterFile = ref<File | null>(null);
 
 const fileInput = ref<HTMLInputElement | null>(null);
 const posterInput = ref<HTMLInputElement | null>(null);
 const fileIndex = ref(0);
 const thumbnail = ref('');
+const mengirim = ref(false);
 
 const jumlahKata = computed(() => form.sinopsis.trim().split(/\s+/).filter(Boolean).length);
 
@@ -244,30 +270,103 @@ const pilihFile = (i: number) => {
 const gantiFile = (e: Event) => {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
-  if (!file) return;
-  if (file.size > 5 * 1024 * 1024) {
-    alert('Ukuran berkas maksimal 5 MB');
-  } else {
-    const item = berkas.value[fileIndex.value];
-    item.fileName = file.name;
-    item.size = formatSize(file.size);
-    item.info = 'Baru diunggah';
-  }
   input.value = '';
+  if (!file) return;
+  if (file.type !== 'application/pdf') return toast('Berkas harus berformat PDF.', 'danger');
+  if (file.size > 5 * 1024 * 1024) return toast('Ukuran berkas maksimal 5 MB.', 'danger');
+  const item = berkas.value[fileIndex.value];
+  item.fileName = file.name;
+  item.size = formatSize(file.size);
+  item.info = 'Baru diunggah';
+  berkasFile.value[fileIndex.value] = file;
+  toast(`${item.name} diganti.`, 'success');
 };
 
 const gantiPoster = (e: Event) => {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
+  input.value = '';
   if (!file) return;
+  if (!file.type.startsWith('image/')) return toast('Poster harus berupa gambar.', 'danger');
+  if (file.size > 5 * 1024 * 1024) return toast('Ukuran poster maksimal 5 MB.', 'danger');
   if (thumbnail.value) URL.revokeObjectURL(thumbnail.value);
   thumbnail.value = URL.createObjectURL(file);
-  input.value = '';
+  posterFile.value = file;
 };
 
 onUnmounted(() => {
   if (thumbnail.value) URL.revokeObjectURL(thumbnail.value);
 });
+
+async function ubahJudul() {
+  const isian = await formAlert(
+    'Judul Karya',
+    [{ name: 'judul', type: 'text', value: form.judulKarya, placeholder: 'Judul karya' }],
+    'Simpan',
+    (d) => ((d.judul ?? '').trim().length < 5 ? 'Judul minimal 5 karakter.' : ''),
+  );
+  if (isian) form.judulKarya = isian.judul.trim();
+}
+
+/* ---------- Validasi & kirim ---------- */
+
+function cekForm(): string {
+  if (form.namaTim.trim().length < 3) return 'Nama tim / delegasi wajib diisi.';
+  if (form.guru.trim().length < 3) return 'Nama guru pembimbing wajib diisi.';
+  if (form.nip.replace(/\D/g, '').length < 16) return 'NIP / NUPTK pembimbing minimal 16 digit.';
+  if (!/^https:\/\/(www\.)?(youtu\.be|youtube\.com|drive\.google\.com)\//.test(form.videoUrl.trim()))
+    return 'Tautan video harus dari YouTube atau Google Drive (https://).';
+  if (jumlahKata.value < 20) return 'Sinopsis minimal 20 kata.';
+  if (jumlahKata.value > maxKata) return `Sinopsis maksimal ${maxKata} kata.`;
+  return '';
+}
+
+function dataDraf() {
+  return { lomba: lomba.title, ...form };
+}
+
+async function simpanDraf() {
+  const r = await jalankan('Menyimpan draf...', () => simpanDrafKarya(dataDraf()), 'Draf formulir tersimpan.');
+  if (!r) return;
+  try {
+    localStorage.setItem(KUNCI_DRAF, JSON.stringify({ lomba: lomba.title, form: { ...form } }));
+  } catch {
+    /* abaikan */
+  }
+}
+
+async function kirim() {
+  if (mengirim.value) return;
+  const err = cekForm();
+  if (err) return toast(err, 'danger');
+  const ok = await konfirmasi(
+    'Kirim karya ke penjurian?',
+    `"${form.judulKarya}" untuk ${lomba.title}. Setelah dikirim, karya tidak dapat diubah.`,
+    'Kirim',
+  );
+  if (!ok) return;
+  mengirim.value = true;
+  currentStep.value = 3;
+  try {
+    const r = await jalankan(
+      'Mengunggah karya...',
+      () => kirimKarya({ ...dataDraf(), berkas: berkasFile.value, poster: posterFile.value }),
+      'Karya berhasil dikirim ke penjurian.',
+    );
+    if (!r) {
+      currentStep.value = 2;
+      return;
+    }
+    try {
+      localStorage.removeItem(KUNCI_DRAF);
+    } catch {
+      /* abaikan */
+    }
+    ganti(SISWA_ROUTES.hasil);
+  } finally {
+    mengirim.value = false;
+  }
+}
 </script>
 
 <style scoped>
@@ -287,7 +386,7 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-.unggah button {
+:where(.unggah) button {
   font-family: inherit;
   border: 0;
   background: none;
@@ -296,10 +395,7 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.unggah h1,
-.unggah h2,
-.unggah h3,
-.unggah p {
+:where(.unggah) h1, :where(.unggah) h2, :where(.unggah) h3, :where(.unggah) p {
   margin: 0;
 }
 
@@ -859,5 +955,12 @@ onUnmounted(() => {
   border: 1px solid #c4c6d0 !important;
   background: #fff !important;
   color: #003178 !important;
+}
+
+.thumb__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
 }
 </style>

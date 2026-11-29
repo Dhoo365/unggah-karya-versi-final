@@ -185,7 +185,7 @@ const specialPortals: SpecialPortal[] = [
     desc: 'Akses portal administrator & verifikator Dinas Dikda',
     tone: 'blue',
     icon: shieldCheckmarkOutline,
-    route: ROLE_ROUTES.admin ?? '/login-admin',
+    route: ROLE_ROUTES.admin ?? '/AdminLogin',
   },
   {
     key: 'pimpinan',
@@ -268,9 +268,7 @@ const openHelpdesk = () => window.open(HELPDESK_URL, '_blank', 'noopener');
   background: #d5d9e0;
 }
 
-.akun h1,
-.akun h2,
-.akun p {
+:where(.akun) h1, :where(.akun) h2, :where(.akun) p {
   margin: 0;
 }
 
@@ -629,7 +627,7 @@ const openHelpdesk = () => window.open(HELPDESK_URL, '_blank', 'noopener');
   text-align: center;
 }
 
-.dock p {
+:where(.dock) p {
   margin: 0;
 }
 

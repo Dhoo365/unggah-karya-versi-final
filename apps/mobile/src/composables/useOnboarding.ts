@@ -15,8 +15,8 @@ export const ROUTES = {
 
 /** Tujuan tiap kartu di halaman Pilih Akun. Ganti setelah halaman daftar dibuat. */
 export const ROLE_ROUTES: Record<string, string> = {
-  siswa: '/berandasiswa',
-  guru: '/berandaguru',
+  siswa: '/siswaregister',
+  guru: '/gurupendaftaran',
   juri: '/loginjuri',
 };
 

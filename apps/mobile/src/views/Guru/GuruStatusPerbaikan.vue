@@ -5,7 +5,7 @@
 
         <header class="bar">
           <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="router.back()">
+            <button class="icon-btn" type="button" aria-label="Kembali" @click="tutup">
               <ion-icon :icon="arrowBack" />
             </button>
 
@@ -222,22 +222,23 @@
             Dinas Pendidikan Daerah Provinsi Sulawesi Utara
           </p>
 
+          <!-- Aksi (menempel di bawah saat digulir) -->
+          <div class="dock dock--sticky">
+            <button type="button" class="btn-validate" :disabled="mengirim" :aria-busy="mengirim" @click="kirimUlang">
+              <ion-icon :icon="sendOutline" />
+              {{ mengirim ? 'Mengirim...' : 'Kirim Ulang Berkas Guru' }}
+            </button>
+
+            <button type="button" class="link link--center" @click="hubungiHelpdesk">
+              <ion-icon :icon="headsetOutline" />
+              Hubungi Helpdesk Cabdin
+            </button>
+          </div>
+
         </main>
       </div>
     </ion-content>
 
-    <!-- Aksi tetap di bawah -->
-    <div class="dock">
-      <button type="button" class="btn-validate" :disabled="mengirim" :aria-busy="mengirim" @click="kirimUlang">
-        <ion-icon :icon="sendOutline" />
-        {{ mengirim ? 'Mengirim...' : 'Kirim Ulang Berkas Guru' }}
-      </button>
-
-      <button type="button" class="link link--center" @click="hubungiHelpdesk">
-        <ion-icon :icon="headsetOutline" />
-        Hubungi Helpdesk Cabdin
-      </button>
-    </div>
   </ion-page>
 </template>
 
@@ -245,7 +246,6 @@
 <script setup lang="ts">
 
 import { computed, nextTick, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import {
   IonPage,
@@ -271,7 +271,10 @@ import {
   headsetOutline
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { kirimKoreksiBerkas } from '../../services/guruService';
+
+const { kembali, buka, bukaBantuan, konfirmasi, jalankan, toast } = useGuruAksi();
 
 // TODO: ganti dengan data dari API tiket verifikasi
 const tiket = {
@@ -324,6 +327,7 @@ function pilihBerkas(e: Event) {
     berkasError.value = 'Ukuran berkas maksimum 5 MB.';
   } else {
     berkasBaru.value = file;
+    toast('Berkas pengganti siap dikirim.', 'success');
   }
 
   input.value = '';
@@ -359,18 +363,37 @@ async function kirimUlang() {
     return;
   }
 
+  const ok = await konfirmasi(
+    'Kirim ulang berkas?',
+    `SK pengganti "${berkasBaru.value.name}" akan dikirim ke Verifikator Cabdin Sulut untuk diperiksa ulang.`,
+    'Kirim'
+  );
+  if (!ok) return;
+
   mengirim.value = true;
-  try {
-    // TODO: kirim form.nomorSk, berkasBaru, dan form.catatan ke API koreksi berkas.
-    // Setelah berhasil, arahkan ke halaman status akun (menunggu verifikasi).
-  } finally {
-    mengirim.value = false;
-  }
+  const file = berkasBaru.value;
+  const r = await jalankan(
+    'Mengirim berkas perbaikan...',
+    () => kirimKoreksiBerkas({ nomorSk: form.nomorSk, catatan: form.catatan.trim(), file }),
+    'Berkas perbaikan berhasil dikirim.'
+  );
+  mengirim.value = false;
+  if (!r) return;
+
+  buka(GURU_ROUTES.statusMenunggu, 'Halaman status akun');
 }
 
 function hubungiHelpdesk() {
-  // TODO: buka kontak helpdesk Cabdin
-  console.log('hubungi helpdesk');
+  bukaBantuan();
+}
+
+/** Tombol kembali: tanya dulu jika berkas pengganti sudah dipilih. */
+async function tutup() {
+  if (berkasBaru.value || form.catatan.trim()) {
+    const ok = await konfirmasi('Tinggalkan halaman?', 'Berkas dan catatan yang belum dikirim akan hilang.', 'Tinggalkan', true);
+    if (!ok) return;
+  }
+  kembali(GURU_ROUTES.statusMenunggu);
 }
 
 </script>
@@ -1105,6 +1128,19 @@ textarea:focus {
 .remove:focus-visible {
   outline: 2px solid #00639a;
   outline-offset: 2px;
+}
+
+/* ---------- Tambahan ---------- */
+.ion-page {
+  color-scheme: light;
+}
+
+/* Tombol aksi menempel di bawah saat digulir (tidak tertutup tab bar) */
+.dock--sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 4px -14px -24px;
 }
 
 </style>

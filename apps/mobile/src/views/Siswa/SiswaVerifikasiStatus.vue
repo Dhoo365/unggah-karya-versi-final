@@ -103,9 +103,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { reactive, ref } from 'vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   arrowBackOutline,
   chatboxEllipsesOutline,
@@ -120,16 +119,28 @@ import {
   timeOutline,
 } from 'ionicons/icons';
 
-const router = useRouter();
+import { useSiswaAksi, SISWA_ROUTES, TUJUAN_STATUS } from '../../composables/useSiswaAksi';
+import { cekStatusAkunSiswa } from '../../services/siswaService';
 
-// Data contoh; ganti dengan data dari API / store
-const siswa = {
+const { kembali, ganti, toast, hubungiGuru, keluar, rayakan } = useSiswaAksi();
+
+// Data contoh; diganti otomatis oleh data dari halaman pendaftaran (sessionStorage)
+const siswa = reactive({
   tiket: '#REG-SISWA-2025-0842',
   nama: 'Kevin Pangkey',
   nisn: '0078 4920 11',
   sekolah: 'SMA Negeri 1 Manado',
   guru: 'Dra. Meiske Lumintang, M.Pd',
-};
+});
+
+onIonViewWillEnter(() => {
+  try {
+    const d = JSON.parse(sessionStorage.getItem('sikarya_daftar') ?? 'null');
+    if (d) Object.assign(siswa, { tiket: d.tiket ?? siswa.tiket, nama: d.nama, nisn: d.nisn, sekolah: d.sekolah });
+  } catch {
+    /* abaikan */
+  }
+});
 
 const loading = ref(false);
 
@@ -137,24 +148,29 @@ async function refresh() {
   if (loading.value) return;
   loading.value = true;
   try {
-    // TODO: panggil API untuk cek status verifikasi terbaru
-    await new Promise((r) => setTimeout(r, 1000));
+    const status = await cekStatusAkunSiswa();
+    if (status === 'menunggu') return toast('Akun masih menunggu verifikasi guru pembimbing.');
+    if (status === 'aktif') rayakan('Akun Disetujui!', 'Selamat datang di SIKARYA. Anda sudah bisa mengikuti lomba.');
+    else if (status === 'perbaikan') toast('Guru pembimbing meminta perbaikan data.', 'warning');
+    else toast('Pengajuan akun tidak disetujui.', 'danger');
+    ganti(TUJUAN_STATUS[status]);
+  } catch {
+    toast('Gagal memeriksa status. Periksa koneksi Anda.', 'danger');
   } finally {
     loading.value = false;
   }
 }
 
 function contactTeacher() {
-  // TODO: buka WhatsApp guru verifikator
+  hubungiGuru();
 }
 
 function logout() {
-  // TODO: hapus sesi/token
-  router.replace('/login');
+  keluar();
 }
 
 function goBack() {
-  router.back();
+  kembali(SISWA_ROUTES.login);
 }
 </script>
 

@@ -1,16 +1,21 @@
 <template>
-  <ion-page>
-    <ion-content :scroll-y="false" class="slide-content">
-      <div class="slide" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
-        <!-- Header -->
-        <header class="header">
+  <ion-page class="page">
+    <ion-content :fullscreen="true" class="content">
+      <div
+        class="onb stage"
+        :class="{ 'is-in': entered }"
+        @touchstart.passive="onTouchStart"
+        @touchend.passive="onTouchEnd"
+      >
+        <!-- Header (logo sama dengan slide 1) -->
+        <header class="bar rise" style="--i: 0">
           <div class="brand">
-            <!-- PENTING: pakai path logo yang sama dengan slide 1 -->
-            <img
-              class="brand__logo"
-              src="/assets/Logo.png"
-              alt="Logo SIKARYA"
-            />
+            <svg class="brand__logo" viewBox="0 0 40 40" aria-hidden="true">
+              <path d="M6 36 L20 8 L26 20 L18 36 Z" fill="#1d4f9c" />
+              <path d="M18 36 L26 20 L34 36 Z" fill="#2f7be0" />
+              <path d="M22 6 L32 4 L28 14 Z" fill="#f5b800" />
+              <circle cx="30" cy="22" r="3" fill="#f5b800" />
+            </svg>
             <div class="brand__text">
               <strong>SIKARYA</strong>
               <span>Dikda Sulut</span>
@@ -19,326 +24,374 @@
           <button class="skip" type="button" @click="skip">Lewati</button>
         </header>
 
-        <!-- Isi -->
-        <main class="body">
-          <div class="step-pill">
-            <ion-icon :icon="checkmarkCircle" />
-            <span>Langkah 2 dari 3 &bull; Kurasi &amp; Validasi</span>
+        <!-- Kartu pratinjau -->
+        <section class="preview rise" style="--i: 1">
+          <div class="chips">
+            <span
+              v-for="(c, i) in fileChips"
+              :key="c.ext"
+              class="chip"
+              :class="'chip--' + c.tone"
+              :style="{ '--d': i }"
+            >
+              <b>{{ c.ext }}</b>
+              <small>{{ c.label }}</small>
+            </span>
+            <span class="chip chip--ssl" style="--d: 3">
+              <ion-icon :icon="lockClosedOutline" />
+              <small>Enkripsi<br />SSL</small>
+            </span>
           </div>
 
-          <!-- Kartu pratinjau -->
-          <section class="preview">
-            <div class="chips">
-              <span class="chip chip--blue">MP4<br />VIDEO</span>
-              <span class="chip chip--blue">PDF<br />NASKAH</span>
-              <span class="chip chip--grey">ZIP<br />DATA</span>
-              <span class="chip chip--ssl">
-                <ion-icon :icon="cloudUploadOutline" />
-                <span>Enkripsi<br />SSL</span>
-              </span>
+          <div class="upload">
+            <div class="upload__row">
+              <span><ion-icon :icon="cloudUploadOutline" /> Mengunggah berkas</span>
+              <b>100%</b>
             </div>
+            <div class="upload__track"><i class="upload__bar"></i></div>
+          </div>
 
-            <div class="teacher">
-              <div class="teacher__avatar">
-                <ion-icon :icon="bookOutline" />
-              </div>
-              <div class="teacher__info">
-                <strong>Drs.Mott Versteppen, S.T</strong>
-                <span>Guru Pembimbing &bull; SMAIN 7</span>
-              </div>
-              <span class="teacher__badge"><i></i>NUPTK Sah</span>
+          <div class="teacher">
+            <div class="teacher__avatar"><ion-icon :icon="bookOutline" /></div>
+            <div class="teacher__info">
+              <strong>Drs. Mott Versteppen, S.T</strong>
+              <span>Guru Pembimbing • SMAIN 7</span>
             </div>
-          </section>
+            <span class="teacher__badge"><i></i>NUPTK Sah</span>
+          </div>
+        </section>
 
-          <h1 class="title">Unggah Karya Praktis<br />Bersama Pembimbing</h1>
-          <p class="desc">
-            Kirim video sinopsis, naskah inovasi, dan portofolio dengan
-            supervisi guru Anda. Berkas otomatis terverifikasi sebelum masuk ke
-            meja dewan juri Dikda Sulut.
+        <!-- Teks -->
+        <section class="copy rise" style="--i: 2">
+          <span class="step">
+            <ion-icon :icon="checkmarkCircle" />
+            Langkah {{ current }} dari {{ total }} • Kurasi &amp; Validasi
+          </span>
+          <h1 class="copy__title">
+            Unggah Karya Praktis
+            <span>Bersama Pembimbing</span>
+          </h1>
+          <p class="copy__desc">
+            Kirim video sinopsis, naskah inovasi, dan portofolio dengan supervisi guru Anda. Berkas otomatis
+            terverifikasi sebelum masuk ke meja dewan juri Dikda Sulut.
           </p>
+        </section>
 
-          <div class="feature">
-            <div class="feature__icon">
-              <ion-icon :icon="shieldCheckmarkOutline" />
-            </div>
+        <!-- Fitur -->
+        <div class="features">
+          <div class="feature rise" style="--i: 3">
+            <span class="feature__icon"><ion-icon :icon="shieldCheckmarkOutline" /></span>
             <div class="feature__text">
               <strong>Validasi Otomatis Pra-Submit</strong>
-              <span>
-                Mencegah kesalahan format berkas, Kuota file, atau legalitas
-                yang tidak lengkap.
-              </span>
+              <span>Mencegah kesalahan format berkas, kuota file, atau legalitas yang tidak lengkap.</span>
             </div>
           </div>
 
-          <div class="feature">
-            <div class="feature__icon">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <path d="M12 16V8" />
-                <path d="m8.5 11.5 3.5-3.5 3.5 3.5" />
-              </svg>
-            </div>
+          <div class="feature rise" style="--i: 4">
+            <span class="feature__icon"><ion-icon :icon="notificationsOutline" /></span>
             <div class="feature__text">
               <strong>Status &amp; Catatan Revisi Real-Time</strong>
-              <span>
-                Dapatkan arahan perbaikan langsung dari pembimbing via
-                notifikasi sistem.
-              </span>
+              <span>Dapatkan arahan perbaikan langsung dari pembimbing via notifikasi sistem.</span>
             </div>
           </div>
-        </main>
+        </div>
+      </div>
+    </ion-content>
 
-        <!-- Footer -->
-        <footer class="footer">
-          <div class="dots" role="tablist" aria-label="Halaman pengenalan">
+    <!-- Dock bawah -->
+    <ion-footer class="ion-no-border">
+      <div class="dock stage" :class="{ 'is-in': entered }">
+        <div class="dock__inner">
+          <div class="dots rise" style="--i: 4" role="tablist" aria-label="Halaman pengenalan">
             <button
               v-for="n in total"
               :key="n"
               type="button"
               role="tab"
-              :class="{ active: n === current }"
+              class="dots__item"
+              :class="{ 'dots__item--active': n === current }"
               :aria-selected="n === current"
               :aria-label="`Ke slide ${n}`"
               @click="goTo(n)"
-            ></button>
+            />
           </div>
 
-          <button class="btn-next" type="button" @click="next">
-            <span>Lanjut ({{ current }}/{{ total }})</span>
-            <ion-icon :icon="arrowForwardOutline" />
+          <button class="cta rise" style="--i: 5" type="button" @click="next">
+            Lanjut ({{ current }}/{{ total }})
+            <ion-icon class="cta__arrow" :icon="arrowForwardOutline" />
           </button>
 
-          <button class="btn-back" type="button" @click="prev">
+          <button class="back rise" style="--i: 6" type="button" @click="prev">
             <ion-icon :icon="arrowBackOutline" />
-            <span>Kembali ke Slide 1</span>
+            Kembali ke Slide 1
           </button>
-        </footer>
+        </div>
       </div>
-    </ion-content>
+    </ion-footer>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { ref, onMounted } from 'vue';
+import { IonPage, IonContent, IonFooter, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   checkmarkCircle,
   cloudUploadOutline,
+  lockClosedOutline,
   bookOutline,
   shieldCheckmarkOutline,
+  notificationsOutline,
   arrowForwardOutline,
   arrowBackOutline,
 } from 'ionicons/icons';
 import { useOnboarding } from '../composables/useOnboarding';
 
 const { total, current, next, prev, skip, goTo, onTouchStart, onTouchEnd } = useOnboarding(2);
+
+const fileChips = [
+  { ext: 'MP4', label: 'Video', tone: 'blue' },
+  { ext: 'PDF', label: 'Naskah', tone: 'blue' },
+  { ext: 'ZIP', label: 'Data', tone: 'grey' },
+];
+
+const entered = ref(false);
+const play = () => {
+  entered.value = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => (entered.value = true)));
+};
+onMounted(play);
+onIonViewWillEnter(play);
 </script>
 
 <style scoped>
-.slide-content {
-  --background: #eaf1fd;
+/* ---------- Token ---------- */
+.page {
+  --primary: #0b4a8f;
+  --primary-2: #1565c0;
+  --primary-soft: #dce8f8;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --bg: #f4f7fc;
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
 }
 
-/* Layout penuh layar. Di HP/Android mengisi seluruh lebar; di layar lebar
-   (browser desktop) hanya isinya yang dibatasi 560px dan diletakkan di tengah,
-   latar belakang tetap penuh. */
-.slide {
-  --pad-x: max(20px, calc((100% - 560px) / 2));
+.content {
+  --background: linear-gradient(180deg, #eaf2fc 0%, var(--bg) 60%);
+}
 
+.onb {
   display: flex;
   flex-direction: column;
-  width: 100%;
-  height: 100%;
-  background: #eaf1fd;
-  color: #0d1117;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  gap: 18px;
+  max-width: 520px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px 20px;
+  color: var(--ink);
 }
 
 /* ---------- Header ---------- */
-.header {
-  position: relative;
-  z-index: 2;
-  flex: none;
+.bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 64px;
-  padding: env(safe-area-inset-top, 0px) var(--pad-x) 0;
-  background: #ffffff;
-  box-shadow: 0 2px 8px rgba(15, 40, 80, 0.14);
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 .brand__logo {
   width: 36px;
-  height: 40px;
-  object-fit: contain;
+  height: 36px;
 }
 .brand__text {
   display: flex;
   flex-direction: column;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 .brand__text strong {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 800;
+  letter-spacing: 0.4px;
+  color: var(--primary);
 }
 .brand__text span {
-  font-size: 12px;
-  color: #1f2937;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .skip {
-  padding: 8px 0 8px 8px;
+  height: 34px;
+  padding: 0 14px;
   border: 0;
-  background: none;
+  border-radius: 999px;
+  background: rgba(11, 74, 143, 0.08);
+  font-family: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: #1a5a9a;
+  color: var(--primary);
+}
+.skip:active {
+  background: rgba(11, 74, 143, 0.16);
 }
 
-/* ---------- Isi ---------- */
-.body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-  padding: 16px var(--pad-x) 12px;
+/* ---------- Kartu pratinjau ---------- */
+.preview {
+  padding: 16px;
+  border: 1px solid #d6e0ee;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #f2f7fe 100%);
+  box-shadow: 0 16px 32px -22px rgba(11, 74, 143, 0.55);
 }
-.body::-webkit-scrollbar {
-  display: none;
+.chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 52px;
+  border-radius: 12px;
+  text-align: center;
+  line-height: 1.15;
+}
+.chip b {
+  font-size: 13px;
+  font-weight: 800;
+}
+.chip small {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  opacity: 0.85;
+}
+.chip--blue {
+  background: linear-gradient(160deg, #1e6fc0, #0f539b);
+  color: #fff;
+}
+.chip--grey {
+  background: #eceff3;
+  color: #334155;
+}
+.chip--ssl {
+  border: 1px dashed #b9cbe3;
+  background: #fff;
+  color: var(--primary);
+}
+.chip--ssl ion-icon {
+  font-size: 16px;
+}
+.chip--ssl small {
+  color: #334155;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
-.step-pill {
+/* Bar unggah */
+.upload {
+  margin-top: 14px;
+}
+.upload__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+}
+.upload__row span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 24px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: #cbdcf2;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #1c3556;
 }
-.step-pill ion-icon {
-  font-size: 13px;
-  color: #0a4f8f;
-}
-
-/* Kartu pratinjau */
-.preview {
-  margin-top: 24px;
-  padding: 18px 12px 0;
-  overflow: hidden;
-  border: 1px solid #ced6e2;
-  border-radius: 16px;
-  background: #f2f6fd;
-}
-.chips {
-  display: flex;
-  align-items: stretch;
-  gap: 10px;
-  height: 44px;
-}
-.chip {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-}
-.chip--blue {
-  background: #1b64ab;
-  color: #ffffff;
-}
-.chip--grey {
-  background: #e7e5e4;
-  color: #3b3b3b;
-}
-.chip--ssl {
-  gap: 4px;
-  border: 1px solid #e3e8ef;
-  border-radius: 12px;
-  background: #ffffff;
-  color: #1f2937;
-  font-size: 10.5px;
-  text-align: left;
-}
-.chip--ssl ion-icon {
-  flex: none;
+.upload__row ion-icon {
   font-size: 15px;
-  color: #0a4f8f;
+  color: var(--primary);
+}
+.upload__row b {
+  font-weight: 800;
+  color: var(--primary);
+}
+.upload__track {
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dde6f2;
+}
+.upload__bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2f7be0, var(--primary));
+  transform-origin: left;
 }
 
-/* Kartu guru pembimbing */
+/* Guru pembimbing */
 .teacher {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 76px;
-  margin-top: 22px;
-  padding: 0 14px;
-  border: 1px solid #d6dde8;
-  border-bottom: 0;
-  border-radius: 14px 14px 0 0;
-  background: #ffffff;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
 }
 .teacher__avatar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   width: 44px;
   height: 44px;
+  flex: none;
   border-radius: 50%;
-  background: #a9c5ee;
+  background: linear-gradient(140deg, #c8dbf5, #9fbfe9);
+  font-size: 21px;
   color: #12356a;
-  font-size: 22px;
 }
 .teacher__info {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-width: 150px;
+  gap: 3px;
+  min-width: 0;
+  padding-right: 80px;
 }
 .teacher__info strong {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.25;
 }
 .teacher__info span {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--muted);
 }
 .teacher__badge {
   position: absolute;
-  top: 8px;
-  right: 10px;
+  top: 50%;
+  right: 12px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
+  gap: 5px;
+  padding: 4px 9px;
   border: 1px solid #b5e3c6;
   border-radius: 999px;
-  background: #dff5e7;
-  font-size: 8.5px;
-  font-weight: 600;
+  background: #e5f7ec;
+  font-size: 10.5px;
+  font-weight: 700;
   color: #1b8a45;
+  transform: translateY(-50%);
 }
 .teacher__badge i {
   width: 6px;
@@ -347,144 +400,220 @@ const { total, current, next, prev, skip, goTo, onTouchStart, onTouchEnd } = use
   background: #22a559;
 }
 
-/* Judul + deskripsi */
-.title {
-  margin: 32px 0 10px;
-  font-size: 24px;
+/* ---------- Teks ---------- */
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  font-size: 11.5px;
   font-weight: 700;
-  line-height: 30px;
-  letter-spacing: -0.2px;
+  color: var(--primary);
 }
-.desc {
-  margin: 0 0 28px;
-  font-size: 13px;
-  line-height: 22px;
-  color: #1c2430;
+.copy__title {
+  margin: 12px 0 0;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+.copy__title span {
+  display: block;
+  background: linear-gradient(90deg, var(--primary), var(--primary-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.copy__desc {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #475569;
 }
 
-/* Kartu fitur */
+/* ---------- Fitur ---------- */
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .feature {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 76px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  border: 1px solid #d9dee6;
-  border-radius: 12px;
-  background: #e6e9ee;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
 }
 .feature__icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
   flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid #d3d9e2;
-  border-radius: 9px;
-  background: #ffffff;
-  color: #12447a;
+  border-radius: 12px;
+  background: var(--primary-soft);
   font-size: 19px;
-}
-.feature__icon svg {
-  width: 19px;
-  height: 19px;
-}
-.feature__text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  color: var(--primary);
 }
 .feature__text strong {
-  font-size: 12px;
-  font-weight: 700;
-  color: #111827;
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.3;
 }
 .feature__text span {
-  font-size: 10px;
-  line-height: 1.45;
-  color: #6b7280;
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
-/* ---------- Footer ---------- */
-.footer {
-  flex: none;
+/* ---------- Dock ---------- */
+.dock {
+  padding: 12px 20px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  border-top: 1px solid var(--line);
+  background: rgba(244, 247, 252, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.dock__inner {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 14px var(--pad-x) calc(16px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid #e1e8f3;
-  background: #f2f6fd;
+  gap: 12px;
+  max-width: 520px;
+  margin: 0 auto;
 }
 .dots {
   display: flex;
-  align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 6px;
 }
-.dots button {
+.dots__item {
   width: 8px;
   height: 8px;
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: #9ca3af;
+  background: #c7d2e0;
   cursor: pointer;
-  transition: width 0.25s ease, background 0.25s ease;
+  transition: width 0.35s var(--ease), background 0.35s ease;
 }
-.dots button.active {
-  width: 42px;
-  background: #0a4f8f;
+.dots__item--active {
+  width: 28px;
+  background: var(--primary);
 }
-
-.btn-next {
+.cta {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
-  height: 46px;
-  margin-top: 18px;
+  height: 52px;
   border: 0;
-  border-radius: 10px;
-  background: #0a5190;
-  color: #ffffff;
-  font-size: 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0f5cad, var(--primary));
+  box-shadow: 0 10px 20px -10px rgba(11, 74, 143, 0.7);
+  font-family: inherit;
+  font-size: 15px;
   font-weight: 700;
+  color: #fff;
+  transition: transform 0.15s ease;
 }
-.btn-next ion-icon {
+.cta:active {
+  transform: scale(0.98);
+}
+.cta__arrow {
   font-size: 18px;
 }
-.btn-next:active {
-  opacity: 0.9;
-}
-
-.btn-back {
+.back {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 14px;
-  padding: 4px 8px;
+  gap: 6px;
+  padding: 6px 10px;
   border: 0;
+  border-radius: 10px;
   background: none;
-  font-size: 12px;
-  font-weight: 500;
-  color: #4b5563;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  transition: background 0.2s ease;
 }
-.btn-back ion-icon {
-  font-size: 14px;
+.back:active {
+  background: rgba(15, 23, 42, 0.06);
 }
 
 .skip,
-.btn-next,
-.btn-back {
+.cta,
+.back {
   cursor: pointer;
 }
 .skip:focus-visible,
-.btn-next:focus-visible,
-.btn-back:focus-visible,
-.dots button:focus-visible {
-  outline: 2px solid #0a4f8f;
+.cta:focus-visible,
+.back:focus-visible,
+.dots__item:focus-visible {
+  outline: 2px solid #2f7be0;
   outline-offset: 2px;
+}
+
+/* ---------- Animasi ringan ---------- */
+.stage:not(.is-in) .rise {
+  opacity: 0;
+}
+.is-in .rise {
+  animation: rise 0.55s var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+/* chip muncul berurutan */
+.is-in .chip {
+  animation: pop 0.45s var(--ease) both;
+  animation-delay: calc(0.2s + var(--d, 0) * 80ms);
+}
+/* bar unggah terisi */
+.is-in .upload__bar {
+  animation: fill 1.2s var(--ease) 0.45s both;
+}
+/* titik status NUPTK berdenyut */
+.teacher__badge i {
+  animation: pulse 2s ease-out infinite;
+}
+.cta__arrow {
+  animation: nudge 2.6s ease-in-out 1.2s infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 165, 89, 0.5); }
+  70%, 100% { box-shadow: 0 0 0 6px rgba(34, 165, 89, 0); }
+}
+@keyframes nudge {
+  0%, 60%, 100% { transform: translateX(0); }
+  75% { transform: translateX(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage:not(.is-in) .rise { opacity: 1; }
+  .is-in .rise,
+  .is-in .chip,
+  .is-in .upload__bar,
+  .teacher__badge i,
+  .cta__arrow { animation: none !important; }
 }
 </style>

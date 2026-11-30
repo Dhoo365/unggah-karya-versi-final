@@ -153,15 +153,17 @@
 
                 <div class="input" :class="{ 'input--error': tampilError('sekolah') }">
                   <ion-icon :icon="businessOutline" class="input__lead" />
-                  <input
+                  <select
                     id="sekolah"
-                    v-model.trim="form.sekolah"
-                    type="text"
-                    placeholder="Ketik nama sekolah, contoh: SMAN 1 Manado"
-                    autocomplete="organization"
+                    v-model="form.idSekolah"
+                    :class="{ 'is-empty': !form.idSekolah }"
                     :aria-invalid="!!tampilError('sekolah')"
                     @blur="touched.sekolah = true"
-                  />
+                  >
+                    <option :value="0" disabled>{{ sekolahList.length ? 'Pilih sekolah...' : 'Memuat daftar sekolah...' }}</option>
+                    <option v-for="s in sekolahList" :key="s.id" :value="s.id">{{ s.nama }}</option>
+                  </select>
+                  <ion-icon :icon="chevronDownOutline" class="input__trail" />
                 </div>
                 <p v-if="tampilError('sekolah')" class="error" role="alert">{{ tampilError('sekolah') }}</p>
               </div>
@@ -357,7 +359,7 @@
 
             <p v-if="terkirim" class="success" role="status">
               <ion-icon :icon="checkmarkCircle" />
-              Pendaftaran berhasil dikirim. Menunggu verifikasi Cabdin.
+              Pendaftaran berhasil dikirim. Konfirmasi email Anda, lalu tunggu verifikasi admin.
             </p>
           </form>
 
@@ -383,7 +385,7 @@
 
 <script setup lang="ts">
 
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch, onMounted } from 'vue';
 
 import {
   IonPage,
@@ -420,29 +422,34 @@ import {
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
 import { cekNuptkDapodik, daftarAkunGuru } from '../../services/guruService';
+import { ambilDaftarSekolah, CABDIN_LIST, CABDIN_DEFAULT, type SekolahBaku } from '../../services/sekolahService';
 
 const { kembali, buka, bukaBantuan, konfirmasi, jalankan, toast } = useGuruAksi();
 
-// TODO: ganti dengan daftar resmi Cabang Dinas Wilayah Sulawesi Utara
-const cabangList = [
-  'Cabang Dinas Wilayah Manado-Tomohon',
-  'Cabang Dinas Wilayah Minahasa-Minahasa Utara',
-  'Cabang Dinas Wilayah Bolaang Mongondow',
-  'Cabang Dinas Wilayah Kepulauan'
-];
+// Daftar Cabang Dinas dipusatkan di sekolahService (saat ini hanya Kota Manado).
+const cabangList = CABDIN_LIST;
 
 const form = reactive({
   nuptk: '',
   nik: '',
   nama: '',
-  cabang: '',
-  sekolah: '',
+  cabang: CABDIN_DEFAULT as string,
+  idSekolah: 0,
   mapel: '',
   wa: '',
   email: '',
   sandi: '',
   konfirmasi: '',
   setuju: false
+});
+
+const sekolahList = ref<SekolahBaku[]>([]);
+onMounted(async () => {
+  try {
+    sekolahList.value = await ambilDaftarSekolah();
+  } catch {
+    toast('Gagal memuat daftar sekolah. Periksa koneksi internet.', 'danger');
+  }
 });
 
 const lihat = reactive({ sandi: false, konfirmasi: false });
@@ -523,7 +530,7 @@ const errors = computed<Record<string, string>>(() => ({
   nik: /^\d{16}$/.test(form.nik) ? '' : 'NIK harus 16 digit angka.',
   nama: form.nama.length >= 3 ? '' : 'Nama lengkap & gelar wajib diisi.',
   cabang: form.cabang ? '' : 'Pilih wilayah Cabang Dinas.',
-  sekolah: form.sekolah.length >= 3 ? '' : 'Nama satuan pendidikan wajib diisi.',
+  sekolah: form.idSekolah ? '' : 'Pilih satuan pendidikan dari daftar.',
   mapel: form.mapel.length >= 2 ? '' : 'Mata pelajaran / bidang binaan wajib diisi.',
   wa: /^8\d{8,11}$/.test(form.wa) ? '' : 'Masukkan nomor tanpa 0 di depan, contoh: 812 3456 7890.',
   email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) ? '' : 'Format email belum benar.',
@@ -558,8 +565,8 @@ async function validasiDapodik() {
   nuptkValid.value = true;
   // Isi otomatis jika kolom masih kosong
   if (!form.nama) form.nama = data.nama;
-  if (!form.sekolah) form.sekolah = data.sekolah;
-  toast(`NUPTK terdaftar atas nama ${data.nama}.`, 'success');
+  if (!form.idSekolah) form.idSekolah = sekolahList.value.find((s) => s.nama === data.sekolah)?.id ?? 0;
+  toast(data.nama ? `NUPTK terdaftar atas nama ${data.nama}.` : 'Format NUPTK valid.', 'success');
 }
 
 async function kirim() {
@@ -596,7 +603,7 @@ async function kirim() {
         nik: form.nik,
         nama: form.nama,
         cabang: form.cabang,
-        sekolah: form.sekolah,
+        idSekolah: form.idSekolah,
         mapel: form.mapel,
         wa: '+62' + form.wa,
         email: form.email,
@@ -611,6 +618,19 @@ async function kirim() {
   terkirim.value = true;
   form.sandi = '';
   form.konfirmasi = '';
+  // Ringkasan (tanpa kata sandi) untuk halaman status sebelum guru login.
+  try {
+    sessionStorage.setItem(
+      'sikarya_daftar_guru',
+      JSON.stringify({
+        noReg: r.noReg, nama: form.nama, email: form.email, nuptk: form.nuptk,
+        sekolah: sekolahList.value.find((s) => s.id === form.idSekolah)?.nama ?? '',
+      }),
+    );
+  } catch {
+    /* abaikan */
+  }
+  if (!r.berkasTersimpan) toast('Akun terdaftar, tetapi SK gagal diunggah. Unggah ulang setelah masuk.', 'warning');
   buka(GURU_ROUTES.statusMenunggu, 'Halaman status akun');
 }
 

@@ -124,7 +124,11 @@
             <label class="label" for="sekolah">Asal Sekolah <i>*</i></label>
             <div class="input">
               <ion-icon class="input__icon" :icon="libraryOutline" />
-              <input id="sekolah" v-model="form.sekolah" type="text" placeholder="Contoh: SMAN 1 Manado / SMKN 2 Bitung" />
+              <select id="sekolah" v-model="form.idSekolah" :class="{ 'is-placeholder': !form.idSekolah }">
+                <option :value="0" disabled>{{ sekolahTersedia.length ? 'Pilih sekolah' : 'Belum ada sekolah untuk pilihan ini' }}</option>
+                <option v-for="s in sekolahTersedia" :key="s.id" :value="s.id">{{ s.nama }}</option>
+              </select>
+              <ion-icon class="input__chev" :icon="chevronDownOutline" />
             </div>
           </div>
 
@@ -238,7 +242,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch, onMounted } from 'vue';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   arrowBackOutline,
@@ -270,6 +274,7 @@ import {
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
 import { cekNisnDapodik, daftarSiswa } from '../../services/siswaService';
+import { ambilDaftarSekolah, CABDIN_LIST, CABDIN_DEFAULT, type SekolahBaku } from '../../services/sekolahService';
 
 const { kembali, buka, ganti, jalankan, toast, info, bukaBantuan, rayakan } = useSiswaAksi();
 
@@ -279,26 +284,40 @@ const levels = [
   { value: 'SLB', label: 'Luar Biasa' },
 ];
 
-const cabdinList = [
-  'Cabdin Wilayah I',
-  'Cabdin Wilayah II',
-  'Cabdin Wilayah III',
-  'Cabdin Wilayah IV',
-  'Cabdin Wilayah V',
-];
+const cabdinList = CABDIN_LIST;
 
 const form = reactive({
   nisn: '',
   nama: '',
   jenjang: 'SMA',
-  cabdin: '',
+  cabdin: CABDIN_DEFAULT as string,
   sekolah: '',
+  idSekolah: 0,
   kelas: '',
   email: '',
   wa: '',
   password: '',
   confirm: '',
   agree: false,
+});
+
+/* Daftar sekolah baku: disaring menurut jenjang & Cabdin yang dipilih. */
+const sekolahList = ref<SekolahBaku[]>([]);
+const sekolahTersedia = computed(() =>
+  sekolahList.value.filter(
+    (s) => (!s.jenjang || s.jenjang === form.jenjang) && (!form.cabdin || !s.cabdin || s.cabdin === form.cabdin),
+  ),
+);
+const namaSekolah = computed(() => sekolahList.value.find((s) => s.id === form.idSekolah)?.nama ?? '');
+watch(sekolahTersedia, (daftar) => {
+  if (!daftar.some((s) => s.id === form.idSekolah)) form.idSekolah = 0;
+});
+onMounted(async () => {
+  try {
+    sekolahList.value = await ambilDaftarSekolah();
+  } catch {
+    toast('Gagal memuat daftar sekolah. Periksa koneksi internet.', 'danger');
+  }
 });
 
 const showPass = ref(false);
@@ -335,8 +354,7 @@ async function cekDapodik() {
     return toast('NISN tidak ditemukan di Dapodik. Hubungi operator sekolah.', 'danger');
   }
   dapodikOk.value = true;
-  form.nama = r.nama;
-  form.sekolah = r.sekolah;
+  form.nama = r.nama || form.nama;
   form.kelas = form.kelas || r.kelas;
   if (levels.some((l) => l.value === r.jenjang)) form.jenjang = r.jenjang;
   toast('NISN terverifikasi Dapodik.', 'success');
@@ -347,7 +365,7 @@ function cekForm(): string {
   if (!dapodikOk.value) return 'Tekan "Cek Dapodik" untuk memverifikasi NISN terlebih dahulu.';
   if (form.nama.trim().length < 3) return 'Nama lengkap wajib diisi.';
   if (!form.cabdin) return 'Pilih wilayah Cabang Dinas.';
-  if (form.sekolah.trim().length < 3) return 'Asal sekolah wajib diisi.';
+  if (!form.idSekolah) return 'Pilih asal sekolah dari daftar.';
   if (form.kelas.trim().length < 2) return 'Kelas & jurusan wajib diisi.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return 'Alamat email tidak valid.';
   if (form.wa.replace(/\D/g, '').length < 10) return 'Nomor WhatsApp tidak valid.';
@@ -367,7 +385,7 @@ async function submit() {
     const r = await jalankan('Mendaftarkan akun...', () =>
       daftarSiswa({
         nisn: form.nisn, nama: form.nama.trim(), jenjang: form.jenjang, cabdin: form.cabdin,
-        sekolah: form.sekolah.trim(), kelas: form.kelas.trim(), email: form.email.trim(), wa: form.wa.trim(),
+        sekolah: namaSekolah.value, idSekolah: form.idSekolah, kelas: form.kelas.trim(), email: form.email.trim(), wa: form.wa.trim(),
         password: form.password,
       }),
     );
@@ -376,7 +394,7 @@ async function submit() {
     try {
       sessionStorage.setItem(
         'sikarya_daftar',
-        JSON.stringify({ nama: form.nama.trim(), nisn: form.nisn, sekolah: form.sekolah.trim(), email: form.email.trim(), wa: form.wa.trim(), tiket: r.tiket }),
+        JSON.stringify({ nama: form.nama.trim(), nisn: form.nisn, sekolah: namaSekolah.value, email: form.email.trim(), wa: form.wa.trim(), tiket: r.tiket }),
       );
     } catch {
       /* abaikan */

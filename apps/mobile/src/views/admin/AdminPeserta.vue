@@ -41,7 +41,7 @@
                 </div>
 
                 <span class="hero__year">
-                  TPK 2025
+                  TP {{ new Date().getFullYear() }}
                 </span>
               </div>
             </div>
@@ -122,7 +122,7 @@
                     </strong>
 
                     <small>
-                      100% tervalidasi
+                      Berdasarkan nilai lomba &amp; sertifikat valid
                     </small>
                   </div>
                 </div>
@@ -134,21 +134,22 @@
               </div>
 
 
-              <div class="talenta-item" role="button" tabindex="0" @click="buka(ADMIN_ROUTES.talenta, 'Halaman Kurasi Talenta')">
+              <div v-if="topTalenta" class="talenta-item" role="button" tabindex="0" @click="buka(ADMIN_ROUTES.talenta, 'Halaman Kurasi Talenta')">
                 <div class="rank">
                   #1
                 </div>
                 <div class="talenta-person">
-                  <strong>Álvaro G. Rumambi</strong>
+                  <strong>{{ topTalenta.nama }}</strong>
                   <span>
-                    SMAN 9 Binsus Manado • Robotika Maritim
+                    {{ topTalenta.sekolah }}<template v-if="topTalenta.bidang || topTalenta.lomba"> • {{ topTalenta.bidang || topTalenta.lomba }}</template>
                   </span>
                 </div>
                 <div class="score">
-                  <strong>98.4</strong>
-                  <small>/100</small>
+                  <strong>{{ topTalenta.skor ?? topTalenta.sertifikatValid }}</strong>
+                  <small>{{ topTalenta.skor !== null ? '/100' : 'sertifikat' }}</small>
                 </div>
               </div>
+              <p v-else class="filter-info">Belum ada nilai lomba atau sertifikat valid untuk kurasi talenta.</p>
             </section>
 
             <section class="queue-section">
@@ -173,7 +174,7 @@
               <TransitionGroup name="list">
                 <article
                   v-for="peserta in antreanDitampilkan"
-                  :key="peserta.nisn"
+                  :key="peserta.id"
                   class="participant-card"
                 >
 
@@ -197,7 +198,7 @@
 
                         <small class="verified">
                           <ion-icon :icon="checkmarkCircleOutline" />
-                          Dapodik Terverifikasi
+                          Akun Siswa Terverifikasi
                         </small>
 
                         <small class="nisn">
@@ -254,12 +255,12 @@
                   <div class="tte-status">
                     <span>
                       <ion-icon :icon="documentTextOutline" />
-                      TTE BSEr
+                      Berkas Sertifikat
                     </span>
 
                     <strong>
                       <ion-icon :icon="checkmarkCircleOutline" />
-                      Siap
+                      {{ peserta.files.length ? 'Terlampir' : 'Tidak ada' }}
                     </strong>
                   </div>
 
@@ -268,7 +269,7 @@
                     <button
                       type="button"
                       class="btn-reject"
-                      :disabled="sibuk === peserta.nisn"
+                      :disabled="sibuk === peserta.id"
                       @click="tolak(peserta)"
                     >
                       <ion-icon :icon="closeCircleOutline" />
@@ -278,18 +279,18 @@
                     <button
                       type="button"
                       class="btn-validate"
-                      :disabled="sibuk === peserta.nisn"
+                      :disabled="sibuk === peserta.id"
                       @click="validasi(peserta)"
                     >
                       <ion-icon :icon="checkmarkCircleOutline" />
-                      {{ sibuk === peserta.nisn ? 'Mengesahkan...' : 'Validasi & Sahkan TTE' }}
+                      {{ sibuk === peserta.id ? 'Memproses...' : 'Validasi Sertifikat' }}
                     </button>
                   </div>
                 </article>
 
                 <article
                   v-for="v in validTampil"
-                  :key="'v-' + v.nisn"
+                  :key="'v-' + v.id"
                   class="participant-card validated-card"
                 >
                   <div class="participant-head">
@@ -303,7 +304,7 @@
 
                         <small class="verified">
                           <ion-icon :icon="checkmarkCircleOutline" />
-                          Dapodik Terverifikasi
+                          Akun Siswa Terverifikasi
                         </small>
                       </div>
                     </div>
@@ -311,7 +312,7 @@
                     <span class="status status-success">
                       Tervalidasi
                       <br />
-                      (E-Sertifikat Terbit)
+                      (Terarsip)
                     </span>
                   </div>
 
@@ -334,13 +335,19 @@
 
                     <button type="button" @click="unduhSertifikat(v)">
                       <ion-icon :icon="downloadOutline" />
-                      Unduh E-Sertifikat
+                      Lihat Sertifikat
                     </button>
                   </div>
                 </article>
               </TransitionGroup>
 
-              <p v-if="!antreanTampil.length && !validTampil.length" class="empty">
+              <p v-if="memuat && !pesertaList.length && !validList.length" class="empty">
+                Memuat antrean validasi...
+              </p>
+              <p v-else-if="!pesertaList.length && !validList.length" class="empty">
+                Belum ada sertifikat prestasi yang diunggah siswa.
+              </p>
+              <p v-else-if="!antreanTampil.length && !validTampil.length" class="empty">
                 Tidak ada peserta yang cocok dengan pencarian / filter.
               </p>
               <p v-else-if="!antreanTampil.length" class="empty empty--ok">
@@ -414,7 +421,8 @@ import { computed, ref } from 'vue';
 import {
   IonPage,
   IonContent,
-  IonIcon
+  IonIcon,
+  onIonViewWillEnter
 } from '@ionic/vue';
 
 import { shieldCheckmarkOutline, notificationsOutline, searchOutline, optionsOutline, checkmarkCircleOutline, ribbonOutline, trophyOutline, documentTextOutline, closeCircleOutline, downloadOutline, serverOutline, arrowForwardOutline, fileTrayFullOutline } from 'ionicons/icons';
@@ -422,11 +430,13 @@ import { shieldCheckmarkOutline, notificationsOutline, searchOutline, optionsOut
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
-  validasiPrestasi, tolakPrestasi, validasiMassal, ambilUrlDokumenAdmin,
+  validasiPrestasi, tolakPrestasi, validasiMassal, ambilSertifikatAdmin, ambilTalenta, ambilUrlBerkasAdmin,
+  type SertifikatAdmin, type Talenta,
 } from '../../services/adminService';
+import { namaBerkas, PesanError } from '../../lib/supabase';
 
 const {
-  buka, bukaNotifikasi, bukaMenuAkun, formAlert, pilihMenu, konfirmasi, jalankan, bukaUrl, unduhUrl, toast,
+  buka, bukaNotifikasi, bukaMenuAkun, formAlert, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
 } = useAdminAksi();
 
 const query = ref('');
@@ -434,52 +444,81 @@ const activeTab = ref<'validasi' | 'kurasi'>('validasi');
 const filterSekolah = ref('');
 const urutan = ref<'terbaru' | 'nama'>('terbaru');
 const tampilSemua = ref(false);
-const sibuk = ref('');
+const sibuk = ref<number | null>(null);
 const BATAS = 5;
 
-type Berkas = { nama: string; size: string; icon: string };
+type Berkas = { nama: string; size: string; icon: string; path: string | null };
 type Peserta = {
-  initial: string; avatarTone: string; nama: string; asal: string; nisn: string;
+  id: number; initial: string; avatarTone: string; nama: string; asal: string; nisn: string;
   status: string; statusTone: string; lomba: string; waktu: string; judul: string; files: Berkas[];
 };
-type Tervalidasi = { initial: string; nama: string; asal: string; nisn: string; lomba: string; judul: string };
+type Tervalidasi = { id: number; initial: string; nama: string; asal: string; nisn: string; lomba: string; judul: string; path: string | null };
 
-// TODO: ambil antrean validasi dari database
-const pesertaList = ref<Peserta[]>([
-  {
-    initial: 'KW', avatarTone: 'avatar-purple', nama: 'Kezia Wenas', asal: 'SMK N 1 Manado', nisn: '0064829104',
-    status: 'Menunggu Validasi', statusTone: 'status-warning',
-    lomba: 'Lomba Cipta Animasi Budaya Manado', waktu: 'Diajukan: 2 jam lalu',
-    judul: 'Eksplorasi Legenda Waraney dalam Animasi 3D Sinematik',
-    files: [
-      { nama: 'Video Karya (MP4, 4K)', size: '184 MB', icon: fileTrayFullOutline },
-      { nama: 'Proposal & Naskah', size: '2 MB', icon: documentTextOutline },
-    ],
-  },
-  {
-    initial: 'JM', avatarTone: 'avatar-blue', nama: 'Jonathan Mandey', asal: 'SMK N 2 Manado', nisn: '0064829152',
-    status: 'Menunggu Validasi', statusTone: 'status-warning',
-    lomba: 'Karya Ilmiah Remaja (KIR) – Konservasi Pesisir Teluk Manado', waktu: 'Diajukan: Kemarin',
-    judul: 'Pemanfaatan Potensi Panas Bumi Danau Linow untuk Ketahanan Energi Desa',
-    files: [
-      { nama: 'Jurnal_Lengkap_Final.pdf', size: '12 MB', icon: documentTextOutline },
-      { nama: 'Lembar Pengesahan', size: '1 MB', icon: documentTextOutline },
-    ],
-  },
-]);
+const pesertaList = ref<Peserta[]>([]);
+const validList = ref<Tervalidasi[]>([]);
+const menunggu = ref(0);
+const tervalidasi = ref(0);
+const sertifikat = ref(0);
+const topTalenta = ref<Talenta | null>(null);
+const memuat = ref(true);
 
-const validList = ref<Tervalidasi[]>([
-  {
-    initial: 'CS', nama: 'Clarissa', asal: 'SMAN 1 Manado', nisn: '0061234567',
-    lomba: 'FLS2N Solo Vocal Putri Kota Manado 2025',
-    judul: 'Lagu Wajib Daerah: O Ina Ni Keke & Vokal Klasik Nusantara',
-  },
-]);
+const AVATAR = ['avatar-purple', 'avatar-blue'];
+const inisial = (nama: string) =>
+  nama.split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
 
-// TODO: ambil angka ringkasan dari database (sekarang: angka contoh + perubahan lokal)
-const menunggu = ref(24);
-const tervalidasi = ref(382);
-const sertifikat = ref(116);
+function waktuRelatif(iso: string) {
+  const menit = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (menit < 60) return `Diajukan: ${Math.max(menit, 1)} menit lalu`;
+  const jam = Math.round(menit / 60);
+  if (jam < 24) return `Diajukan: ${jam} jam lalu`;
+  const hari = Math.round(jam / 24);
+  if (hari === 1) return 'Diajukan: Kemarin';
+  if (hari < 7) return `Diajukan: ${hari} hari lalu`;
+  return `Diajukan: ${new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
+
+const keteranganLomba = (s: SertifikatAdmin) =>
+  [s.lomba, s.tingkat && `Tingkat ${s.tingkat}`].filter(Boolean).join(' – ');
+const keteranganJudul = (s: SertifikatAdmin) =>
+  [s.peringkat, s.judul && s.judul !== s.lomba ? s.judul : '', s.penyelenggara && `Penyelenggara: ${s.penyelenggara}`]
+    .filter(Boolean)
+    .join(' • ') || 'Sertifikat prestasi';
+
+async function muat() {
+  memuat.value = true;
+  try {
+    const [d, t] = await Promise.all([ambilSertifikatAdmin(), ambilTalenta().catch(() => [] as Talenta[])]);
+    pesertaList.value = d.menunggu.map((s, i) => ({
+      id: s.id,
+      initial: inisial(s.nama),
+      avatarTone: AVATAR[i % 2],
+      nama: s.nama,
+      asal: s.sekolah,
+      nisn: s.nisn,
+      status: 'Menunggu Validasi',
+      statusTone: 'status-warning',
+      lomba: keteranganLomba(s),
+      waktu: waktuRelatif(s.diunggah),
+      judul: keteranganJudul(s),
+      files: s.path ? [{ nama: namaBerkas(s.path) || 'Berkas sertifikat', size: 'Sertifikat', icon: documentTextOutline, path: s.path }] : [],
+    }));
+    validList.value = d.valid.map((s) => ({
+      id: s.id, initial: inisial(s.nama), nama: s.nama, asal: s.sekolah, nisn: s.nisn,
+      lomba: keteranganLomba(s), judul: keteranganJudul(s), path: s.path,
+    }));
+    menunggu.value = d.menunggu.length;
+    tervalidasi.value = d.jumlahValid;
+    sertifikat.value = d.jumlahSertifikatPemenang;
+    topTalenta.value = t[0] ?? null;
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat data peserta.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+onIonViewWillEnter(muat);
 
 /* ---------- Cari, filter, urut ---------- */
 
@@ -524,51 +563,50 @@ function resetFilter() {
 
 /* ---------- Aksi peserta ---------- */
 
-async function bukaBerkas(p: Peserta, f: Berkas) {
-  const url = await jalankan('Membuka berkas...', () => ambilUrlDokumenAdmin(`berkas-${p.nisn}`, f.nama));
+async function bukaPath(path: string | null) {
+  if (!path) return toast('Berkas sertifikat tidak ditemukan.', 'warning');
+  const url = await jalankan('Membuka berkas...', () => ambilUrlBerkasAdmin(path));
   if (url) bukaUrl(url);
 }
 
-function pindahKeValid(p: Peserta) {
-  pesertaList.value = pesertaList.value.filter((x) => x.nisn !== p.nisn);
-  validList.value.unshift({ initial: p.initial, nama: p.nama, asal: p.asal, nisn: p.nisn, lomba: p.lomba, judul: p.judul });
-  menunggu.value = Math.max(0, menunggu.value - 1);
-  tervalidasi.value += 1;
-  sertifikat.value += 1;
+function bukaBerkas(_p: Peserta, f: Berkas) {
+  bukaPath(f.path);
 }
 
 async function validasi(p: Peserta) {
   const ok = await konfirmasi(
-    'Validasi & sahkan TTE?',
-    `Prestasi ${p.nama} (${p.lomba}) akan disahkan dengan TTE BSrE dan e-sertifikat diterbitkan otomatis.`,
-    'Sahkan',
+    'Validasi sertifikat?',
+    `Prestasi ${p.nama} (${p.lomba}) akan dinyatakan valid dan diarsipkan sebagai portofolio siswa.`,
+    'Validasi',
   );
   if (!ok) return;
-  sibuk.value = p.nisn;
-  const r = await jalankan('Mengesahkan TTE...', () => validasiPrestasi(p.nisn), `Prestasi ${p.nama} tervalidasi.`);
-  sibuk.value = '';
-  if (r) pindahKeValid(p);
+  sibuk.value = p.id;
+  const r = await jalankan('Memvalidasi sertifikat...', () => validasiPrestasi(p.id), `Prestasi ${p.nama} tervalidasi.`);
+  sibuk.value = null;
+  if (r) await muat();
 }
 
 async function tolak(p: Peserta) {
+  const jenis = await pilihMenu(`${p.nama} • ${p.lomba}`, [
+    { text: 'Minta perbaikan (siswa unggah ulang)', value: 'perbaikan' },
+    { text: 'Tolak sertifikat', value: 'ditolak', danger: true },
+  ]);
+  if (!jenis) return;
   const d = await formAlert(
-    'Minta Revisi / Tolak',
-    [{ name: 'alasan', type: 'textarea', placeholder: 'Tulis alasan revisi untuk guru pembimbing...' }],
+    jenis === 'perbaikan' ? 'Minta Perbaikan' : 'Tolak Sertifikat',
+    [{ name: 'alasan', type: 'textarea', placeholder: 'Tulis alasan yang akan dibaca siswa...' }],
     'Kirim',
     (v) => ((v.alasan ?? '').trim().length < 10 ? 'Alasan minimal 10 karakter.' : ''),
-    `${p.nama} • ${p.lomba}`,
   );
   if (!d) return;
-  sibuk.value = p.nisn;
+  sibuk.value = p.id;
   const r = await jalankan(
-    'Mengirim permintaan revisi...',
-    () => tolakPrestasi(p.nisn, d.alasan.trim()),
-    'Permintaan revisi dikirim ke guru pembimbing.',
+    'Menyimpan hasil pemeriksaan...',
+    () => tolakPrestasi(p.id, d.alasan.trim(), jenis as 'perbaikan' | 'ditolak'),
+    jenis === 'perbaikan' ? 'Permintaan perbaikan dikirim ke siswa.' : 'Sertifikat ditolak.',
   );
-  sibuk.value = '';
-  if (!r) return;
-  pesertaList.value = pesertaList.value.filter((x) => x.nisn !== p.nisn);
-  menunggu.value = Math.max(0, menunggu.value - 1);
+  sibuk.value = null;
+  if (r) await muat();
 }
 
 async function validasiSemua() {
@@ -576,22 +614,18 @@ async function validasiSemua() {
   if (!list.length) return;
   const ok = await konfirmasi(
     'Validasi massal?',
-    `${list.length} peserta yang sedang ditampilkan akan disahkan sekaligus dengan TTE BSrE. Pastikan semua berkas sudah diperiksa.`,
-    `Sahkan ${list.length} Peserta`,
+    `${list.length} sertifikat yang sedang ditampilkan akan divalidasi sekaligus. Pastikan semua berkas sudah diperiksa.`,
+    `Validasi ${list.length} Sertifikat`,
   );
   if (!ok) return;
-  const r = await jalankan(
-    'Memproses validasi massal...',
-    () => validasiMassal(list.map((p) => p.nisn)),
-    `${list.length} peserta berhasil divalidasi.`,
-  );
-  if (r) [...list].forEach(pindahKeValid);
+  const r = await jalankan('Memproses validasi massal...', () => validasiMassal(list.map((p) => p.id)));
+  if (!r) return;
+  toast(`${r.jumlah} sertifikat berhasil divalidasi.`, 'success');
+  await muat();
 }
 
-async function unduhSertifikat(v: Tervalidasi) {
-  const url = await jalankan('Menyiapkan e-sertifikat...', () => ambilUrlDokumenAdmin('e-sertifikat', v.nisn));
-  if (url) unduhUrl(url, `E-Sertifikat-${v.nama}.pdf`);
-  else toast('E-sertifikat belum tersedia.', 'warning');
+function unduhSertifikat(v: Tervalidasi) {
+  bukaPath(v.path);
 }
 </script>
 

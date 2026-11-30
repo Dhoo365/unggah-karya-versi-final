@@ -1,170 +1,277 @@
 /**
- * Lapisan data untuk halaman Pimpinan (Kepala Dinas / Kepala Balai).
+ * Lapisan data untuk halaman Pimpinan (Kepala Dinas / Kepala Balai) — Supabase.
  *
- * Semua tombol di halaman pimpinan memanggil fungsi di file ini, BUKAN langsung ke database.
- * Saat ini isinya masih data contoh (mock) + jeda waktu palsu.
- * Saat menyambungkan ke backend, cukup ganti isi tiap fungsi (lihat komentar TODO).
- *
- * Contoh pakai axios:
- *   import axios from 'axios';
- *   const api = axios.create({ baseURL: import.meta.env.VITE_API_URL });
+ * Pimpinan hanya MEMANTAU: semua data dibaca lewat RPC baca-saja `dasbor_pimpinan` dan
+ * `daftar_talenta`; tidak ada fungsi yang mengubah data lomba.
  */
-
-const jeda = (ms = 600) => new Promise((r) => setTimeout(r, ms));
-
-const urlContoh = (jenis: string, id: string | number = '') =>
-  `https://example.com/pimpinan/${jenis}${id !== '' ? '-' + id : ''}.pdf`;
-
-const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+import { supabase, PesanError, pastikan, panggilFungsi, pasangSesi } from '../lib/supabase';
 
 /* ---------- Sesi ---------- */
 
-export async function keluarPimpinan() {
-  // TODO: await api.post('/auth/logout'); localStorage.removeItem('token');
-  await jeda(400);
+export interface AkunPimpinan {
+  nama: string;
+  nomor: string;
+  email: string;
+  unit: string;
+  jabatan: string;
+  wa: string;
+}
+
+export async function ambilAkunPimpinan(): Promise<AkunPimpinan> {
+  const data = pastikan(await supabase.rpc('akun_pimpinan_saya').maybeSingle(), 'Gagal memuat profil pimpinan.');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const p = data as any;
+  if (!p) throw new PesanError('Akun ini bukan akun pimpinan.');
+  return {
+    nama: p.nama ?? '',
+    nomor: p.nomor ?? '',
+    email: p.email ?? '',
+    unit: p.unit_kerja ?? '',
+    jabatan: p.jabatan ?? '',
+    wa: p.no_wa ?? '',
+  };
+}
+
+/** Login dengan NIP (dicari ke email di Edge Function `auth-nisn`). */
+export async function loginPimpinan(nip: string, password: string) {
+  // Jangan menulis kata sandi ke console atau log.
+  const sesi = await panggilFungsi<{ access_token: string; refresh_token: string }>('auth-nisn', {
+    aksi: 'login', jenis: 'petugas', peran: 'pimpinan', nomor: nip, password,
+  });
+  await pasangSesi(sesi);
+  try {
+    const akun = await ambilAkunPimpinan();
+    return { ok: true, nama: akun.nama };
+  } catch (e) {
+    await supabase.auth.signOut();
+    throw e;
+  }
+}
+
+export async function kirimResetSandiPimpinan(nip: string) {
+  await panggilFungsi('auth-nisn', {
+    aksi: 'lupa-sandi', jenis: 'petugas', peran: 'pimpinan', nomor: nip,
+    redirectTo: `${window.location.origin}/loginpimpinan`,
+  });
   return { ok: true };
 }
 
-/* ---------- Notifikasi & agenda ---------- */
+export async function aturSandiPimpinan(sandiBaru: string) {
+  const { error } = await supabase.auth.updateUser({ password: sandiBaru });
+  if (error) throw new PesanError('Gagal menyimpan kata sandi. Gunakan sandi lain yang lebih kuat.');
+  return { ok: true };
+}
+
+export async function keluarPimpinan() {
+  cache = null;
+  await supabase.auth.signOut();
+  return { ok: true };
+}
+
+export const inisialNama = (nama: string) =>
+  nama.replace(/^(Dr|Dra|Drs|Ir|Prof|Hj?)\.?\s+/i, '').split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
+
+/* ---------- Dasbor pemantauan ---------- */
+
+export interface JuriPantau { nama: string; selesai: number; total: number }
+
+export interface LombaPantau {
+  id: number;
+  nama: string;
+  kategori: string;
+  jenjang: string[];
+  status: 'draf' | 'dibuka' | 'ditutup' | 'selesai';
+  batas: string | null;
+  pengumuman: string | null;
+  bidang: string;
+  peserta: number;
+  karya: number;
+  valid: number;
+  menunggu: number;
+  bermasalah: number;
+  dinilai: number;
+  diumumkan: number;
+  juara: number;
+  rata: number | null;
+  sekolah: number;
+  juri: JuriPantau[];
+}
+
+export interface SekolahPantau {
+  nama: string;
+  jenjang: string;
+  negeri: boolean;
+  karya: number;
+  karyaValid: number;
+  juara: number;
+  emas: number;
+  rata: number | null;
+}
+
+export interface Dasbor {
+  lombaTotal: number;
+  lombaAktif: number;
+  karyaTotal: number;
+  karyaValid: number;
+  karyaMenunggu: number;
+  karyaDinilai: number;
+  talentaRekomendasi: number;
+  sertifikatValid: number;
+  sertifikatPemenang: number;
+  sekolahTotal: number;
+  medali: { emas: number; perak: number; perunggu: number; harapan: number };
+  sekolah: SekolahPantau[];
+  lomba: LombaPantau[];
+  diambil: Date;
+}
+
+const n = (v: unknown) => Number(v ?? 0);
+const nn = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+let cache: Dasbor | null = null;
+
+/** Data pemantauan (di-cache 30 detik; `paksa` untuk memuat ulang). */
+export async function ambilDasbor(paksa = false): Promise<Dasbor> {
+  if (!paksa && cache && Date.now() - cache.diambil.getTime() < 30_000) return cache;
+  const data = pastikan(await supabase.rpc('dasbor_pimpinan'), 'Gagal memuat data pemantauan.');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = data as any;
+  if (!d) throw new PesanError('Akun ini tidak memiliki akses pemantauan.');
+  cache = {
+    lombaTotal: n(d.lomba_total),
+    lombaAktif: n(d.lomba_aktif),
+    karyaTotal: n(d.karya_total),
+    karyaValid: n(d.karya_valid),
+    karyaMenunggu: n(d.karya_menunggu),
+    karyaDinilai: n(d.karya_dinilai),
+    talentaRekomendasi: n(d.talenta_rekomendasi),
+    sertifikatValid: n(d.sertifikat_valid),
+    sertifikatPemenang: n(d.sertifikat_pemenang),
+    sekolahTotal: n(d.sekolah_total),
+    medali: {
+      emas: n(d.medali?.emas), perak: n(d.medali?.perak), perunggu: n(d.medali?.perunggu), harapan: n(d.medali?.harapan),
+    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    sekolah: ((d.sekolah ?? []) as any[]).map((s) => ({
+      nama: s.nama ?? '-', jenjang: s.jenjang ?? '', negeri: s.negeri === true,
+      karya: n(s.karya), karyaValid: n(s.karya_valid), juara: n(s.juara), emas: n(s.emas), rata: nn(s.rata),
+    })),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    lomba: ((d.lomba ?? []) as any[]).map((l) => ({
+      id: l.id, nama: l.nama ?? '-', kategori: l.kategori ?? '', jenjang: l.jenjang ?? [], status: l.status ?? 'draf',
+      batas: l.batas, pengumuman: l.pengumuman, bidang: l.bidang ?? '',
+      peserta: n(l.peserta), karya: n(l.karya), valid: n(l.valid), menunggu: n(l.menunggu), bermasalah: n(l.bermasalah),
+      dinilai: n(l.dinilai), diumumkan: n(l.diumumkan), juara: n(l.juara), rata: nn(l.rata), sekolah: n(l.sekolah),
+      juri: ((l.juri ?? []) as JuriPantau[]).map((j) => ({ nama: j.nama, selesai: n(j.selesai), total: n(j.total) })),
+    })),
+    diambil: new Date(),
+  };
+  return cache;
+}
+
+/** Lomba yang sedang berjalan (belum selesai & bukan draf). */
+export const lombaBerjalan = (d: Dasbor) => d.lomba.filter((l) => l.status === 'dibuka' || l.status === 'ditutup');
+
+/** Persentase karya valid yang sudah memiliki nilai akhir. */
+export const progresLomba = (l: Pick<LombaPantau, 'valid' | 'dinilai'>) =>
+  l.valid ? Math.round((l.dinilai / l.valid) * 100) : 0;
+
+export const fmtTanggal = (iso: string, opsi: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) =>
+  new Date(iso).toLocaleDateString('id-ID', { ...opsi, timeZone: 'Asia/Makassar' });
+
+/* ---------- Notifikasi & agenda (diturunkan dari data) ---------- */
 
 export async function ambilNotifikasiPimpinan() {
-  // TODO: return (await api.get('/pimpinan/notifikasi')).data;
-  await jeda(400);
-  return [
-    { id: 1, judul: '1 draf SK pemenang menunggu TTE Anda', tujuan: '/prestasi' },
-    { id: 2, judul: 'FLS2N Desain Poster: sisa 12 karya belum dinilai', tujuan: '/pantaulomba' },
-    { id: 3, judul: 'Rekap pleno Kriya Anyam siap ditinjau', tujuan: '/pantaulomba' },
-  ];
+  const d = await ambilDasbor();
+  const hasil: { id: number; judul: string; tujuan: string }[] = [];
+  let id = 1;
+  for (const l of lombaBerjalan(d)) {
+    const sisa = l.valid - l.dinilai;
+    if (sisa > 0) hasil.push({ id: id++, judul: `${l.nama}: ${sisa} karya belum selesai dinilai`, tujuan: '/pantaulomba' });
+    if (l.dinilai > l.diumumkan && l.dinilai === l.valid && l.valid > 0)
+      hasil.push({ id: id++, judul: `${l.nama}: penilaian tuntas, menunggu pengumuman admin`, tujuan: '/pantaulomba' });
+  }
+  if (d.karyaMenunggu) hasil.push({ id: id++, judul: `${d.karyaMenunggu} berkas karya menunggu validasi admin`, tujuan: '/pantaulomba' });
+  return hasil;
 }
 
 export async function ambilAgendaPimpinan() {
-  // TODO: return (await api.get('/pimpinan/agenda')).data;
-  await jeda(400);
-  return [
-    { waktu: 'Hari ini, 23:59', kegiatan: 'Batas penilaian FLS2N Desain Poster' },
-    { waktu: 'Besok, 09:00', kegiatan: 'Rapat pleno dewan juri FLS2N' },
-    { waktu: 'Jumat, 14:00', kegiatan: 'Penyerahan piagam juara tingkat kota' },
-  ];
+  const d = await ambilDasbor();
+  const sekarang = Date.now();
+  const agenda: { t: number; waktu: string; kegiatan: string }[] = [];
+  for (const l of d.lomba) {
+    if (l.status === 'selesai') continue;
+    if (l.batas && Date.parse(l.batas) >= sekarang)
+      agenda.push({ t: Date.parse(l.batas), waktu: fmtTanggal(l.batas), kegiatan: `Batas pengumpulan — ${l.nama}` });
+    if (l.pengumuman && Date.parse(l.pengumuman) >= sekarang)
+      agenda.push({ t: Date.parse(l.pengumuman), waktu: fmtTanggal(l.pengumuman), kegiatan: `Pengumuman hasil — ${l.nama}` });
+  }
+  return agenda.sort((a, b) => a.t - b.t).map(({ waktu, kegiatan }) => ({ waktu, kegiatan }));
 }
 
-/** Tarik ulang data Dapodik & status BSrE. */
-export async function sinkronDashboard() {
-  // TODO: return (await api.post('/pimpinan/sinkron')).data;
-  await jeda(1200);
-  return { ok: true, waktu: new Date() };
+/* ---------- Bank talenta ---------- */
+
+export interface TalentaPimpinan {
+  idSiswa: number;
+  nama: string;
+  sekolah: string;
+  skor: number | null;
+  peringkat: number | null;
+  lomba: string;
+  bidang: string;
+  kategori: string;
+  jumlahJuara: number;
+  sertifikatValid: number;
+  status: 'kandidat' | 'direkomendasikan' | 'tidak_direkomendasikan';
+  final: boolean;
+  catatan: string;
 }
 
-/* ---------- SK & tanda tangan elektronik ---------- */
-
-export async function ambilUrlDraftSk(idSk: string): Promise<string> {
-  // TODO: return (await api.get(`/pimpinan/sk/${idSk}/draf`)).data.url;
-  await jeda(500);
-  return urlContoh('draf-sk', idSk);
+export async function ambilTalentaPimpinan(): Promise<TalentaPimpinan[]> {
+  const data = pastikan(await supabase.rpc('daftar_talenta'), 'Gagal memuat bank talenta.');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map((t) => ({
+    idSiswa: t.id_siswa,
+    nama: t.nama ?? '-',
+    sekolah: t.sekolah ?? '-',
+    skor: nn(t.skor),
+    peringkat: nn(t.peringkat),
+    lomba: t.lomba ?? '',
+    bidang: t.bidang ?? '',
+    kategori: t.kategori ?? '',
+    jumlahJuara: n(t.jumlah_juara),
+    sertifikatValid: n(t.sertifikat_valid),
+    status: t.status_kurasi ?? 'kandidat',
+    final: t.difinalisasi === true,
+    catatan: t.catatan ?? '',
+  }));
 }
 
-/**
- * Tanda tangani SK dengan TTE BSrE. PIN dikirim langsung ke server/BSrE dan
- * TIDAK boleh disimpan di aplikasi maupun ditulis ke console.
- */
-export async function tandaTanganiSk(idSk: string, pin: string) {
-  // TODO: return (await api.post(`/pimpinan/sk/${idSk}/tte`, { pin })).data;
-  await jeda(1500);
-  if (!/^\d{6}$/.test(pin)) throw new Error('PIN tidak valid');
-  return { ok: true, idSk, waktu: new Date() };
+/* ---------- Ekspor (CSV, dibuka di Excel) ---------- */
+
+/** Buat berkas CSV dari baris data dan kembalikan object URL-nya. */
+export function buatCsv(baris: (string | number | null)[][]): string {
+  const sel = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = '﻿' + baris.map((r) => r.map(sel).join(';')).join('\r\n');
+  return URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
 }
 
-/* ---------- Pemantauan lomba ---------- */
-
-export async function kirimNotifJuri(lomba: string, pesan: string) {
-  // TODO: await api.post('/pimpinan/notif-juri', { lomba, pesan });
-  await jeda(900);
-  return { ok: true, terkirim: lomba === 'Semua Lomba' ? 9 : 3 };
+export function unduhBerkas(url: string, nama: string) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nama;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export async function ambilStatusJuri(lomba: string) {
-  // TODO: return (await api.get(`/pimpinan/lomba/${slug(lomba)}/juri`)).data;
-  await jeda(500);
-  return [
-    { nama: 'Dr. Timothy Mumek', status: 'Sudah submit (20/20)' },
-    { nama: 'Maria Lumentut, M.Sn.', status: 'Sudah submit (20/20)' },
-    { nama: 'Ronald Wowor, S.Ds.', status: 'Sedang menilai (2/22)' },
-  ];
-}
-
-export type JenisDokumenLomba = 'rekap-skor' | 'berita-acara';
-
-export async function ambilUrlDokumenLomba(lomba: string, jenis: JenisDokumenLomba): Promise<string> {
-  // TODO: return (await api.get(`/pimpinan/lomba/${slug(lomba)}/${jenis}`)).data.url;
-  await jeda(500);
-  return urlContoh(jenis, slug(lomba));
-}
-
-export async function mintaKlarifikasiNisn(lomba: string, jumlah: number) {
-  // TODO: await api.post(`/pimpinan/lomba/${slug(lomba)}/klarifikasi-nisn`);
-  await jeda(900);
-  return { ok: true, jumlah };
-}
-
-/* ---------- Laporan & ekspor ---------- */
-
-export async function unduhRingkasanEksekutif(): Promise<string> {
-  // TODO: return (await api.get('/pimpinan/ringkasan-eksekutif')).data.url;
-  await jeda(1200);
-  return urlContoh('ringkasan-eksekutif');
-}
-
-export async function ambilUrlPetaPartisipasi(): Promise<string> {
-  // TODO: return (await api.get('/pimpinan/peta-partisipasi')).data.url;
-  await jeda(400);
-  return 'https://example.com/pimpinan/peta-partisipasi';
-}
-
-export async function ambilUrlDossier(namaSiswa: string): Promise<string> {
-  // TODO: return (await api.get(`/pimpinan/talenta/${id}/dossier`)).data.url;
-  await jeda(500);
-  return urlContoh('dossier', slug(namaSiswa));
-}
-
-export async function eksporBankTalenta(format: 'excel' | 'pdf', filter: string): Promise<string> {
-  // TODO: return (await api.post('/pimpinan/talenta/ekspor', { format, filter })).data.url;
-  await jeda(1200);
-  return `https://example.com/pimpinan/bank-talenta-${slug(filter)}.${format === 'excel' ? 'xlsx' : 'pdf'}`;
-}
+/* ---------- Dokumen ---------- */
 
 export type JenisDokumenPimpinan = 'log-audit-tte' | 'buku-saku-tte';
 
 export async function ambilUrlDokumenPimpinan(jenis: JenisDokumenPimpinan): Promise<string> {
-  // TODO: return (await api.get(`/pimpinan/dokumen/${jenis}`)).data.url;
-  await jeda(400);
-  return urlContoh(jenis);
-}
-
-/* ---------- Keamanan & pengaturan ---------- */
-
-export async function sinkronSertifikatTte() {
-  // TODO: return (await api.post('/pimpinan/tte/sinkron')).data;
-  await jeda(1500);
-  return { ok: true, berlaku: '24 Des 2026' };
-}
-
-/** Ganti PIN pengesahan. PIN tidak boleh disimpan di aplikasi maupun ditulis ke console. */
-export async function ubahPinPengesahan(pinLama: string, pinBaru: string) {
-  // TODO: await api.post('/pimpinan/tte/pin', { pinLama, pinBaru });
-  await jeda(1000);
-  if (!pinLama || !pinBaru) throw new Error('PIN tidak lengkap');
-  return { ok: true };
-}
-
-export async function aturBiometrik(aktif: boolean) {
-  // TODO: await api.put('/pimpinan/pengaturan/biometrik', { aktif });
-  await jeda(500);
-  return { ok: true, aktif };
-}
-
-export async function aturNotifikasiPimpinan(judul: string, aktif: boolean) {
-  // TODO: await api.put('/pimpinan/pengaturan/notifikasi', { judul, aktif });
-  await jeda(400);
-  return { ok: true, judul, aktif };
+  // TODO: dokumen pimpinan belum disimpan di database.
+  console.info('dokumen pimpinan belum tersedia:', jenis);
+  throw new PesanError('Dokumen ini belum tersedia di sistem.');
 }
 
 export const HOTLINE_IT = 'tel:0431000000'; // GANTI dengan nomor asli

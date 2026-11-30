@@ -11,7 +11,7 @@
 
             <div class="brand__text">
               <strong>Riwayat Portofolio Siswa</strong>
-              <span>SMP Negeri 1 Manado • SIKARYA Dikda Sulut</span>
+              <span>{{ akun?.sekolah || 'Sekolah Anda' }} • SIKARYA Dikda Sulut</span>
             </div>
           </div>
 
@@ -90,7 +90,7 @@
 
             <div class="section-head">
               <h2>Daftar Partisipasi Kompetisi</h2>
-              <small>Tahun Ajaran 2024/2025</small>
+              <small>Tahun Ajaran {{ tahunAjaran }}</small>
             </div>
 
             <article v-for="l in lomba" :key="l.id" class="card">
@@ -142,7 +142,7 @@
                 <div class="card__foot">
                   <small>No. Reg: {{ l.noReg }}</small>
 
-                  <button type="button" class="btn-gold" @click="unduhSertifikat(l)">
+                  <button v-if="l.idSertifikat" type="button" class="btn-gold" @click="unduhSertifikat(l)">
                     <ion-icon :icon="downloadOutline" />
                     Unduh E-Sertifikat
                   </button>
@@ -151,8 +151,10 @@
 
             </article>
 
-            <!-- Catatan pembimbing -->
-            <section class="panel">
+            <p v-if="!memuat && !lomba.length" class="empty-note">Siswa ini belum mengikuti lomba atau mengirim karya.</p>
+
+            <!-- Catatan pembimbing (belum disimpan di database) -->
+            <section v-if="catatanGuru" class="panel">
               <h2 class="panel__title">
                 <ion-icon :icon="personCircleOutline" />
                 Catatan Guru Pembimbing
@@ -179,7 +181,7 @@
             </div>
 
             <ol class="timeline">
-              <li v-for="(r, i) in log" :key="r.tanggal" class="tl" :class="'tl--' + i">
+              <li v-for="(r, i) in log" :key="r.tanggal + r.jam + i" class="tl" :class="'tl--' + Math.min(i, 1)">
                 <span class="tl__dot"></span>
 
                 <div class="tl__body">
@@ -218,13 +220,14 @@
 
 <script setup lang="ts">
 
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 
 import {
   IonPage,
   IonContent,
-  IonIcon
+  IonIcon,
+  onIonViewWillEnter
 } from '@ionic/vue';
 
 import {
@@ -246,52 +249,44 @@ import {
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { ambilUrlSertifikatSiswa, cetakRekapPortofolio } from '../../services/guruService';
+import {
+  ambilUrlSertifikatSiswa, cetakRekapPortofolio, ambilSiswaByNisn, ambilPortofolioSiswa, ambilRiwayatStatus,
+  type LombaSiswaGuru,
+} from '../../services/guruService';
+import { useAkunGuru } from '../../composables/useAkunGuru';
+import { PesanError } from '../../lib/supabase';
 
 const route = useRoute();
-const { kembali, buka, bukaUrl, jalankan, pilihMenu, info, bagikan } = useGuruAksi();
+const { kembali, buka, bukaUrl, jalankan, pilihMenu, info, bagikan, toast } = useGuruAksi();
 
 const tab = ref<'karya' | 'audit'>('karya');
 
-// NISN dari URL: /guru/siswa/:nisn/riwayat
-// TODO: ambil data siswa dari database berdasarkan NISN ini
-const siswa = {
-  nama: 'Andi Pratama',
-  status: 'Aktif',
-  nisn: String(route.params.nisn ?? route.query.nisn ?? '123456'),
-  kelas: 'IX-A',
-  peminatan: 'Peminatan Seni Kriya & Riset Vokasi'
+const { akun, tahunAjaran } = useAkunGuru();
+
+// NISN dari URL: /gururiwayatsiswa?nisn=...
+const nisnUrl = computed(() => String(route.params.nisn ?? route.query.nisn ?? ''));
+
+const LABEL_STATUS: Record<string, string> = {
+  aktif: 'Aktif', lulus: 'Lulus', nonaktif: 'Pindah / Non-Aktif', ditangguhkan: 'Ditangguhkan',
+  menunggu: 'Menunggu', perbaikan: 'Perlu Perbaikan', ditolak: 'Ditolak',
 };
 
-const lomba = [
-  {
-    id: 1,
-    tipe: 'proses',
-    icon: colorPaletteOutline,
-    kompetisi: 'FLS2N 2025 • Seni Kriya Nusantara',
-    label: 'Tahap 2: Verifikasi Cabdin',
-    judul: 'Miniatur Rumah Adat Minahasa Berbahan Bambu Daur Ulang',
-    tanggal: '12 Okt 2025',
-    skor: '88.5',
-    catatan: 'Berkas portofolio lengkap & orisinalitas terverifikasi.'
-  },
-  {
-    id: 2,
-    tipe: 'juara',
-    icon: bulbOutline,
-    kompetisi: 'Olimpiade Kreativitas Remaja',
-    label: 'Juara 2 Tingkat Provinsi',
-    judul: 'Aplikasi Edukasi Konservasi Terumbu Karang Bunaken',
-    tanggal: '24 Nov 2024',
-    skor: '94.2',
-    noReg: 'SIK-2024–MND-091'
-  }
-];
+const siswa = reactive({
+  nama: '',
+  status: '-',
+  nisn: '',
+  kelas: '-',
+  peminatan: ''
+});
+
+type Lomba = LombaSiswaGuru & { icon: string; noReg: string };
+const lomba = ref<Lomba[]>([]);
+const memuat = ref(true);
 
 const statistik = computed(() => ({
-  diikuti: lomba.length,
-  penjurian: lomba.filter((l) => l.tipe === 'proses').length,
-  juara: lomba.filter((l) => l.tipe === 'juara').length
+  diikuti: lomba.value.length,
+  penjurian: lomba.value.filter((l) => l.tipe === 'proses').length,
+  juara: lomba.value.filter((l) => l.tipe === 'juara').length
 }));
 
 const inisial = computed(() =>
@@ -303,31 +298,54 @@ const inisial = computed(() =>
     .toUpperCase()
 );
 
-const catatanGuru = {
-  isi: 'Siswa menunjukkan konsistensi tinggi dalam bidang kerajinan & teknologi lokal. Direkomendasikan untuk seleksi FLS2N tingkat nasional.',
-  nama: 'Drs. Fransiscus Manoppo, M.Pd',
-  tanggal: '15 Okt 2025'
-};
+// TODO: catatan guru pembimbing belum disimpan di database
+const catatanGuru = null as null | { isi: string; nama: string; tanggal: string };
 
-// TODO: ganti dengan log audit status sebenarnya dari API (contoh data)
-const log = [
-  {
-    tanggal: '10 Juli 2025',
-    jam: '08:15 WITA',
-    status: 'Status Aktif (Kenaikan Kelas IX)',
-    oleh: 'Sistem Otomatis Dapodikda Sulut'
-  },
-  {
-    tanggal: '12 Juli 2024',
-    jam: '09:00 WITA',
-    status: 'Status Aktif (Pendaftaran Siswa Baru SMP)',
-    oleh: 'Admin PPDB SMP Negeri 1 Manado'
+const log = ref<{ tanggal: string; jam: string; status: string; oleh: string }[]>([]);
+
+function ikonLomba(kompetisi: string) {
+  return /riset|inovasi|ilmiah|sains|teknologi/i.test(kompetisi) ? bulbOutline : colorPaletteOutline;
+}
+
+async function muat() {
+  if (!nisnUrl.value) return kembali(GURU_ROUTES.siswa);
+  memuat.value = true;
+  try {
+    const s = await ambilSiswaByNisn(nisnUrl.value);
+    Object.assign(siswa, {
+      nama: s.nama,
+      status: LABEL_STATUS[s.status] ?? s.status,
+      nisn: s.nisn,
+      kelas: s.kelas,
+      peminatan: [s.jenjang, s.sekolah].filter(Boolean).join(' • ')
+    });
+    const [porto, riwayat] = await Promise.all([ambilPortofolioSiswa(s.nisn), ambilRiwayatStatus(s.id)]);
+    lomba.value = porto.map((l) => ({ ...l, icon: ikonLomba(l.kompetisi), noReg: `SIK-${String(l.id).padStart(5, '0')}` }));
+    log.value = riwayat.map((r) => {
+      const d = new Date(r.waktu);
+      return {
+        tanggal: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' }),
+        jam: d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA',
+        status:
+          r.jenis === 'verifikasi_akun'
+            ? `Akun ${r.statusBaru === 'aktif' ? 'Disetujui' : LABEL_STATUS[r.statusBaru] ?? r.statusBaru}`
+            : `Status ${LABEL_STATUS[r.statusBaru] ?? r.statusBaru}${r.catatan ? ` (${r.catatan})` : ''}`,
+        oleh: r.oleh
+      };
+    });
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat riwayat siswa.', 'danger');
+  } finally {
+    memuat.value = false;
   }
-];
+}
+
+onIonViewWillEnter(muat);
 
 const mencetak = ref(false);
 
-function lihatDetail(l: (typeof lomba)[number]) {
+function lihatDetail(l: Lomba) {
   info(
     'Detail Submisi',
     `${l.judul} • ${l.kompetisi}. Status: ${l.label}. Tanggal submisi: ${l.tanggal}. ` +
@@ -336,8 +354,10 @@ function lihatDetail(l: (typeof lomba)[number]) {
   );
 }
 
-async function unduhSertifikat(l: { id: number }) {
-  const url = await jalankan('Menyiapkan e-sertifikat...', () => ambilUrlSertifikatSiswa(l.id));
+async function unduhSertifikat(l: Lomba) {
+  if (!l.idSertifikat) return;
+  const id = l.idSertifikat;
+  const url = await jalankan('Menyiapkan e-sertifikat...', () => ambilUrlSertifikatSiswa(id));
   if (url) bukaUrl(url);
 }
 
@@ -860,6 +880,13 @@ ol {
 .panel__title ion-icon {
   font-size: 24px;
   color: #003178;
+}
+
+.empty-note {
+  margin: 12px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #64748b;
 }
 
 .note {

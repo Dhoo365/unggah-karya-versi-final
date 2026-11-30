@@ -26,7 +26,7 @@
                 <small>ID TIKET VERIFIKASI</small>
                 <strong>{{ data.tiket }}</strong>
               </div>
-              <span class="deadline"><ion-icon :icon="timerOutline" /> Sisa {{ data.sisa }}</span>
+              <span v-if="data.sisa" class="deadline"><ion-icon :icon="timerOutline" /> Sisa {{ data.sisa }}</span>
             </div>
 
             <div class="note">
@@ -83,7 +83,7 @@
             <div class="field">
               <div class="label-row">
                 <label for="rombel">Rombongan Belajar (Rombel) <i>*</i></label>
-                <span class="year">Tahun Ajaran 2024/2025</span>
+                <span class="year">Tahun Ajaran {{ tahunAjaran }}</span>
               </div>
               <div class="select">
                 <ion-icon class="select__icon" :icon="businessOutline" />
@@ -102,11 +102,11 @@
               </div>
 
               <!-- File ditolak -->
-              <div class="rejected">
+              <div v-if="data.fileLama" class="rejected">
                 <span class="rejected__icon"><ion-icon :icon="imageOutline" /></span>
                 <div class="rejected__text">
                   <strong>{{ data.fileLama }}</strong>
-                  <span>Alasan penolakan: File buram &amp; tidak terbaca</span>
+                  <span>Berkas sebelumnya • lihat catatan verifikator</span>
                 </div>
                 <span class="rejected__tag"><ion-icon :icon="closeCircleOutline" /> Ditolak</span>
               </div>
@@ -116,17 +116,18 @@
                 <div class="upload__row">
                   <span class="upload__icon"><ion-icon :icon="cloudDoneOutline" /></span>
                   <div class="upload__text">
-                    <strong>{{ file.name }}</strong>
-                    <span>
+                    <strong>{{ file.name || 'Belum ada berkas baru' }}</strong>
+                    <span v-if="file.name">
                       {{ file.size }} <i class="dot"></i>
-                      <b><ion-icon :icon="checkmarkCircleOutline" /> Resolusi tajam (300 DPI)</b>
+                      <b><ion-icon :icon="checkmarkCircleOutline" /> Siap dikirim</b>
                     </span>
+                    <span v-else>Pilih scan kartu pelajar yang terbaca jelas</span>
                   </div>
-                  <span class="upload__ready">Siap</span>
+                  <span v-if="file.name" class="upload__ready">Siap</span>
                 </div>
                 <button class="upload__btn" type="button" @click="pickFile">
                   <ion-icon :icon="syncOutline" />
-                  Ganti File
+                  {{ file.name ? 'Ganti File' : 'Pilih File' }}
                 </button>
                 <input ref="fileInput" type="file" accept=".jpg,.jpeg,.png,.pdf" hidden @change="onFile" />
               </div>
@@ -173,7 +174,7 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   alertCircleOutline,
   arrowBackOutline,
@@ -198,37 +199,68 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { kirimPerbaikanAkun } from '../../services/siswaService';
+import { kirimPerbaikanAkun, ambilAkunSiswa } from '../../services/siswaService';
 
 const { kembali, ganti, jalankan, konfirmasi, pilihMenu, hubungiGuru, hubungiOperator } = useSiswaAksi();
 
-// Data contoh; ganti dengan data dari API / store
-const data = {
-  tiket: '#REV-SISWA-4920',
-  sisa: '2 hari 18 jam',
-  guru: 'Dra. Meiske Lumintang, M.Pd',
-  catatan:
-    'Mohon sesuaikan pilihan rombel kelas Anda dan unggah ulang scan Kartu Pelajar yang terbaca jelas.',
-  nama: 'Kevin Pangkey',
-  nisn: '0078 4920 11',
-  sekolah: 'SMA Negeri 1 Manado',
-  fileLama: 'KPS_KevinPangkey_Lama.jpg',
-};
-
-const rombelList = [
-  'Kelas XII MIPA 3 (Aktif Semester Berjalan)',
-  'Kelas XII MIPA 1 (Aktif Semester Berjalan)',
-  'Kelas XII MIPA 2 (Aktif Semester Berjalan)',
-  'Kelas XII IPS 1 (Aktif Semester Berjalan)',
-];
-
-const form = reactive({
-  rombel: rombelList[0],
-  catatan: 'Sudah saya unggah kartu pelajar yang baru dan kelas disesuaikan.',
+const data = reactive({
+  tiket: '-',
+  sisa: '',
+  guru: 'Guru pembimbing',
+  catatan: 'Memuat catatan verifikator...',
+  nama: '',
+  nisn: '',
+  sekolah: '',
+  fileLama: '',
 });
 
-// Nama berkas contoh. Berkas asli tersimpan di `berkasBaru` setelah siswa memilih file.
-const file = reactive({ name: 'Scan_KPS_Kevin_Update.jpg', size: '340 KB' });
+// Tahun ajaran berjalan (Juli–Juni)
+const tahunAjaran = (() => {
+  const d = new Date();
+  const awal = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${awal}/${awal + 1}`;
+})();
+
+// Pilihan rombel umum; kelas yang tercatat saat ini selalu ada di urutan pertama.
+const ROMBEL_UMUM = ['X', 'XI', 'XII'].flatMap((t) => [`${t} MIPA`, `${t} IPS`, `${t} Bahasa`, `${t} Kejuruan`]);
+const rombelList = ref<string[]>(ROMBEL_UMUM);
+
+const form = reactive({
+  rombel: '',
+  catatan: '',
+});
+
+function sisaWaktu(iso: string | null) {
+  if (!iso) return '';
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return 'waktu habis';
+  const jam = Math.floor(ms / 3600000);
+  return jam >= 24 ? `${Math.floor(jam / 24)} hari ${jam % 24} jam` : `${jam} jam`;
+}
+
+onIonViewWillEnter(async () => {
+  try {
+    const a = await ambilAkunSiswa();
+    Object.assign(data, {
+      tiket: a.tiket,
+      sisa: sisaWaktu(a.batasPerbaikan),
+      guru: a.verifikator ?? 'Guru pembimbing',
+      catatan: a.catatan || 'Periksa kembali data kelas dan kartu pelajar Anda.',
+      nama: a.nama,
+      nisn: a.nisn,
+      sekolah: a.sekolah,
+      fileLama: a.kartuPelajar,
+    });
+    if (a.kelas && !ROMBEL_UMUM.includes(a.kelas)) rombelList.value = [a.kelas, ...ROMBEL_UMUM];
+    form.rombel = a.kelas || ROMBEL_UMUM[0];
+  } catch (e) {
+    console.error(e);
+    data.catatan = 'Gagal memuat data akun. Silakan masuk kembali.';
+  }
+});
+
+// Berkas asli tersimpan di `berkasBaru` setelah siswa memilih file.
+const file = reactive({ name: '', size: '' });
 const berkasBaru = ref<File | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const fileError = ref('');
@@ -265,7 +297,7 @@ async function submit() {
   if (fileError.value) return;
   const ok = await konfirmasi(
     'Kirim ulang perbaikan?',
-    `Rombel: ${form.rombel}. Berkas: ${file.name}. Data akan diperiksa ulang oleh verifikator.`,
+    `Rombel: ${form.rombel}. Berkas: ${file.name || 'tidak diganti'}. Data akan diperiksa ulang oleh verifikator.`,
     'Kirim',
   );
   if (!ok) return;

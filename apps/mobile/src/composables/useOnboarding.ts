@@ -18,6 +18,7 @@ export const ROLE_ROUTES: Record<string, string> = {
   siswa: '/siswaregister',
   guru: '/gurupendaftaran',
   juri: '/loginjuri',
+  pimpinan: '/loginpimpinan',
 };
 
 const DONE_KEY = 'sikarya:onboarding-done';

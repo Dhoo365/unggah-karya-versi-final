@@ -122,7 +122,8 @@ import {
 } from 'ionicons/icons';
 
 import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
-import { loginJuri, kirimResetSandi } from '../../services/juriService';
+import { loginJuri, kirimResetSandi, aturSandiJuri, namaJuriSaya } from '../../services/juriService';
+import { perluAturSandi, selesaiPemulihanSandi, supabase } from '../../lib/supabase';
 
 const ionRouter = useIonRouter();
 const { kembali, bukaDokumen, bukaBantuan, toast, formAlert, jalankan } = useJuriAksi();
@@ -137,6 +138,7 @@ const memuat = ref(false);
 
 onIonViewWillEnter(() => {
   password.value = '';
+  aturSandiDariEmail();
   try {
     const tersimpan = localStorage.getItem(KUNCI_INGAT);
     if (tersimpan) {
@@ -156,7 +158,7 @@ async function submit() {
   if (memuat.value) return;
   const id = nip.value.trim();
   if (id.length < 5) return toast('Masukkan NIP / NIDN / ID Juri yang valid.', 'danger');
-  if (password.value.length < 6) return toast('Kata sandi minimal 6 karakter.', 'danger');
+  if (password.value.length < 8) return toast('Kata sandi minimal 8 karakter.', 'danger');
 
   memuat.value = true;
   try {
@@ -176,19 +178,54 @@ async function submit() {
   }
 }
 
+/** Dibuka dari email undangan akun / lupa sandi: minta sandi baru lalu masuk. */
+async function aturSandiDariEmail() {
+  if (!(await perluAturSandi())) return;
+  const d = await formAlert(
+    'Atur Kata Sandi Akun Juri',
+    [
+      { name: 'sandi', type: 'password', placeholder: 'Kata sandi baru (min. 8 karakter)' },
+      { name: 'ulang', type: 'password', placeholder: 'Ulangi kata sandi baru' },
+    ],
+    'Simpan',
+    (v) => {
+      if ((v.sandi ?? '').length < 8) return 'Kata sandi minimal 8 karakter.';
+      if (v.sandi !== v.ulang) return 'Konfirmasi kata sandi tidak sama.';
+      return '';
+    },
+    'Setelah ini Anda masuk dengan NIP / ID Juri dan kata sandi tersebut.',
+  );
+  if (!d) {
+    selesaiPemulihanSandi();
+    await supabase.auth.signOut();
+    return;
+  }
+  const r = await jalankan('Menyimpan kata sandi...', () => aturSandiJuri(d.sandi));
+  if (!r) return;
+  selesaiPemulihanSandi();
+  try {
+    const nama = await namaJuriSaya();
+    toast(`Kata sandi tersimpan. Selamat datang, ${nama}`, 'success');
+    ionRouter.navigate(JURI_ROUTES.beranda, 'root', 'replace');
+  } catch {
+    await supabase.auth.signOut();
+    toast('Kata sandi tersimpan. Silakan masuk.', 'success');
+  }
+}
+
 async function lupaSandi() {
   const isian = await formAlert(
     'Lupa Kata Sandi',
     [{ name: 'id', type: 'text', placeholder: 'NIP / NIDN / ID Juri', value: nip.value }],
     'Kirim Tautan',
     (d) => ((d.id ?? '').trim().length < 5 ? 'Masukkan ID juri yang valid.' : ''),
-    'Tautan atur ulang kata sandi akan dikirim ke email atau WhatsApp yang terdaftar di SK penugasan.',
+    'Tautan atur ulang kata sandi akan dikirim ke email juri yang terdaftar.',
   );
   if (!isian) return;
   await jalankan(
     'Mengirim tautan...',
     () => kirimResetSandi(isian.id.trim()),
-    'Tautan atur ulang terkirim. Periksa email / WhatsApp Anda.',
+    'Jika ID terdaftar, tautan atur ulang sudah dikirim ke email Anda.',
   );
 }
 </script>

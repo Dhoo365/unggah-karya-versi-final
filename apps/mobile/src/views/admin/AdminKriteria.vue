@@ -84,6 +84,7 @@
             <small class="section-head__note">{{ kriteria.length }} Parameter Wajib</small>
           </div>
 
+          <p v-if="!kriteria.length" class="kosong">{{ bidang.id ? 'Bidang ini belum memiliki rubrik. Tekan "Tambah Kriteria" untuk mulai menyusun.' : 'Belum ada bidang lomba. Buat lomba & bidangnya di Dashboard.' }}</p>
           <article v-for="c in kriteria" :key="c.no" class="card item">
             <div class="item__top">
               <div class="item__no" :class="'item__no--' + c.tone2">{{ c.no }}</div>
@@ -124,7 +125,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   shieldCheckmarkOutline,
   notificationsOutline,
@@ -148,51 +149,52 @@ import {
 
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi } from '../../composables/useAdminAksi';
-import { simpanKriteria, salinRubrik, ambilUrlDokumenAdmin } from '../../services/adminService';
+import {
+  simpanKriteria, salinRubrik, ambilUrlDokumenAdmin, ambilBidangRubrik, ambilRubrik, bukaKunciRubrik,
+  type BidangRubrik,
+} from '../../services/adminService';
+import { PesanError } from '../../lib/supabase';
 
 const {
   bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
 } = useAdminAksi();
 
 type Kriteria = {
-  no: string; weight: number; min: number; tone: string; tone2: string;
+  id: number | null; no: string; weight: number; min: number; tone: string; tone2: string;
   short: string; title: string; indicator: string;
 };
 
-// TODO: ambil daftar lomba dari database
-const DAFTAR_LOMBA = [
-  { nama: 'FLS2N Seni Budaya & Tari Kreasi 2026 – Kota Manado', jenjang: 'Jenjang SMA / SMK Se-Kota Manado (Babak Final)', juri: 3, peserta: 28 },
-  { nama: 'Festival Inovasi Teknologi Rekayasa Vokasi', jenjang: 'Jenjang SMK Se-Kota Manado', juri: 3, peserta: 42 },
-  { nama: 'Karya Ilmiah Remaja (KIR) Kota Manado', jenjang: 'Jenjang SMP / SMA Se-Kota Manado', juri: 2, peserta: 19 },
-];
-
-const lomba = ref(DAFTAR_LOMBA[0]);
+const KOSONG = { id: 0, nama: 'Belum ada bidang lomba', jenjang: 'Buat lomba & bidang di Dashboard', juri: 0, peserta: 0, terkunci: true, jumlahKriteria: 0 };
+const daftarBidang = ref<BidangRubrik[]>([]);
+const bidang = ref<BidangRubrik>(KOSONG);
+const lomba = computed(() => ({ nama: bidang.value.nama, jenjang: bidang.value.jenjang, juri: bidang.value.juri, peserta: bidang.value.peserta }));
 const terkunci = ref(true);
+const kriteria = ref<Kriteria[]>([]);
 
-// TODO: ambil rubrik lomba terpilih dari database
-const kriteria = ref<Kriteria[]>([
-  {
-    no: '01', weight: 35, min: 70, tone: 'navy', tone2: 'blue',
-    short: 'Orisinalitas Lokal',
-    title: 'Kreativitas & Orisinalitas Kearifan Lokal',
-    indicator:
-      'Keaslian koreografi dan nilai budaya khas Minahasa / Manado, keutuhan pesan folklorik daerah, serta unsur eksplorasi artistik otentik.',
-  },
-  {
-    no: '02', weight: 40, min: 75, tone: 'blue', tone2: 'blue',
-    short: 'Kesesuaian Teknis',
-    title: 'Kesesuaian Teknis & Portofolio',
-    indicator:
-      'Harmonisasi irama musik dan ketepatan wiraga (sikap badan, dinamika tempo tarian kolosal/tunggal), teknik dasar gerakan, dan stabilitas panggung.',
-  },
-  {
-    no: '03', weight: 25, min: 70, tone: 'amber', tone2: 'amber',
-    short: 'Tata Rias Budaya',
-    title: 'Tata Rias & Properti Adat',
-    indicator:
-      'Kesopanan busana daerah, kepatutan ornamen kostum adat suku Minahasa, estetika tata rias panggung, dan etika pementasan santun.',
-  },
-]);
+async function muatRubrik(id: number) {
+  const data = await ambilRubrik(id);
+  kriteria.value = data.map((k) => ({
+    id: k.id ?? null, no: '', tone: '', tone2: '',
+    weight: k.bobot, min: k.min, title: k.judul, short: k.singkat || k.judul.split(' ').slice(0, 2).join(' '), indicator: k.indikator,
+  }));
+  nomoriUlang();
+  // Rubrik kosong langsung masuk mode edit.
+  terkunci.value = bidang.value.terkunci && kriteria.value.length > 0;
+}
+
+async function muat(idPilih?: number) {
+  try {
+    daftarBidang.value = await ambilBidangRubrik();
+    bidang.value = daftarBidang.value.find((b) => b.id === (idPilih ?? bidang.value.id)) ?? daftarBidang.value[0] ?? KOSONG;
+    if (bidang.value.id) await muatRubrik(bidang.value.id);
+    else kriteria.value = [];
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat rubrik.', 'danger');
+  }
+}
+
+onIonViewWillEnter(() => muat());
 
 const total = computed(() => kriteria.value.reduce((sum, c) => sum + c.weight, 0));
 const seimbang = computed(() => total.value === 100);
@@ -214,8 +216,10 @@ async function pastikanBisaEdit() {
     'Rubrik sedang aktif dipakai juri. Perubahan baru berlaku setelah Anda menyimpan & mengunci ulang.',
     'Buka Kunci',
   );
-  if (ok) terkunci.value = false;
-  return ok;
+  if (!ok) return false;
+  const r = await jalankan('Membuka kunci...', () => bukaKunciRubrik(bidang.value.id));
+  if (r) terkunci.value = false;
+  return !!r;
 }
 
 /* ---------- Aksi ---------- */
@@ -240,12 +244,16 @@ async function gantiLomba() {
     const ok = await konfirmasi('Ganti lomba?', 'Perubahan rubrik yang belum disimpan akan hilang.', 'Ganti', true);
     if (!ok) return;
   }
-  const nama = await pilihRadio('Pilih Cabang Lomba', DAFTAR_LOMBA.map((l) => ({ label: l.nama, value: l.nama })));
-  if (!nama) return;
-  lomba.value = DAFTAR_LOMBA.find((l) => l.nama === nama) ?? lomba.value;
-  terkunci.value = true;
-  // TODO: muat rubrik lomba ini dari database
-  toast(`Menampilkan rubrik: ${lomba.value.nama}`);
+  if (!daftarBidang.value.length) return toast('Belum ada bidang lomba. Buat lomba & bidangnya di Dashboard.', 'warning');
+  const id = await pilihRadio(
+    'Pilih Bidang Lomba',
+    [...daftarBidang.value]
+      .sort((a, b) => (a.id === bidang.value.id ? -1 : b.id === bidang.value.id ? 1 : 0))
+      .map((b) => ({ label: `${b.nama}${b.jumlahKriteria ? '' : ' (belum ada rubrik)'}`, value: String(b.id) })),
+  );
+  if (!id) return;
+  const r = await jalankan('Memuat rubrik...', () => muat(Number(id)).then(() => true));
+  if (r) toast(`Menampilkan rubrik: ${bidang.value.nama}`);
 }
 
 async function ubahBobot(c: Kriteria) {
@@ -273,6 +281,7 @@ async function ubahBobot(c: Kriteria) {
 }
 
 async function tambahKriteria() {
+  if (!bidang.value.id) return toast('Belum ada bidang lomba. Buat lomba & bidangnya di Dashboard.', 'warning');
   if (!(await pastikanBisaEdit())) return;
   const sisa = Math.max(0, 100 - total.value);
   const d = await formAlert(
@@ -295,7 +304,7 @@ async function tambahKriteria() {
   );
   if (!d) return;
   kriteria.value.push({
-    no: '', tone: '', tone2: '',
+    id: null, no: '', tone: '', tone2: '',
     weight: Number(d.bobot),
     min: Number(d.min),
     title: d.judul.trim(),
@@ -346,9 +355,9 @@ async function simpanKunci() {
     toast(`Total bobot harus tepat 100% (sekarang ${total.value}%).`, 'warning');
     return;
   }
-  const data = kriteria.value.map((c) => ({ judul: c.title, singkat: c.short, bobot: c.weight, min: c.min, indikator: c.indicator }));
-  const r = await jalankan('Menyimpan rubrik...', () => simpanKriteria(lomba.value.nama, data), 'Rubrik disimpan & dikunci.');
-  if (r) terkunci.value = true;
+  const data = kriteria.value.map((c) => ({ id: c.id, judul: c.title, singkat: c.short, bobot: c.weight, min: c.min, indikator: c.indicator }));
+  const r = await jalankan('Menyimpan rubrik...', () => simpanKriteria(bidang.value.id, data), 'Rubrik disimpan & dikunci.');
+  if (r) await muat(bidang.value.id);
 }
 
 async function salin() {
@@ -356,16 +365,20 @@ async function salin() {
     toast('Simpan & kunci rubrik terlebih dahulu sebelum menyalin.', 'warning');
     return;
   }
-  const lain = DAFTAR_LOMBA.filter((l) => l.nama !== lomba.value.nama);
-  const ke = await pilihRadio('Salin Rubrik ke...', lain.map((l) => ({ label: l.nama, value: l.nama })), 'Lanjut');
+  if (!bidang.value.id || !kriteria.value.length) return toast('Belum ada rubrik untuk disalin.', 'warning');
+  const lain = daftarBidang.value.filter((b) => b.id !== bidang.value.id);
+  if (!lain.length) return toast('Tidak ada bidang lomba lain.', 'warning');
+  const ke = await pilihRadio('Salin Rubrik ke...', lain.map((b) => ({ label: b.nama, value: String(b.id) })), 'Lanjut');
   if (!ke) return;
+  const tujuan = lain.find((b) => String(b.id) === ke)!;
   const ok = await konfirmasi(
     'Salin rubrik?',
-    `${kriteria.value.length} kriteria dari lomba ini akan menimpa rubrik "${ke}".`,
+    `${kriteria.value.length} kriteria dari bidang ini akan menimpa rubrik "${tujuan.nama}".`,
     'Salin',
   );
   if (!ok) return;
-  await jalankan('Menyalin rubrik...', () => salinRubrik(lomba.value.nama, ke), `Rubrik berhasil disalin ke ${ke}.`);
+  const r = await jalankan('Menyalin rubrik...', () => salinRubrik(bidang.value.id, tujuan.id), `Rubrik berhasil disalin ke ${tujuan.nama}.`);
+  if (r) daftarBidang.value = await ambilBidangRubrik();
 }
 </script>
 
@@ -956,4 +969,13 @@ async function salin() {
   transition: width 0.3s ease;
 }
 
+.kosong {
+  margin: 8px 0 16px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px dashed #c3c6d4;
+  text-align: center;
+  font-size: 13px;
+  color: #64748b;
+}
 </style>

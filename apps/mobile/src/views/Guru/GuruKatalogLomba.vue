@@ -28,7 +28,7 @@
           <div class="account__icon"><ion-icon :icon="schoolOutline" /></div>
           <div class="account__text">
             <small>AKUN GURU PEMBIMBING</small>
-            <strong>SMP Negeri 1 Manado</strong>
+            <strong>{{ akun?.sekolah || 'Sekolah Anda' }}</strong>
           </div>
           <span class="status-badge"><i class="dot" /> Aktif</span>
         </section>
@@ -64,8 +64,8 @@
           <div>
             <b>Informasi Wilayah Sulawesi Utara</b>
             <p>
-              Menampilkan {{ tampil.length }} Lomba Resmi Dinas Pendidikan Daerah Prov. Sulut Periode 2026 khusus
-              tingkat {{ jenjang === 'smp' ? 'SMP' : 'SMA/SMK' }}.
+              Menampilkan {{ tampil.length }} Lomba Resmi Dinas Pendidikan Daerah Prov. Sulut Periode {{ new Date().getFullYear() }}
+              {{ jenjang === 'smp' ? `untuk jenjang ${akun?.jenjangSekolah || 'sekolah Anda'}` : 'untuk semua jenjang' }}.
             </p>
           </div>
         </section>
@@ -120,8 +120,8 @@
                 <span class="late"><ion-icon :icon="timeOutline" /> {{ l.sisaHari }}</span>
                 <span class="kuota">Kuota: {{ l.kuota }}</span>
               </div>
-              <div class="box__row box__row--line">
-                <span class="kuota">Sisa Kuota SMPN 1:</span>
+              <div v-if="l.sisaKuota >= 0" class="box__row box__row--line">
+                <span class="kuota">Sisa Kuota Sekolah:</span>
                 <span class="chip-blue">{{ l.sisaKuota > 0 ? `${l.sisaKuota} Siswa / Karya` : 'Kuota Penuh' }}</span>
               </div>
             </template>
@@ -138,7 +138,7 @@
                 <ion-icon :icon="personAddOutline" /> Daftarkan Siswa (+)
               </button>
               <button class="btn-outline btn-outline--lg" @click="unduh(l)">
-                <ion-icon :icon="documentsOutline" /> Unduh Juknis PDF ({{ l.ukuranJuknis }})
+                <ion-icon :icon="documentsOutline" /> Unduh Juknis PDF
               </button>
             </template>
             <div v-else-if="l.layout === 'split'" class="btnrow">
@@ -167,7 +167,7 @@
         </article>
 
         <p v-if="!tampil.length" class="empty">
-          {{ kataKunci ? 'Tidak ada lomba yang cocok dengan pencarian.' : 'Belum ada lomba untuk jenjang ini. Pilih "Jenjang SMP" untuk melihat katalog sekolah Anda.' }}
+          {{ kataKunci ? 'Tidak ada lomba yang cocok dengan pencarian.' : memuat ? 'Memuat daftar lomba...' : 'Belum ada lomba untuk jenjang ini. Pilih "Semua Jenjang" untuk melihat seluruh katalog.' }}
         </p>
 
         <!-- Bantuan -->
@@ -185,7 +185,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { IonPage, IonHeader, IonToolbar, IonContent, IonButtons, IonButton, IonIcon } from '@ionic/vue';
+import { IonPage, IonHeader, IonToolbar, IonContent, IonButtons, IonButton, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   arrowBack, searchOutline, notificationsOutline, notifications, checkmarkCircle, checkmark, schoolOutline,
   optionsOutline, megaphoneOutline, trophyOutline, calendarOutline, timeOutline,
@@ -196,8 +196,10 @@ import {
 import GuruTabbar from './GuruTabbar.vue';
 import { useGuruAksi } from '../../composables/useGuruAksi';
 import {
-  ambilSiswaAktif, daftarkanSiswaLomba, ambilUrlJuknis, aturPengingatLomba,
+  ambilSiswaAktif, daftarkanSiswaLomba, ambilUrlJuknis, aturPengingatLomba, ambilLombaGuru, ambilPengingatLomba,
+  type LombaGuru,
 } from '../../services/guruService';
+import { useAkunGuru } from '../../composables/useAkunGuru';
 
 const {
   kembali, bukaNotifikasi, bukaBantuan, formAlert, pilihMenu, pilihRadio, konfirmasi, jalankan, bukaUrl, toast,
@@ -228,56 +230,89 @@ type Lomba = {
   petunjuk?: string;
   diingatkan?: boolean;
   terdaftar: string[]; // NISN siswa yang sudah didaftarkan
+  jenjangList: string[]; // jenjang lomba dari database (kosong = semua jenjang)
+  bidangLomba: { id: number; nama: string }[];
 };
 
-const jenjang = ref<'smp' | 'smasmk'>('smp');
-const jenjangList = [
-  { key: 'smp' as const, label: 'Jenjang SMP (Terfilter Sekolah)' },
-  { key: 'smasmk' as const, label: 'Jenjang SMA/SMK' },
-];
+const { akun } = useAkunGuru();
 
-// TODO: ambil daftar lomba dari database
-const lomba = ref<Lomba[]>([
-  {
-    id: 1, jenjang: 'smp', status: 'dibuka', layout: 'stack',
-    badge: { label: 'Provinsi Sulut 2026', icon: trophyOutline },
-    judul: 'Lomba FLS2N SMP Tingkat Provinsi 2026',
-    deskripsi: 'Festival & Lomba Seni Siswa Nasional - Seleksi Berjenjang',
-    cabang: [
-      { nama: 'Tari Kreasi Tradisional', icon: colorPaletteOutline },
-      { nama: 'Menyanyi Solo', icon: micOutline },
-      { nama: 'Desain Ilustrasi Digital', icon: brushOutline },
-      { nama: 'Sinematografi', icon: filmOutline },
-    ],
-    batasLabel: 'Batas Akhir:', batas: '28 Juni 2026', batasTanggal: '2026-06-28', sisaHari: '14 Hari Lagi',
-    kuota: '2 Karya/Cabang', sisaKuota: 1, ukuranJuknis: '2.4 MB', terdaftar: [],
-  },
-  {
-    id: 2, jenjang: 'smp', status: 'dibuka', layout: 'split',
-    tagKanan: 'Olahraga', tagKananIcon: fitnessOutline,
-    judul: 'O2SN SMP Cabang Pencak Silat & Atletik',
-    deskripsi: 'Olimpiade Olahraga Siswa Nasional - Tingkat Kabupaten/Provinsi',
-    batasLabel: 'Batas Registrasi:', batas: '10 Juli 2026', batasTanggal: '2026-07-10', batasIcon: calendarOutline,
-    sisaKuota: -1, terdaftar: [],
-  },
-  {
-    id: 3, jenjang: 'smp', status: 'dibuka', layout: 'icon',
-    tagKanan: 'Riset Pelajar', tagKananIcon: bulbOutline, tagKananWarna: 'amber',
-    judul: 'Lomba Kreativitas & Inovasi Pelajar SMP Sulut',
-    deskripsi: '', bidang: ['Karya Ilmiah Remaja', 'Teknologi Tepat Guna'],
-    batasLabel: 'Batas Pengumpulan:', batas: '15 Juli 2026', batasTanggal: '2026-07-15', batasIcon: timeOutline,
-    sisaKuota: -1, terdaftar: [],
-  },
-  {
-    id: 4, jenjang: 'smp', status: 'segera',
-    tagKanan: 'Budaya Daerah', tagKananIcon: musicalNotesOutline,
-    judul: 'Lomba Musik Kolintang Pelajar',
-    deskripsi: '',
-    catatan: 'Pelestarian alat musik tradisional khas Minahasa & Sulawesi Utara tingkat satuan pendidikan.',
-    petunjuk: 'Petunjuk Teknis sedang disiapkan Panitia Provinsi.',
-    sisaKuota: -1, terdaftar: [],
-  },
+const jenjang = ref<'smp' | 'smasmk'>('smp');
+// 'smp' = sesuai jenjang sekolah guru, 'smasmk' = semua jenjang (nama kunci dipertahankan dari desain awal)
+const jenjangList = computed(() => [
+  { key: 'smp' as const, label: `Jenjang ${akun.value?.jenjangSekolah || 'Sekolah'} (Terfilter Sekolah)` },
+  { key: 'smasmk' as const, label: 'Semua Jenjang' },
 ]);
+
+/** Ikon cabang/kategori dari kata kunci nama. */
+function ikon(nama: string) {
+  const k = nama.toLowerCase();
+  if (/tari|seni|kriya|lukis/.test(k)) return colorPaletteOutline;
+  if (/nyanyi|vokal|musik|kolintang/.test(k)) return micOutline;
+  if (/desain|ilustrasi|poster/.test(k)) return brushOutline;
+  if (/film|video|sinema/.test(k)) return filmOutline;
+  if (/olahraga|atletik|silat|renang/.test(k)) return fitnessOutline;
+  if (/riset|ilmiah|inovasi|sains|teknologi/.test(k)) return bulbOutline;
+  if (/budaya|daerah/.test(k)) return musicalNotesOutline;
+  return trophyOutline;
+}
+
+function sisaHari(iso: string | null) {
+  if (!iso) return undefined;
+  const hari = Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
+  return hari > 0 ? `${hari} Hari Lagi` : hari === 0 ? 'Hari Terakhir' : 'Sudah Lewat';
+}
+
+/** Data lomba dari database -> bentuk kartu di desain. */
+function keKartu(l: LombaGuru, pengingat: number[]): Lomba {
+  const nBidang = l.bidang.length;
+  const layout: Lomba['layout'] = nBidang >= 3 ? 'stack' : nBidang === 2 ? 'icon' : 'split';
+  const batas = l.batas ? new Date(l.batas) : null;
+  return {
+    id: l.id,
+    jenjang: 'smasmk',
+    status: l.status,
+    layout,
+    badge: layout === 'stack' ? { label: l.kategori || 'Lomba Resmi Dikda', icon: trophyOutline } : undefined,
+    tagKanan: layout !== 'stack' ? l.kategori || undefined : undefined,
+    tagKananIcon: ikon(l.kategori),
+    tagKananWarna: layout === 'icon' ? 'amber' : undefined,
+    judul: l.judul,
+    deskripsi: l.status === 'dibuka' ? l.deskripsi : '',
+    cabang: layout === 'stack' ? l.bidang.map((b) => ({ nama: b.nama, icon: ikon(b.nama) })) : undefined,
+    bidang: layout === 'icon' ? [l.bidang[0].nama, l.bidang[1].nama] : undefined,
+    batasLabel: 'Batas Akhir:',
+    batas: batas ? batas.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Ditentukan panitia',
+    batasTanggal: batas ? l.batas!.slice(0, 10) : undefined,
+    batasIcon: calendarOutline,
+    sisaHari: layout === 'stack' ? sisaHari(l.batas) : undefined,
+    kuota: l.kuota || 'Terbuka',
+    sisaKuota: -1,
+    catatan: l.status === 'segera' ? l.deskripsi || 'Detail lomba akan diumumkan panitia.' : undefined,
+    petunjuk: l.status === 'segera' ? 'Petunjuk Teknis sedang disiapkan Panitia Provinsi.' : undefined,
+    diingatkan: pengingat.includes(l.id),
+    terdaftar: l.terdaftar,
+    jenjangList: l.jenjang,
+    bidangLomba: l.bidang,
+  };
+}
+
+const lomba = ref<Lomba[]>([]);
+const memuat = ref(true);
+
+async function muat() {
+  memuat.value = true;
+  try {
+    const pengingat = ambilPengingatLomba();
+    lomba.value = (await ambilLombaGuru()).map((l) => keKartu(l, pengingat));
+  } catch (e) {
+    console.error(e);
+    toast('Gagal memuat daftar lomba.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+onIonViewWillEnter(muat);
 // Catatan: sisaKuota -1 = tanpa batas kuota sekolah.
 
 /* ---------- Cari & urutkan ---------- */
@@ -290,7 +325,10 @@ const tampil = computed(() => {
   const q = kataKunci.value.toLowerCase();
   const list = lomba.value.filter(
     (l) =>
-      l.jenjang === jenjang.value &&
+      (jenjang.value === 'smasmk' ||
+        !l.jenjangList.length ||
+        !akun.value?.jenjangSekolah ||
+        l.jenjangList.includes(akun.value.jenjangSekolah)) &&
       (!q || [l.judul, l.deskripsi, ...(l.cabang?.map((c) => c.nama) ?? []), ...(l.bidang ?? [])]
         .join(' ').toLowerCase().includes(q)),
   );
@@ -341,11 +379,28 @@ async function daftar(l: Lomba) {
   );
   if (!nisn) return;
 
+  // Pilih bidang/cabang jika lomba punya lebih dari satu.
+  if (!l.bidangLomba.length) {
+    toast('Lomba ini belum memiliki cabang/bidang. Hubungi admin.', 'warning');
+    return;
+  }
+  let idBidang = l.bidangLomba[0].id;
+  if (l.bidangLomba.length > 1) {
+    const p = await pilihRadio(
+      'Pilih Cabang Lomba',
+      l.bidangLomba.map((b) => ({ label: b.nama, value: String(b.id) })),
+      'Lanjut',
+    );
+    if (!p) return;
+    idBidang = Number(p);
+  }
+  const namaBidang = l.bidangLomba.find((b) => b.id === idBidang)?.nama ?? '';
+
   const nama = belum.find((s) => s.nisn === nisn)?.nama ?? nisn;
-  const ok = await konfirmasi('Daftarkan siswa?', `${nama} akan didaftarkan ke ${l.judul}.`, 'Daftarkan');
+  const ok = await konfirmasi('Daftarkan siswa?', `${nama} akan didaftarkan ke ${l.judul} - ${namaBidang}.`, 'Daftarkan');
   if (!ok) return;
 
-  const r = await jalankan('Mendaftarkan siswa...', () => daftarkanSiswaLomba(l.id, nisn), `${nama} berhasil didaftarkan.`);
+  const r = await jalankan('Mendaftarkan siswa...', () => daftarkanSiswaLomba(idBidang, nisn), `${nama} berhasil didaftarkan.`);
   if (!r) return;
   l.terdaftar.push(nisn);
   if (l.sisaKuota > 0) l.sisaKuota -= 1;

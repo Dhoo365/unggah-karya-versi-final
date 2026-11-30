@@ -33,7 +33,7 @@
           <section class="beban">
             <div class="beban__head">
               <span class="beban__title"><ion-icon :icon="gridOutline" /> Status Beban Penilaian</span>
-              <span class="beban__deadline" role="button" @click="bukaJadwal"><ion-icon :icon="calendarOutline" /> Tenggat: 28 Feb 2026</span>
+              <span class="beban__deadline" role="button" @click="bukaJadwal"><ion-icon :icon="calendarOutline" /> {{ tenggat }}</span>
             </div>
             <div class="beban__grid">
               <div v-for="b in beban" :key="b.label" class="beban__card" role="button" @click="tampilkan(b.filter)">
@@ -75,7 +75,7 @@
           <!-- Antrean -->
           <p v-if="!tampil.length" class="empty">
             <ion-icon :icon="checkmarkDoneOutline" />
-            {{ antrean.length ? 'Tidak ada karya yang cocok dengan pencarian.' : 'Semua karya sudah dinilai. Terima kasih!' }}
+            {{ memuat ? 'Memuat antrean...' : antrean.length ? 'Tidak ada karya yang cocok dengan pencarian.' : 'Tidak ada karya yang menunggu penilaian Anda.' }}
           </p>
 
           <article v-for="a in tampil" :key="a.no" class="item" :class="{ 'item--active': a.status === 'draft' }">
@@ -171,88 +171,140 @@ import {
 
 import JuriTabbar from './JuriTabbar.vue';
 import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
-import { ambilUrlBerkasKarya } from '../../services/juriService';
+import { ambilUrlBerkasKarya, ambilAntrean, ambilKriteria, type KaryaJuri, type Kriteria } from '../../services/juriService';
+import { PesanError } from '../../lib/supabase';
 
 const route = useRoute();
-const { bukaNotifikasi, bukaJadwal, buka, bukaUrl, jalankan, pilihMenu, nilaiKarya } = useJuriAksi();
+const { bukaNotifikasi, bukaJadwal, buka, bukaUrl, jalankan, pilihMenu, nilaiKarya, toast } = useJuriAksi();
 
 type Status = 'wait' | 'draft' | 'idle';
 interface Karya {
   no: string;
+  data: KaryaJuri;
   lomba: string;
-  kategori: 'tari' | 'kriya';
+  kategori: string; // 'l<idLomba>'
   tagIcon: string;
   status: Status;
   statusLabel: string;
   title: string;
   name: string;
   school: string;
-  files?: { label: string; icon: string }[];
+  files?: { label: string; icon: string; path?: string; url?: string }[];
   time?: string;
-  nilai?: Record<string, number | null>;
   progress?: { filled: number; total: number; score: string; criteria: { name: string; done: boolean }[] };
   cta: string;
   ctaIcon: string;
 }
 
-// TODO: ganti dengan data dari server (mis. ambilAntrean() di juriService)
-const antrean = ref<Karya[]>([
-  {
-    no: '01', lomba: 'FLS2N Tari Kreasi', kategori: 'tari', tagIcon: playForwardOutline, status: 'wait', statusLabel: 'Menunggu Juri',
-    title: 'Tari Kreasi Nuansa Mapalus Minahasa', name: 'Kevin Pangkey', school: 'SMP Negeri 1 Manado',
-    files: [
-      { label: 'Video MP4 (8 Menit)', icon: playCircleOutline },
-      { label: 'Naskah PDF', icon: documentTextOutline },
-    ],
-    time: '14.20 WITA', cta: 'Mulai Menilai Sekarang', ctaIcon: arrowForwardOutline,
-  },
-  {
-    no: '02', lomba: 'FLS2N Tari Kreasi', kategori: 'tari', tagIcon: radioButtonOnOutline, status: 'draft', statusLabel: 'Draf Tersimpan',
-    title: 'Harmoni Danau Tondano & Teluk Manado', name: 'Kezia Wenas', school: 'SMKN 1 Manado',
-    nilai: { Wiraga: 80, Wirama: 78, Wirasa: 77, Kreativitas: null },
-    progress: {
-      filled: 3, total: 4, score: '78.50',
-      criteria: [
-        { name: 'Wiraga', done: true },
-        { name: 'Wirama', done: true },
-        { name: 'Wirasa', done: true },
-        { name: 'Kreativitas', done: false },
-      ],
-    },
-    cta: 'Lanjutkan Penilaian', ctaIcon: createOutline,
-  },
-  {
-    no: '03', lomba: 'Festival Kriya', kategori: 'kriya', tagIcon: colorPaletteOutline, status: 'idle', statusLabel: 'Belum Dimulai',
-    title: 'Kerajinan Anyaman Bambu Minahasa Modern', name: 'Jonathan Mandey', school: 'SMKN 2 Manado',
-    files: [
-      { label: 'Foto Portofolio HD (6 File)', icon: imageOutline },
-      { label: 'Proposal PDF', icon: documentTextOutline },
-    ],
-    cta: 'Buka Lembar Penilaian', ctaIcon: readerOutline,
-  },
-]);
+const dataAntrean = ref<KaryaJuri[]>([]);
+const kriteriaBidang = ref<Record<number, Kriteria[]>>({});
+const memuat = ref(true);
+
+async function muat() {
+  memuat.value = true;
+  try {
+    const semua = await ambilAntrean();
+    dataAntrean.value = semua.filter((k) => !k.final);
+    const ids = [...new Set(dataAntrean.value.map((k) => k.idBidang))];
+    const daftar = await Promise.all(ids.map((id) => ambilKriteria(id, true)));
+    kriteriaBidang.value = Object.fromEntries(ids.map((id, i) => [id, daftar[i]]));
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat antrean.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+const VIDEO = /\.(mp4|mov|webm|mkv)$/i;
+const GAMBAR = /\.(jpe?g|png|webp)$/i;
+const ikonBerkas = (nama: string) => (VIDEO.test(nama) ? playCircleOutline : GAMBAR.test(nama) ? imageOutline : documentTextOutline);
+const tautanAman = (url: string) => /^https?:\/\//i.test(url);
+
+const fmtWaktu = (iso: string) =>
+  new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA';
+
+function skorSementara(k: KaryaJuri, kr: Kriteria[]) {
+  let s = 0;
+  let b = 0;
+  for (const c of kr) {
+    const v = k.nilai[String(c.id)];
+    if (v === null || v === undefined) continue;
+    s += Number(v) * c.bobot;
+    b += c.bobot;
+  }
+  return b ? (s / b).toFixed(2) : '0.00';
+}
+
+const antrean = computed<Karya[]>(() =>
+  dataAntrean.value.map((k, i) => {
+    const kr = kriteriaBidang.value[k.idBidang] ?? [];
+    const terisi = Object.values(k.nilai).filter((v) => v !== null && v !== undefined).length;
+    const status: Status = !k.rubrikTerkunci || !kr.length ? 'idle' : terisi ? 'draft' : 'wait';
+    const files = [
+      ...k.berkas.map((b) => ({ label: b.label, icon: ikonBerkas(b.label), path: b.path })),
+      ...(k.video ? [{ label: 'Tautan Video', icon: playCircleOutline, url: k.video }] : []),
+    ];
+    return {
+      no: String(i + 1).padStart(2, '0'),
+      data: k,
+      lomba: k.bidang ? `${k.lomba} — ${k.bidang}` : k.lomba,
+      kategori: `l${k.idLomba}`,
+      tagIcon: status === 'draft' ? radioButtonOnOutline : status === 'idle' ? colorPaletteOutline : playForwardOutline,
+      status,
+      statusLabel: status === 'draft' ? 'Draf Tersimpan' : status === 'idle' ? 'Rubrik Belum Siap' : 'Menunggu Juri',
+      title: k.judul,
+      name: k.tim ? `${k.siswa} (Tim ${k.tim})` : k.siswa,
+      school: k.sekolah,
+      files: status === 'draft' ? undefined : files,
+      time: status === 'draft' ? undefined : `Diunggah ${fmtWaktu(k.diunggah)}`,
+      progress:
+        status === 'draft'
+          ? {
+              filled: terisi,
+              total: kr.length,
+              score: skorSementara(k, kr),
+              criteria: kr.map((c) => ({ name: c.singkat, done: k.nilai[String(c.id)] != null })),
+            }
+          : undefined,
+      cta: status === 'draft' ? 'Lanjutkan Penilaian' : status === 'idle' ? 'Lihat Berkas' : 'Mulai Menilai Sekarang',
+      ctaIcon: status === 'draft' ? createOutline : status === 'idle' ? readerOutline : arrowForwardOutline,
+    };
+  }),
+);
+
+const tenggat = computed(() => {
+  const t = dataAntrean.value.map((k) => k.batas).filter((x): x is string => !!x).sort()[0];
+  return t
+    ? `Pengumuman: ${new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' })}`
+    : 'Lihat Jadwal';
+});
 
 /* ---------- Filter, pencarian, urutan ---------- */
 
 const query = ref('');
-const active = ref<'semua' | 'tari' | 'kriya' | 'draft'>('semua');
+const active = ref<string>('semua');
 const urutan = ref<'no' | 'status' | 'judul'>('no');
 
-const hitung = (k: string) => antrean.value.filter((a) => a.kategori === k).length;
+const jumlahDraf = computed(() => antrean.value.filter((a) => a.status === 'draft').length);
 const filters = computed(() => {
-  const f: { key: typeof active.value; label: string }[] = [
+  const lomba = new Map<string, { nama: string; n: number }>();
+  for (const a of antrean.value) {
+    const x = lomba.get(a.kategori) ?? { nama: a.data.lomba, n: 0 };
+    x.n++;
+    lomba.set(a.kategori, x);
+  }
+  const f: { key: string; label: string }[] = [
     { key: 'semua', label: `Semua Antrean (${antrean.value.length})` },
-    { key: 'tari', label: `FLS2N Tari (${hitung('tari')})` },
-    { key: 'kriya', label: `Kriya Vokasi (${hitung('kriya')})` },
+    ...[...lomba.entries()].map(([key, v]) => ({ key, label: `${v.nama} (${v.n})` })),
   ];
   if (active.value === 'draft') f.push({ key: 'draft', label: `Draf Berjalan (${jumlahDraf.value})` });
   return f;
 });
 
-const jumlahDraf = computed(() => antrean.value.filter((a) => a.status === 'draft').length);
 const beban = computed(() => [
-  { label: 'Menunggu Dinilai', value: antrean.value.length, unit: 'Karya', tone: 'amber', filter: 'semua' as const },
-  { label: 'Draf Berjalan', value: jumlahDraf.value, unit: 'Belum Final', tone: 'blue', filter: 'draft' as const },
+  { label: 'Menunggu Dinilai', value: antrean.value.length, unit: 'Karya', tone: 'amber', filter: 'semua' },
+  { label: 'Draf Berjalan', value: jumlahDraf.value, unit: 'Belum Final', tone: 'blue', filter: 'draft' },
 ]);
 
 const URUT_STATUS: Record<Status, number> = { draft: 0, wait: 1, idle: 2 };
@@ -270,58 +322,76 @@ const tampil = computed(() => {
     );
 });
 
-function tampilkan(filter: typeof active.value) {
+function tampilkan(filter: string) {
   active.value = filter;
   query.value = '';
 }
 
 async function pilihUrutan() {
   const p = await pilihMenu('Urutkan Antrean', [
-    { text: 'Nomor undian', value: 'no' },
+    { text: 'Nomor antrean', value: 'no' },
     { text: 'Draf dahulu', value: 'status' },
     { text: 'Judul karya (A–Z)', value: 'judul' },
   ]);
   if (p) urutan.value = p as typeof urutan.value;
 }
 
-// Dari halaman Lomba Tugas: /antreanjuri?lomba=tari
-onIonViewWillEnter(() => {
+// Dari Beranda / notifikasi: /antreanjuri?lomba=<idLomba> atau ?lomba=draft
+onIonViewWillEnter(async () => {
+  await muat();
   const l = String(route.query.lomba ?? '');
-  if (l === 'tari' || l === 'kriya') active.value = l;
+  if (l === 'draft') active.value = 'draft';
+  else if (l && antrean.value.some((a) => a.kategori === `l${l}`)) active.value = `l${l}`;
 });
 
 /* ---------- Aksi kartu ---------- */
 
-async function bukaBerkas(a: Karya, berkas: string) {
-  const url = await jalankan('Membuka berkas...', () => ambilUrlBerkasKarya(a.no, berkas));
+async function bukaPath(path: string) {
+  const url = await jalankan('Membuka berkas...', () => ambilUrlBerkasKarya(path));
   if (url) bukaUrl(url);
 }
 
-async function nilai(a: Karya) {
-  const hasil = await nilaiKarya(a.no, a.title, a.kategori, a.nilai ?? {});
-  if (!hasil) return;
-
-  if (hasil.final) {
-    // Nilai terkunci: keluar dari antrean, tampil di halaman Riwayat (dari server).
-    antrean.value = antrean.value.filter((x) => x.no !== a.no);
-    return;
-  }
-
-  Object.assign(a, {
-    status: 'draft',
-    statusLabel: 'Draf Tersimpan',
-    tagIcon: radioButtonOnOutline,
-    nilai: hasil.nilai,
-    progress: {
-      filled: hasil.terisi,
-      total: hasil.total,
-      score: hasil.skor.toFixed(2),
-      criteria: Object.entries(hasil.nilai).map(([name, v]) => ({ name, done: v !== null })),
-    },
-    cta: 'Lanjutkan Penilaian',
-    ctaIcon: createOutline,
-  });
+function bukaTautan(url: string) {
+  if (!tautanAman(url)) return toast('Tautan video tidak valid.', 'danger');
+  bukaUrl(url);
 }
+
+function bukaBerkas(a: Karya, label: string) {
+  const f = a.files?.find((x) => x.label === label);
+  if (f?.url) return bukaTautan(f.url);
+  if (f?.path) bukaPath(f.path);
+}
+
+async function lihatSemuaBerkas(a: Karya) {
+  const semua = [
+    ...a.data.berkas.map((b) => ({ text: b.label, value: `p:${b.path}` })),
+    ...(a.data.video ? [{ text: 'Tautan Video', value: `u:${a.data.video}` }] : []),
+  ];
+  if (!semua.length) return toast('Karya ini tidak memiliki berkas.', 'warning');
+  const p = await pilihMenu('Berkas Karya', semua);
+  if (!p) return;
+  if (p.startsWith('u:')) return bukaTautan(p.slice(2));
+  bukaPath(p.slice(2));
+}
+
+async function nilai(a: Karya) {
+  if (a.status === 'idle') {
+    toast('Rubrik bidang ini belum dikunci admin. Anda tetap bisa memeriksa berkas.', 'warning');
+    return lihatSemuaBerkas(a);
+  }
+  if (a.status === 'draft') {
+    const p = await pilihMenu(a.title, [
+      { text: 'Lanjutkan penilaian', value: 'nilai' },
+      { text: 'Buka berkas karya', value: 'berkas' },
+    ]);
+    if (p === 'berkas') return lihatSemuaBerkas(a);
+    if (p !== 'nilai') return;
+  }
+  const hasil = await nilaiKarya({ id: a.data.id, idBidang: a.data.idBidang, judul: a.title, nilai: a.data.nilai, catatan: a.data.catatan });
+  if (hasil) await muat();
+}
+
+void JURI_ROUTES;
 </script>
 
 <style scoped>

@@ -28,10 +28,10 @@
           <!-- Kartu Profil Siswa Ringkas -->
           <section class="user-card">
             <div class="user-card__top">
-              <div class="user-card__avatar">KP</div>
+              <div class="user-card__avatar">{{ inisialNama(pengguna.nama) }}</div>
               <div class="user-card__info">
-                <strong>Kevin Pangkey</strong>
-                <small>NISN: 0064821901</small>
+                <strong>{{ pengguna.nama || 'Memuat...' }}</strong>
+                <small>NISN: {{ pengguna.nisn }}</small>
               </div>
               <span class="status-badge">
                 Dapodik Aktif
@@ -40,7 +40,7 @@
 
             <p class="user-card__school">
               <ion-icon :icon="schoolOutline" />
-              SMP Negeri 1 Manado • Kelas IX-A
+              {{ [pengguna.sekolah, pengguna.kelas && `Kelas ${pengguna.kelas}`].filter(Boolean).join(' • ') || '-' }}
             </p>
 
             <p class="user-card__desc">
@@ -58,8 +58,8 @@
               <small class="text-muted">Wajib diisi</small>
             </div>
 
-            <!-- Kata Sandi Saat Ini -->
-            <div class="field">
+            <!-- Kata Sandi Saat Ini (tidak diminta saat datang dari tautan lupa sandi) -->
+            <div v-if="!pemulihan" class="field">
               <label for="sandiLama">Kata Sandi Saat Ini <b>*</b></label>
 
               <div class="input" :class="{ 'input--error': show('sandiLama') }">
@@ -190,7 +190,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   arrowBack,
   helpCircleOutline,
@@ -207,9 +207,23 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { ubahSandiSiswa } from '../../services/siswaService';
+import { ubahSandiSiswa, ambilAkunSiswa, inisialNama } from '../../services/siswaService';
+import { sedangPemulihanSandi } from '../../lib/supabase';
 
 const { kembali, jalankan, lupaSandi, hubungiOperator } = useSiswaAksi();
+
+const pengguna = reactive({ nama: '', nisn: '', sekolah: '', kelas: '' });
+const pemulihan = ref(false);
+
+onIonViewWillEnter(async () => {
+  pemulihan.value = sedangPemulihanSandi();
+  try {
+    const a = await ambilAkunSiswa();
+    Object.assign(pengguna, { nama: a.nama, nisn: a.nisn, sekolah: a.sekolah, kelas: a.kelas });
+  } catch (e) {
+    console.error(e);
+  }
+});
 
 /* State Form */
 const form = reactive({
@@ -236,7 +250,7 @@ const syaratSimbolKhusus = computed(() => /[^A-Za-z0-9]/.test(form.sandiBaru));
 
 /* Validasi Keseluruhan */
 const errors = computed<Record<string, string>>(() => ({
-  sandiLama: form.sandiLama ? '' : 'Kata sandi saat ini wajib diisi.',
+  sandiLama: pemulihan.value || form.sandiLama ? '' : 'Kata sandi saat ini wajib diisi.',
   sandiBaru: !syaratMinimalKarakter.value
     ? 'Kata sandi baru minimal 8 karakter.'
     : !syaratKombinasiKarakter.value

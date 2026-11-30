@@ -96,7 +96,7 @@
             </div>
 
             <div class="list">
-              <article v-for="l in filteredLomba" :key="l.title" class="card">
+              <article v-for="l in filteredLomba" :key="l.id" class="card">
                 <div class="card__top">
                   <span class="card__level" :class="'card__level--' + l.tone">{{ l.level }}</span>
                   <small class="card__field">{{ l.field }}</small>
@@ -117,12 +117,16 @@
                 </div>
 
                 <div class="card__bottom">
-                  <a class="card__link" href="#" @click.prevent="unduhJuknis(l.title)"><ion-icon :icon="bookOutline" /> Pedoman Juknis</a>
+                  <a class="card__link" href="#" @click.prevent="unduhJuknis(l.id)"><ion-icon :icon="bookOutline" /> Pedoman Juknis</a>
                   <button class="card__btn" type="button" @click="detail(l)">Detail &amp; Kirim <ion-icon :icon="chevronForwardOutline" /></button>
                 </div>
               </article>
 
-              <p v-if="!filteredLomba.length" class="empty">Belum ada lomba untuk jenjang ini.</p>
+              <p v-if="memuat" class="empty">Memuat daftar lomba...</p>
+              <p v-else-if="gagalMuat" class="empty">
+                Gagal memuat daftar lomba. <a href="#" @click.prevent="muat">Coba lagi</a>
+              </p>
+              <p v-else-if="!filteredLomba.length" class="empty">Belum ada lomba untuk jenjang ini.</p>
             </div>
           </section>
 
@@ -138,13 +142,13 @@
         </div>
       </div>
     </ion-content>
-
+    <SiswaTabbar />
   </ion-page>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { IonPage, IonContent, IonIcon, useIonRouter } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, useIonRouter, onIonViewWillEnter } from '@ionic/vue';
 import {
   menuOutline,
   notificationsOutline,
@@ -167,13 +171,12 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { ambilUrlJuknis } from '../../services/siswaService';
+import { ambilUrlJuknis, ambilDaftarLomba, ambilStatistikBeranda } from '../../services/siswaService';
+import type { LombaSiswa } from '../../services/siswaService';
+import SiswaTabbar from './SiswaTabbar.vue';
 
 const ionRouter = useIonRouter();
-const { bukaMenu, bukaNotifikasi, bukaBantuan, bukaUrl, jalankan, pilihMenu, pilihRadio, info } = useSiswaAksi();
-
-// Batas pendaftaran FLS2N (ganti sesuai jadwal resmi)
-const deadline = new Date('2025-07-15T23:59:59+08:00').getTime();
+const { bukaMenu, bukaNotifikasi, bukaBantuan, bukaUrl, jalankan, pilihMenu, pilihRadio, info, toast } = useSiswaAksi();
 
 const jenjang = [
   { key: 'semua', label: 'Semua Jenjang' },
@@ -183,44 +186,72 @@ const jenjang = [
   { key: 'MA', label: 'MA' },
 ];
 
-const stats = [
-  { label: 'Lomba Aktif', value: 18, unit: 'Cabang' },
-  { label: 'Kab/Kota Terdaftar', value: 15, unit: 'Wilayah' },
-  { label: 'Total Peserta', value: '1.240', unit: 'Karya' },
-];
+const statistik = ref({ lombaAktif: 0, sekolah: 0, totalKarya: 0 });
+const formatAngka = (n: number) => n.toLocaleString('id-ID');
+const stats = computed(() => [
+  { label: 'Lomba Aktif', value: formatAngka(statistik.value.lombaAktif), unit: 'Cabang' },
+  { label: 'Sekolah Terdaftar', value: formatAngka(statistik.value.sekolah), unit: 'Sekolah' },
+  { label: 'Total Peserta', value: formatAngka(statistik.value.totalKarya), unit: 'Karya' },
+]);
 
 type Lomba = {
-  level: string; jenjang: string[]; tone: string; field: string; icon: string;
+  id: number; level: string; jenjang: string[]; tone: string; field: string; icon: string;
   title: string; desc: string; deadline: string; quota: string; urut: number;
 };
 
-// TODO: ganti dengan data lomba dari server
-const lomba: Lomba[] = [
-  {
-    level: 'SMK', jenjang: ['SMK'], tone: 'gray', field: 'Bidang Vokasi & Keahlian', icon: desktopOutline,
-    title: 'LKS SMK Kejuruan (Teknologi & Desain)',
-    desc: 'Desain Web Komersial, Cloud Computing, dan Grafis Digital',
-    deadline: '15 Juli 2025', quota: '3 Peserta/Sekolah', urut: 20250715,
-  },
-  {
-    level: 'SMA / SMK', jenjang: ['SMA', 'SMK'], tone: 'amber', field: 'Kearifan Lokal Sulut', icon: happyOutline,
-    title: 'FLS2N: Tari Kreasi Daerah & Seni Monolog',
-    desc: 'Eksplorasi cerita rakyat Minahasa, Bolaang Mongondow, dan Sangihe',
-    deadline: '20 Juli 2025', quota: '1 Tim/Cabang', urut: 20250720,
-  },
-  {
-    level: 'SMA / SLB', jenjang: ['SMA', 'SLB'], tone: 'blue', field: 'Olahraga & Kebugaran', icon: waterOutline,
-    title: 'O2SN: Cabang Atletik & Renang Pelajar',
-    desc: 'Kompetisi fisik putra/putri, rekor waktu sprint dan gaya bebas',
-    deadline: '25 Juli 2025', quota: '2 Atlet/Nomor', urut: 20250725,
-  },
-  {
-    level: 'SMA / MA', jenjang: ['SMA', 'MA'], tone: 'blue', field: 'Sains & Matematika', icon: flaskOutline,
-    title: 'Olimpiade Sains Daerah (OSD) Sulut',
-    desc: 'Fisika Terapan, Matematika Komputasi, dan Biologi Lingkungan',
-    deadline: '30 Juli 2025', quota: 'Terbuka', urut: 20250730,
-  },
-];
+/** Warna & ikon kartu ditentukan dari kategori lomba. */
+function gaya(kategori: string): { tone: string; icon: string } {
+  const k = kategori.toLowerCase();
+  if (/seni|budaya|kearifan|tari|musik/.test(k)) return { tone: 'amber', icon: happyOutline };
+  if (/olahraga|kebugaran|atlet/.test(k)) return { tone: 'blue', icon: waterOutline };
+  if (/sains|matematika|riset|olimpiade/.test(k)) return { tone: 'blue', icon: flaskOutline };
+  return { tone: 'gray', icon: desktopOutline };
+}
+
+const formatTanggal = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Belum ditentukan';
+
+function keKartu(l: LombaSiswa): Lomba {
+  return {
+    id: l.id,
+    level: l.jenjang.length ? l.jenjang.join(' / ') : 'Semua Jenjang',
+    jenjang: l.jenjang,
+    field: l.kategori || (l.bidang[0]?.nama ?? ''),
+    title: l.nama,
+    desc: l.deskripsi || l.bidang.map((b) => b.nama).join(', '),
+    deadline: formatTanggal(l.batas),
+    quota: l.kuota,
+    urut: l.batas ? new Date(l.batas).getTime() : Number.MAX_SAFE_INTEGER,
+    ...gaya(l.kategori),
+  };
+}
+
+const lomba = ref<Lomba[]>([]);
+const memuat = ref(true);
+const gagalMuat = ref(false);
+
+async function muat() {
+  memuat.value = true;
+  gagalMuat.value = false;
+  try {
+    const [daftar, s] = await Promise.all([ambilDaftarLomba(), ambilStatistikBeranda().catch(() => null)]);
+    lomba.value = daftar.map(keKartu);
+    if (s) statistik.value = s;
+  } catch (e) {
+    console.error(e);
+    gagalMuat.value = true;
+  } finally {
+    memuat.value = false;
+  }
+}
+
+onIonViewWillEnter(muat);
+
+// Hitung mundur ke tenggat lomba dibuka yang paling dekat.
+const deadline = computed(() => {
+  const akanDatang = lomba.value.map((l) => l.urut).filter((t) => t > Date.now() && t < Number.MAX_SAFE_INTEGER);
+  return akanDatang.length ? Math.min(...akanDatang) : 0;
+});
 
 const activeJenjang = ref('semua');
 const urutan = ref<'tenggat' | 'judul'>('tenggat');
@@ -228,14 +259,16 @@ const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const filteredLomba = computed(() => {
-  const list = activeJenjang.value === 'semua' ? [...lomba] : lomba.filter((l) => l.jenjang.includes(activeJenjang.value));
+  const list = activeJenjang.value === 'semua'
+    ? [...lomba.value]
+    : lomba.value.filter((l) => !l.jenjang.length || l.jenjang.includes(activeJenjang.value));
   return list.sort((a, b) => (urutan.value === 'judul' ? a.title.localeCompare(b.title) : a.urut - b.urut));
 });
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
 const countdown = computed(() => {
-  const sisa = Math.max(0, Math.floor((deadline - now.value) / 1000));
+  const sisa = Math.max(0, Math.floor((deadline.value - now.value) / 1000));
   return [
     { label: 'Hari', value: pad(Math.floor(sisa / 86400)) },
     { label: 'Jam', value: pad(Math.floor((sisa % 86400) / 3600)) },
@@ -254,25 +287,26 @@ onUnmounted(() => {
 
 /* ---------- Aksi ---------- */
 
-function bukaUnggah(judulLomba: string) {
-  ionRouter.navigate(`${SISWA_ROUTES.unggah}?lomba=${encodeURIComponent(judulLomba)}`, 'forward', 'push');
+function bukaUnggah(idLomba: number) {
+  ionRouter.navigate(`${SISWA_ROUTES.unggah}?id=${idLomba}`, 'forward', 'push');
 }
 
 async function daftarSekarang() {
+  if (!filteredLomba.value.length) return toast('Belum ada lomba yang dibuka.', 'warning');
   const p = await pilihRadio(
     'Pilih Cabang Lomba',
-    filteredLomba.value.map((l) => ({ label: l.title, value: l.title })),
+    filteredLomba.value.map((l) => ({ label: l.title, value: String(l.id) })),
     'Lanjut',
   );
-  if (p) bukaUnggah(p);
+  if (p) bukaUnggah(Number(p));
 }
 
 function detail(l: Lomba) {
-  bukaUnggah(l.title);
+  bukaUnggah(l.id);
 }
 
-async function unduhJuknis(judulLomba = 'FLS2N Sulut 2025') {
-  const url = await jalankan('Membuka juknis...', () => ambilUrlJuknis(judulLomba));
+async function unduhJuknis(idLomba?: number) {
+  const url = await jalankan('Membuka juknis...', () => ambilUrlJuknis(idLomba));
   if (url) bukaUrl(url);
 }
 

@@ -11,7 +11,8 @@ import { alertCircle, checkmarkCircle, closeCircle, informationCircle } from 'io
 import {
   masukKartu, keluarKartu, masukSheet, keluarSheet, masukToast, keluarToast, rayakan,
 } from './useAnimasi';
-import { ambilSiswaAktif, unggahKarya, keluarAkun } from '../services/guruService';
+import { ambilSiswaAktif, unggahKarya, keluarAkun, ambilBidangDibuka } from '../services/guruService';
+import { PesanError } from '../lib/supabase';
 
 /**
  * Alamat halaman guru. SESUAIKAN dengan path di src/router/index.ts.
@@ -33,6 +34,7 @@ export const GURU_ROUTES = {
   panduan: '/gurupanduan',
   riwayatSiswa: (nisn: string) => `/gururiwayatsiswa?nisn=${nisn}`,
   unggahKarya: '/guruunggahkarya',
+  verifikasiSiswa: '/guruverifikasisiswa',
   daftar: '/gurupendaftaran',
   statusMenunggu: '/gurustatusakun',
   statusPerbaikan: '/gurustatusperbaikan',
@@ -215,7 +217,7 @@ export function useGuruAksi() {
       return r;
     } catch (e) {
       console.error(e);
-      await toast('Terjadi kesalahan. Silakan coba lagi.', 'danger');
+      await toast(e instanceof PesanError ? e.message : 'Terjadi kesalahan. Silakan coba lagi.', 'danger');
       return null;
     } finally {
       await l.dismiss();
@@ -299,6 +301,7 @@ export function useGuruAksi() {
     const p = await pilihMenu('Menu Guru', [
       { text: 'Beranda', value: GURU_ROUTES.beranda },
       { text: 'Data Siswa', value: GURU_ROUTES.siswa },
+      { text: 'Verifikasi Akun Siswa', value: GURU_ROUTES.verifikasiSiswa },
       { text: 'Karya Siswa', value: GURU_ROUTES.karya },
       { text: 'Katalog Lomba', value: GURU_ROUTES.lomba },
       { text: 'Profil', value: GURU_ROUTES.profil },
@@ -329,7 +332,7 @@ export function useGuruAksi() {
     if (r) ionRouter.navigate(GURU_ROUTES.login, 'root', 'replace');
   }
 
-  /** Alur upload karya baru: pilih siswa → isi judul & kategori → pilih berkas → kirim. */
+  /** Alur upload karya baru: pilih siswa → pilih lomba/bidang → isi judul → pilih berkas → kirim. */
   async function uploadKaryaBaru(onBerhasil?: (d: { judul: string; nisn: string; kategori: string; file: File }) => void) {
     const siswa = await jalankan('Memuat data siswa...', ambilSiswaAktif);
     if (!siswa?.length) return;
@@ -341,21 +344,33 @@ export function useGuruAksi() {
     );
     if (!nisn) return;
 
+    const bidang = await jalankan('Memuat lomba...', ambilBidangDibuka);
+    if (!bidang) return;
+    if (!bidang.length) return toast('Belum ada lomba yang sedang dibuka.', 'warning');
+    const idBidang = await pilihRadio(
+      'Pilih Lomba / Bidang',
+      bidang.map((b) => ({ label: `${b.lomba} • ${b.bidang}`, value: String(b.idBidang) })),
+      'Lanjut',
+    );
+    if (!idBidang) return;
+    const dipilih = bidang.find((b) => String(b.idBidang) === idBidang)!;
+
     const isian = await formAlert(
       'Data Karya',
-      [
-        { name: 'judul', type: 'text', placeholder: 'Judul karya' },
-        { name: 'kategori', type: 'text', placeholder: 'Kategori lomba, mis. FLS2N Sinematografi' },
-      ],
+      [{ name: 'judul', type: 'text', placeholder: 'Judul karya' }],
       'Pilih Berkas',
-      (d) => ((d.judul ?? '').trim().length < 5 ? 'Judul minimal 5 karakter.' : !(d.kategori ?? '').trim() ? 'Kategori wajib diisi.' : ''),
+      (d) => ((d.judul ?? '').trim().length < 5 ? 'Judul minimal 5 karakter.' : ''),
+      `${dipilih.lomba} • ${dipilih.bidang}`,
     );
     if (!isian) return;
 
-    const file = await pilihBerkas('video/mp4,application/pdf,application/zip,.zip', 500);
+    // Batas Storage 50 MB per berkas; video besar sebaiknya lewat tautan di formulir lengkap.
+    const file = await pilihBerkas('video/mp4,application/pdf,application/zip,.zip', 50);
     if (!file) return;
 
-    const data = { judul: isian.judul.trim(), kategori: isian.kategori.trim(), nisn, file };
+    const data = {
+      judul: isian.judul.trim(), kategori: `${dipilih.lomba} • ${dipilih.bidang}`, idBidang: dipilih.idBidang, nisn, file,
+    };
     const r = await jalankan('Mengunggah karya...', () => unggahKarya(data), 'Karya berhasil diajukan.');
     if (r) onBerhasil?.(data);
   }

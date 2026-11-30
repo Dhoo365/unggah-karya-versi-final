@@ -42,20 +42,20 @@
           </section>
 
           <!-- Peringatan batas waktu -->
-          <section class="deadline" role="button" @click="bukaJadwal">
+          <section v-if="tenggat" class="deadline" role="button" @click="bukaJadwal">
             <div class="deadline__icon"><ion-icon :icon="alarmOutline" /></div>
             <div class="deadline__text">
-              <b class="deadline__title">Batas Penilaian Mendekat</b>
-              <p class="deadline__desc">Input skor akhir rubrik ditutup <b>28 Februari 2026</b> pukul 23:59 WITA.</p>
+              <b class="deadline__title">Jadwal Pengumuman Hasil</b>
+              <p class="deadline__desc">Selesaikan dan kunci semua nilai sebelum <b>{{ tenggat.tanggal }}</b>.</p>
             </div>
-            <span class="deadline__badge">3 Hari Lagi</span>
+            <span class="deadline__badge">{{ tenggat.badge }}</span>
           </section>
 
           <!-- Rekapitulasi -->
           <section>
             <div class="section-head">
               <h2 class="section-head__title">Rekapitulasi Tugas Juri</h2>
-              <span class="section-head__note section-head__note--blue">Tahun Ajaran 2025/2026</span>
+              <span class="section-head__note section-head__note--blue">Tahun Ajaran {{ tahunAjaran }}</span>
             </div>
             <div class="recap">
               <div v-for="r in recap" :key="r.label" class="recap__card" role="button" @click="bukaRekap(r.to)">
@@ -90,6 +90,7 @@
             </div>
           </section>
 
+          <p v-if="!lombas.length" class="kosong">Belum ada lomba yang ditugaskan kepada Anda. Hubungi admin SIKARYA.</p>
           <article v-for="l in tampil" :key="l.title" class="lomba">
             <div class="lomba__top">
               <span class="lomba__tag" :class="'lomba__tag--' + l.tone"><ion-icon :icon="l.tagIcon" /> {{ l.tag }}</span>
@@ -125,9 +126,9 @@
           <section class="info">
             <h2 class="info__title"><ion-icon :icon="megaphoneOutline" /> Instruksi Tim Teknis SIKARYA Sulut</h2>
             <p class="info__text">
-              Setiap dewan juri wajib memastikan penilaian 4 aspek kriteria (Orisinalitas, Teknik, Penghayatan, dan
-              Kesesuaian Tema) telah tersimpan dengan status verifikasi ganda sebelum sinkronisasi data final ke
-              Puspresnas/Dinas Provinsi.
+              Nilai setiap karya diisi per kriteria sesuai rubrik yang dikunci admin. Simpan sebagai draf bila belum
+              selesai, lalu kunci nilai final. Nilai akhir peserta adalah rata-rata skor semua juri di bidang tersebut
+              dan baru tampil ke peserta setelah diumumkan admin.
             </p>
             <div class="info__foot">
               <span class="info__org">Sekretariat Disdikbud Kota Manado</span>
@@ -143,8 +144,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { IonPage, IonContent, IonIcon, useIonRouter } from '@ionic/vue';
+import { ref, computed, reactive } from 'vue';
+import { IonPage, IonContent, IonIcon, useIonRouter, onIonViewWillEnter } from '@ionic/vue';
 import {
   hammerOutline,
   notificationsOutline,
@@ -162,64 +163,137 @@ import {
   playCircleOutline,
   listOutline,
   megaphoneOutline,
+  flaskOutline,
 } from 'ionicons/icons';
 
 import JuriTabbar from './JuriTabbar.vue';
 import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
+import { ambilAkunJuri, ambilAntrean, ambilTugasJuri, inisialJuri, type KaryaJuri } from '../../services/juriService';
+import { PesanError } from '../../lib/supabase';
 
 const ionRouter = useIonRouter();
-const { bukaNotifikasi, bukaJadwal, bukaDokumen, buka } = useJuriAksi();
+const { bukaNotifikasi, bukaJadwal, bukaDokumen, buka, toast, pastikanPakta } = useJuriAksi();
 
-// TODO: ganti dengan data profil juri dari server
-const juri = {
-  name: 'Dr. Timothy Mumek, S.T., M.T.',
-  role: 'Ketua Dewan Juri Kota Manado',
-  nip: '197805142003121002',
-  org: 'UNIMA / Disdikbud Kota Manado',
-  initial: 'TM',
-  photo: '/assets/moty.png', // isi dengan path foto, misalnya '/assets/juri/timothy.jpg'
+const juri = reactive({
+  name: '',
+  role: 'Dewan Juri',
+  nip: '-',
+  org: '',
+  initial: '',
+  photo: '',
+});
+
+const tahunAjaran = (() => {
+  const d = new Date();
+  const awal = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${awal}/${awal + 1}`;
+})();
+
+type Tugas = Awaited<ReturnType<typeof ambilTugasJuri>>[number];
+const tugas = ref<Tugas[]>([]);
+const karya = ref<KaryaJuri[]>([]);
+let paktaDitanya = false;
+
+async function muat() {
+  try {
+    const [a, t, k] = await Promise.all([ambilAkunJuri(), ambilTugasJuri(), ambilAntrean()]);
+    Object.assign(juri, {
+      name: a.nama,
+      role: a.peran || 'Dewan Juri',
+      nip: a.nomor || '-',
+      org: [a.instansi, a.bidangKeahlian].filter(Boolean).join(' • ') || 'Dewan Juri SIKARYA',
+      initial: inisialJuri(a.nama),
+    });
+    tugas.value = t;
+    karya.value = k;
+    if (!a.paktaDisetujui && !paktaDitanya) {
+      paktaDitanya = true;
+      pastikanPakta();
+    }
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat data juri.', 'danger');
+  }
+}
+
+onIonViewWillEnter(muat);
+
+const selesai = computed(() => karya.value.filter((k) => k.final).length);
+const recap = computed(() => {
+  const total = karya.value.length;
+  const pct = total ? Math.round((selesai.value / total) * 100) : 0;
+  return [
+    { label: 'Total Karya', value: total, tag: 'Beban', tone: 'blue', icon: clipboardOutline, to: JURI_ROUTES.antrean },
+    { label: 'Selesai', value: selesai.value, tag: `${pct}%`, tone: 'green', icon: checkmarkCircleOutline, to: JURI_ROUTES.riwayat },
+    { label: 'Belum Nilai', value: total - selesai.value, tag: 'Wajib', tone: 'orange', icon: timeOutline, to: JURI_ROUTES.antrean },
+  ];
+});
+
+/** Tanggal pengumuman terdekat dari lomba yang masih berjalan. */
+const tenggat = computed(() => {
+  const t = tugas.value
+    .filter((x) => x.status !== 'selesai' && x.pengumuman)
+    .map((x) => x.pengumuman as string)
+    .sort()[0];
+  if (!t) return null;
+  const d = new Date(t);
+  const hari = Math.ceil((d.getTime() - Date.now()) / 86400000);
+  return {
+    tanggal: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' }),
+    badge: hari < 0 ? 'Lewat' : hari === 0 ? 'Hari Ini' : `${hari} Hari Lagi`,
+  };
+});
+
+const SAINS = /riset|inovasi|ilmiah|sains|teknologi|kir|robot/i;
+const STATUS_LOMBA: Record<string, string> = {
+  draf: 'Persiapan', dibuka: 'Pendaftaran & Penjurian', ditutup: 'Penjurian Berlangsung', selesai: 'Selesai',
 };
 
-const recap = [
-  { label: 'Total Karya', value: 24, tag: 'Beban', tone: 'blue', icon: clipboardOutline, to: JURI_ROUTES.antrean },
-  { label: 'Selesai', value: 18, tag: '75%', tone: 'green', icon: checkmarkCircleOutline, to: JURI_ROUTES.riwayat },
-  { label: 'Belum Nilai', value: 6, tag: 'Wajib', tone: 'orange', icon: timeOutline, to: JURI_ROUTES.antrean },
-];
+const lombas = computed(() => {
+  const grup = new Map<number, Tugas[]>();
+  for (const t of tugas.value) grup.set(t.idLomba, [...(grup.get(t.idLomba) ?? []), t]);
+  return [...grup.entries()].map(([idLomba, daftar], i) => {
+    const t0 = daftar[0];
+    const milik = karya.value.filter((k) => k.idLomba === idLomba);
+    const done = milik.filter((k) => k.final).length;
+    const sains = SAINS.test(`${t0.lomba} ${t0.kategori}`);
+    const rubrikSiap = daftar.every((d) => d.rubrikTerkunci);
+    return {
+      key: String(idLomba),
+      filter: t0.lomba.length > 24 ? `${t0.lomba.slice(0, 22)}…` : t0.lomba,
+      tag: t0.kategori || 'Lomba',
+      tagIcon: sains ? flaskOutline : i % 2 ? colorPaletteOutline : ribbonOutline,
+      tone: i % 2 ? 'amber' : 'blue',
+      status: STATUS_LOMBA[t0.status] ?? 'Penjurian',
+      title: t0.lomba,
+      lineIcon: sains ? constructOutline : schoolOutline,
+      line: t0.jenjang.length ? `Jenjang ${t0.jenjang.join(' / ')}` : 'Semua jenjang',
+      doc: `Bidang: ${daftar.map((d) => d.bidang).join(', ')}${rubrikSiap ? '' : ' • rubrik belum dikunci'}`,
+      docJenis: null as null,
+      done,
+      total: milik.length,
+      left: milik.length ? `Sisa ${milik.length - done} karya` : 'Belum ada karya valid',
+      note: rubrikSiap ? 'Rubrik Siap' : 'Menunggu Rubrik',
+      noteTone: rubrikSiap ? 'green' : 'orange',
+      ctaIcon: sains ? listOutline : playCircleOutline,
+    };
+  });
+});
 
-const lombas = [
-  {
-    key: 'tari', filter: 'FLS2N Seni Tari',
-    tag: 'FLS2N 2026', tagIcon: ribbonOutline, tone: 'blue', status: 'Penjurian Berlangsung',
-    title: 'FLS2N Seni Budaya & Tari Kreasi 2026 – Kota Manado',
-    lineIcon: schoolOutline, line: 'Jenjang SMP & SMA Se-Kota Manado',
-    doc: 'SK Kadis No. 420/Disdik-Mdo/2026', docJenis: 'sk' as const,
-    done: 10, total: 14, left: 'Sisa 4 karya video tari', note: 'Tenggat: 28 Feb', noteTone: 'orange',
-    ctaIcon: playCircleOutline,
-  },
-  {
-    key: 'kriya', filter: 'Kriya & Desain',
-    tag: 'Kriya & Desain', tagIcon: colorPaletteOutline, tone: 'amber', status: 'Penjurian Tahap 1',
-    title: 'Festival Inovasi Kriya & Desain Kreatif Pelajar Manado',
-    lineIcon: constructOutline, line: 'Kategori: SMK Vokasi',
-    doc: 'Rubrik: Estetika, Ergonomi, Portofolio PDF', docJenis: 'panduan-rubrik' as const,
-    done: 8, total: 10, left: 'Sisa 2 portofolio fisik/desain', note: 'Tersedia Berkas', noteTone: 'green',
-    ctaIcon: listOutline,
-  },
-];
-
-const filters = [{ key: 'semua', label: 'Semua Lomba' }, ...lombas.map((l) => ({ key: l.key, label: l.filter }))];
+const filters = computed(() => [{ key: 'semua', label: 'Semua Lomba' }, ...lombas.value.map((l) => ({ key: l.key, label: l.filter }))]);
 const active = ref('semua');
-const tampil = computed(() => (active.value === 'semua' ? lombas : lombas.filter((l) => l.key === active.value)));
+const tampil = computed(() => (active.value === 'semua' ? lombas.value : lombas.value.filter((l) => l.key === active.value)));
 
-const percent = (l: { done: number; total: number }) => Math.round((l.done / l.total) * 100);
+const percent = (l: { done: number; total: number }) => (l.total ? Math.round((l.done / l.total) * 100) : 0);
 
-function bukaAntrean(kategori: string) {
-  ionRouter.navigate(`${JURI_ROUTES.antrean}?lomba=${kategori}`, 'forward', 'push');
+function bukaAntrean(idLomba: string) {
+  ionRouter.navigate(`${JURI_ROUTES.antrean}?lomba=${idLomba}`, 'forward', 'push');
 }
 
 function bukaRekap(to: string) {
   buka(to);
 }
+
 </script>
 
 <style scoped>
@@ -891,4 +965,13 @@ function bukaRekap(to: string) {
 
 /* === Perbaikan ukuran tombol (otomatis) === */
 .filters__item { max-width: none; white-space: nowrap; }
+.kosong {
+  margin: 8px 0 16px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px dashed #c3c6d4;
+  text-align: center;
+  font-size: 13px;
+  color: #64748b;
+}
 </style>

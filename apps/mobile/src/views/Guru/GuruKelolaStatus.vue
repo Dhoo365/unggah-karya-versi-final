@@ -13,7 +13,7 @@
               <strong>Kelola Status Siswa</strong>
               <span>
                 <ion-icon :icon="schoolOutline" />
-                SMP Negeri 1 Manado
+                {{ siswa.sekolah || 'Sekolah Anda' }}
               </span>
             </div>
           </div>
@@ -102,7 +102,7 @@
                 v-model="catatan"
                 rows="3"
                 maxlength="250"
-                placeholder="Contoh: Siswa aktif terdaftar tim Olimpiade Sains Sulut 2026"
+                placeholder="Contoh: Siswa lulus angkatan tahun ajaran ini"
                 :aria-invalid="!!tampilError.catatan"
               />
 
@@ -177,14 +177,16 @@
 
 <script setup lang="ts">
 
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 
 import {
   IonPage,
   IonContent,
-  IonIcon
+  IonIcon,
+  onIonViewWillEnter
 } from '@ionic/vue';
+import { PesanError } from '../../lib/supabase';
 
 import {
   arrowBack,
@@ -201,27 +203,63 @@ import {
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { ubahStatusSiswa, type StatusSiswa } from '../../services/guruService';
+import {
+  ubahStatusSiswa, ambilSiswaByNisn, ambilRiwayatStatus, type StatusSiswa, type RiwayatStatus,
+} from '../../services/guruService';
 
 const route = useRoute();
 const { kembali, konfirmasi, info, jalankan, toast } = useGuruAksi();
 
 type Status = StatusSiswa;
 
-const NAMA_GURU = 'Ahmad Fauzi, S.Pd.'; // TODO: ambil dari sesi login
+// NISN dari URL: /gurukelolastatus?nisn=...
+const nisnDariUrl = computed(() => String(route.params.nisn ?? route.query.nisn ?? ''));
 
-// NISN dari URL: /guru/siswa/:nisn/status
-const nisnDariUrl = String(route.params.nisn ?? route.query.nisn ?? '123457');
-
-// TODO: ambil data siswa dari database berdasarkan nisnDariUrl
-const siswa = {
-  nama: 'Budi Santoso',
-  nisn: nisnDariUrl,
-  kelas: 'IX-B',
-  sekolah: 'SMPN 1 Manado'
-};
+const siswa = reactive({
+  id: 0,
+  nama: '',
+  nisn: '',
+  kelas: '',
+  sekolah: ''
+});
 
 const statusSekarang = ref<Status>('aktif');
+
+const LABEL_AUDIT: Record<string, string> = {
+  aktif: 'Aktif', lulus: 'Lulus', nonaktif: 'Pindah / Non-Aktif', ditangguhkan: 'Ditangguhkan',
+  menunggu: 'Menunggu', perbaikan: 'Perlu Perbaikan', ditolak: 'Ditolak',
+};
+
+function keLog(r: RiwayatStatus) {
+  return {
+    waktu: formatWaktu(new Date(r.waktu)),
+    label: r.jenis === 'verifikasi_akun'
+      ? (r.statusBaru === 'aktif' ? 'Akun Disetujui' : `Akun ${LABEL_AUDIT[r.statusBaru] ?? r.statusBaru}`)
+      : LABEL_AUDIT[r.statusBaru] ?? r.statusBaru,
+    tone: r.jenis === 'verifikasi_akun' ? 'tone-blue' : r.statusBaru === 'aktif' ? 'tone-green' : 'tone-blue',
+    isi: r.catatan ?? (r.jenis === 'verifikasi_akun' ? 'Verifikasi akun siswa.' : 'Perubahan status siswa.'),
+    oleh: r.oleh
+  };
+}
+
+async function muat() {
+  if (!nisnDariUrl.value) {
+    toast('Siswa tidak dipilih.', 'warning');
+    return kembali(GURU_ROUTES.siswa);
+  }
+  try {
+    const s = await ambilSiswaByNisn(nisnDariUrl.value);
+    Object.assign(siswa, { id: s.id, nama: s.nama, nisn: s.nisn, kelas: s.kelas, sekolah: s.sekolah });
+    statusSekarang.value = s.status;
+    statusBaru.value = s.status;
+    log.value = (await ambilRiwayatStatus(s.id)).map(keLog);
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat data siswa.', 'danger');
+  }
+}
+
+onIonViewWillEnter(muat);
 
 const opsi: { value: Status; label: string; desc: string; peringatan?: boolean }[] = [
   {
@@ -232,7 +270,7 @@ const opsi: { value: Status; label: string; desc: string; peringatan?: boolean }
   {
     value: 'lulus',
     label: 'Lulus',
-    desc: 'Telah menyelesaikan masa pendidikan resmi di SMPN 1 Manado (Alumni).'
+    desc: 'Telah menyelesaikan masa pendidikan resmi di sekolah ini (Alumni).'
   },
   {
     value: 'nonaktif',
@@ -260,24 +298,7 @@ const inisial = computed(() =>
     .toUpperCase()
 );
 
-// TODO: ganti dengan log audit dari database
-const log = ref([
-  {
-    waktu: '15 Januari 2026 • 09:42 WITA',
-    label: 'Aktif',
-    tone: 'tone-green',
-    isi: 'Pendaftaran semester genap & verifikasi kelayakan kompetisi saintek.',
-    oleh: 'Ahmad Fauzi, S.Pd.'
-  },
-  {
-    waktu: '18 Juli 2025 • 14:10 WITA',
-    label: 'Registrasi Baru',
-    tone: 'tone-blue',
-    isi: 'Sinkronisasi data NISN siswa dari basis Dapodikdasmen Sulut.',
-    oleh: 'Ahmad Fauzi, S.Pd.'
-  }
-]);
-
+const log = ref<{ waktu: string; label: string; tone: string; isi: string; oleh: string }[]>([]);
 /* ---------- Form ---------- */
 
 const statusBaru = ref<Status>(statusSekarang.value);
@@ -357,13 +378,6 @@ async function simpan() {
   mengirim.value = false;
   if (!r) return;
 
-  log.value.unshift({
-    waktu: formatWaktu(r.waktu),
-    label: labelStatus(statusBaru.value),
-    tone: statusBaru.value === 'aktif' ? 'tone-green' : 'tone-blue',
-    isi: catatan.value.trim(),
-    oleh: NAMA_GURU
-  });
   statusSekarang.value = statusBaru.value;
   catatan.value = '';
   dicoba.value = false;

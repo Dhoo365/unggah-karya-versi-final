@@ -9,7 +9,7 @@
         </ion-buttons>
         <div class="topbar__title">
           <h1>Karya Siswa Sekolah</h1>
-          <p>SMP Negeri 1 Manado <i class="dot" /> Dikda Sulut</p>
+          <p>{{ akun?.sekolah || 'Sekolah Anda' }} <i class="dot" /> Dikda Sulut</p>
         </div>
         <ion-buttons slot="end">
           <ion-button aria-label="Filter" @click="pilihFilter"><ion-icon slot="icon-only" :icon="optionsOutline" /></ion-button>
@@ -31,8 +31,8 @@
         <section class="period">
           <div class="period__icon"><ion-icon :icon="businessOutline" /></div>
           <div>
-            <strong>T.A. 2025/2026 Gelombang I</strong>
-            <p>Batas Kurasi Dispen: 30 Juni 2026</p>
+            <strong>T.A. {{ tahunAjaran }}</strong>
+            <p>{{ karya.length }} karya terdaftar dari sekolah Anda</p>
           </div>
           <span class="period__badge">Aktif</span>
         </section>
@@ -99,13 +99,13 @@
 
             <!-- Menunggu -->
             <template v-if="k.status === 'menunggu'">
-              <div class="file">
+              <div v-if="k.file" class="file">
                 <ion-icon :icon="attachOutline" />
                 <span class="file__name">{{ k.file }}</span>
                 <span class="file__size">{{ k.ukuran }}</span>
               </div>
               <div class="btnrow">
-                <button class="btn-soft" @click="lihatBerkas(k)"><ion-icon :icon="eyeOutline" /> Lihat Berkas</button>
+                <button class="btn-soft" :disabled="!k.adaBerkas" @click="lihatBerkas(k)"><ion-icon :icon="eyeOutline" /> Lihat Berkas</button>
                 <button class="btn-outline" @click="tarik(k)"><ion-icon :icon="closeCircleOutline" /> Tarik / Batalkan</button>
               </div>
             </template>
@@ -144,7 +144,8 @@
           </article>
         </TransitionGroup>
 
-        <p v-if="!filtered.length" class="empty">Belum ada karya pada kategori ini.</p>
+        <p v-if="memuat" class="empty">Memuat karya siswa...</p>
+        <p v-else-if="!filtered.length" class="empty">Belum ada karya pada kategori ini.</p>
 
         <p class="note">
           <ion-icon :icon="informationCircleOutline" />
@@ -162,7 +163,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   IonPage, IonHeader, IonToolbar, IonContent, IonButtons, IonButton, IonIcon,
-  IonRefresher, IonRefresherContent,
+  IonRefresher, IonRefresherContent, onIonViewWillEnter,
 } from '@ionic/vue';
 import {
   arrowBack, optionsOutline, notificationsOutline, businessOutline, cloudUploadOutline,
@@ -173,33 +174,47 @@ import {
 } from 'ionicons/icons';
 import GuruTabbar from './GuruTabbar.vue';
 import { useGuruAksi } from '../../composables/useGuruAksi';
-import { tarikKarya, unggahUlangBerkas, ambilUrlBerkas } from '../../services/guruService';
+import { tarikKarya, unggahUlangBerkas, ambilUrlBerkas, ambilKaryaSekolah, type KaryaSekolah } from '../../services/guruService';
+import { useAkunGuru } from '../../composables/useAkunGuru';
 
 type Status = 'menunggu' | 'revisi' | 'dinilai';
 type Filter = 'semua' | 'menunggu' | 'revisi' | 'diterima';
 
-interface Karya {
-  id: number;
-  status: Status;
-  judul: string;
-  siswa: string;
-  kelas: string;
-  kategori: string;
+interface Karya extends KaryaSekolah {
   kategoriIcon: string;
-  tanggal?: string;
-  batas?: string;
-  file?: string;
-  ukuran?: string;
-  alasan?: string;
   catatanJuri?: string;
-  skor?: number;
-  juriSelesai?: number;
-  juriTotal?: number;
 }
+
+const { akun, tahunAjaran } = useAkunGuru();
+
+/** Ikon kategori dari nama lomba/bidang. */
+function ikonKategori(kategori: string) {
+  const k = kategori.toLowerCase();
+  if (/film|video|sinema/.test(k)) return filmOutline;
+  if (/teknologi|robot|inovasi|lks/.test(k)) return hardwareChipOutline;
+  if (/seni|kriya|lukis|desain|tari/.test(k)) return colorPaletteOutline;
+  return documentTextOutline;
+}
+
+const memuat = ref(true);
+
+async function muat() {
+  memuat.value = true;
+  try {
+    karya.value = (await ambilKaryaSekolah()).map((k) => ({ ...k, kategoriIcon: ikonKategori(k.kategori) }));
+  } catch (e) {
+    console.error(e);
+    toast('Gagal memuat karya siswa.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+onIonViewWillEnter(muat);
 
 const route = useRoute();
 const {
-  kembali, bukaNotifikasi, konfirmasi, jalankan, pilihBerkas, pilihMenu, info, bukaUrl, bagikan, uploadKaryaBaru,
+  kembali, bukaNotifikasi, konfirmasi, jalankan, pilihBerkas, pilihMenu, info, bukaUrl, bagikan, uploadKaryaBaru, toast,
 } = useGuruAksi();
 
 const statusLabel: Record<Status, string> = {
@@ -213,27 +228,7 @@ const statusIcon: Record<Status, string> = {
   dinilai: checkmarkCircle,
 };
 
-// TODO: ambil daftar karya dari database
-const karya = ref<Karya[]>([
-  {
-    id: 1, status: 'menunggu', judul: 'Video Animasi Edukasi Bahari Bunaken',
-    siswa: 'Budi Santoso', kelas: 'IX-B', kategori: 'FLS2N Sinematografi & Seni Video',
-    kategoriIcon: filmOutline, tanggal: '14 Jun 2026',
-    file: 'MP4_Bunaken_FLS2N_BudiS.mp4', ukuran: '148 MB',
-  },
-  {
-    id: 2, status: 'revisi', judul: 'Robot Pemilah Sampah Pesisir Pantai Malalayang',
-    siswa: 'Andi Pratama', kelas: 'IX-A', kategori: 'LKS Karya Teknologi & Inovasi',
-    kategoriIcon: hardwareChipOutline, batas: '18 Jun 2026',
-    alasan: 'Surat pernyataan orisinalitas belum dibubuhi meterai Rp10.000 dan tanda tangan Kepala Sekolah.',
-    catatanJuri: 'Konsep robot sudah baik. Lengkapi dokumen legalitas, lalu unggah ulang dalam format PDF.',
-  },
-  {
-    id: 3, status: 'dinilai', judul: 'Kriya Anyam Bambu Khas Minahasa',
-    siswa: 'Citra Kirana', kelas: 'VIII-C', kategori: 'FLS2N Kriya Seni SMP',
-    kategoriIcon: colorPaletteOutline, skor: 88.5, juriSelesai: 2, juriTotal: 3,
-  },
-]);
+const karya = ref<Karya[]>([]);
 
 /* ---------- Filter ---------- */
 
@@ -272,8 +267,7 @@ async function pilihFilter() {
 }
 
 async function muatUlang(ev: CustomEvent) {
-  // TODO: muat ulang daftar karya dari database
-  await new Promise((r) => setTimeout(r, 600));
+  await muat();
   (ev.target as HTMLIonRefresherElement).complete();
 }
 
@@ -286,19 +280,8 @@ const hariIni = () => new Date().toLocaleDateString('id-ID', { day: 'numeric', m
 const ukuranMB = (f: File) => `${(f.size / 1024 / 1024).toFixed(1)} MB`;
 
 async function uploadBaru() {
-  await uploadKaryaBaru((d) => {
-    karya.value.unshift({
-      id: Date.now(),
-      status: 'menunggu',
-      judul: d.judul,
-      siswa: d.nisn, // TODO: tampilkan nama siswa dari respons database
-      kelas: '-',
-      kategori: d.kategori,
-      kategoriIcon: documentTextOutline,
-      tanggal: hariIni(),
-      file: d.file.name,
-      ukuran: ukuranMB(d.file),
-    });
+  await uploadKaryaBaru(async () => {
+    await muat();
     filter.value = 'menunggu';
   });
 }
@@ -330,6 +313,7 @@ async function uploadUlang(k: Karya) {
     tanggal: hariIni(),
     file: file.name,
     ukuran: ukuranMB(file),
+    adaBerkas: true,
     alasan: undefined,
     batas: undefined,
   });

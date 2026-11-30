@@ -16,7 +16,7 @@
               <ion-icon :icon="notificationsOutline" />
               <i class="topbar__dot"></i>
             </button>
-            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">FS</div>
+            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</div>
           </div>
         </header>
 
@@ -24,12 +24,12 @@
           <!-- Otoritas -->
           <section class="authority">
             <div class="authority__top">
-              <span class="authority__label">Otoritas Kepemimpinan Prov. Sulut</span>
-              <span class="authority__session"><i></i> Sesi Aman Eksekutif</span>
+              <span class="authority__label">Pimpinan • Dikda Prov. Sulut</span>
+              <span class="authority__session"><i></i> Sesi Aktif</span>
             </div>
             <div class="authority__chips">
-              <span class="chip chip--navy"><ion-icon :icon="shieldCheckmarkOutline" /> Akses Komando Kepala Balai</span>
-              <span class="chip chip--amber"><ion-icon :icon="checkmarkCircleOutline" /> TTE BSrE Tersertifikasi</span>
+              <span class="chip chip--navy"><ion-icon :icon="shieldCheckmarkOutline" /> Akses Pemantauan</span>
+              <span class="chip chip--amber"><ion-icon :icon="checkmarkCircleOutline" /> Baca-Saja</span>
             </div>
           </section>
 
@@ -44,7 +44,7 @@
               <div class="profile__info">
                 <h2 class="profile__name">{{ pimpinan.name }}</h2>
                 <b class="profile__role">{{ pimpinan.role }}</b>
-                <span class="profile__status"><i></i> Aktif • Otoritas Penuh TTE BSSN</span>
+                <span class="profile__status"><i></i> Aktif • Akses Pemantauan</span>
               </div>
             </div>
             <dl class="detail">
@@ -58,8 +58,8 @@
           <!-- Ringkasan -->
           <section>
             <div class="section-head">
-              <h3 class="section-head__title"><ion-icon :icon="statsChartOutline" /> Ringkasan Aktivitas Semester Ini</h3>
-              <span class="section-head__note">T.A. 2024/2025</span>
+              <h3 class="section-head__title"><ion-icon :icon="statsChartOutline" /> Ringkasan Pemantauan</h3>
+              <span class="section-head__note">T.A. {{ tahunAjaran }}</span>
             </div>
             <div class="stats">
               <div v-for="s in stats" :key="s.label" class="stat" role="button" @click="buka(s.to)">
@@ -68,9 +68,9 @@
                 <small class="stat__label">{{ s.label }}</small>
               </div>
             </div>
-            <button class="audit" type="button" @click="bukaDokumen('log-audit-tte')">
+            <button class="audit" type="button" @click="buka(PIMPINAN_ROUTES.lomba)">
               <ion-icon class="audit__icon" :icon="clipboardOutline" />
-              <span>Lihat Log Audit Tanda Tangan Digital Pimpinan</span>
+              <span>Buka Pemantauan Lomba</span>
               <ion-icon :icon="arrowForwardOutline" />
             </button>
           </section>
@@ -78,62 +78,29 @@
           <!-- Kredensial -->
           <section>
             <div class="section-head">
-              <h3 class="section-head__title"><ion-icon :icon="shieldOutline" /> Kredensial &amp; Otorisasi Keamanan</h3>
-              <span class="section-head__muted">Level Eksekutif</span>
+              <h3 class="section-head__title"><ion-icon :icon="shieldOutline" /> Keamanan Akun</h3>
             </div>
             <div class="card security">
               <div class="cert">
                 <div class="cert__head">
                   <span class="cert__icon"><ion-icon :icon="shieldCheckmarkOutline" /></span>
                   <div class="cert__text">
-                    <b>Sertifikat Digital TTE BSrE</b>
-                    <small>Balai Sertifikasi Elektronik - BSSN RI</small>
+                    <b>Akun Pemantauan SIKARYA</b>
+                    <small>Akses baca-saja • dibuat oleh admin</small>
                   </div>
-                  <span class="cert__valid">Valid</span>
+                  <span class="cert__valid">Aktif</span>
                 </div>
-                <p class="cert__id">ID: <b>BSrE-SULUT-981240</b> Masa Berlaku: <b>{{ berlaku }}</b></p>
-                <button class="cert__sync" type="button" :disabled="menyinkron" @click="sinkronSertifikat"><ion-icon :icon="syncOutline" :class="{ spin: menyinkron }" /> Sinkronisasi &amp; Perbarui Sertifikat Digital</button>
-              </div>
-
-              <div class="option">
-                <span class="option__icon option__icon--blue"><ion-icon :icon="fingerPrintOutline" /></span>
-                <div class="option__text">
-                  <b>Autentikasi Biometrik</b>
-                  <small>Sidik Jari &amp; Face ID untuk persetujuan cepat</small>
-                </div>
-                <label class="switch">
-                  <input v-model="biometrik" type="checkbox" @change="ubahBiometrik" />
-                  <span></span>
-                </label>
+                <p class="cert__id">Login: <b>NIP {{ akun?.nomor || '-' }}</b></p>
+                <button class="cert__sync" type="button" @click="infoAkses"><ion-icon :icon="shieldOutline" /> Tentang Hak Akses Pimpinan</button>
               </div>
 
               <div class="option option--pin">
                 <span class="option__icon option__icon--amber"><ion-icon :icon="keypadOutline" /></span>
                 <div class="option__text">
-                  <b>PIN Pengesahan SK &amp; Piagam</b>
-                  <small>6 Digit Terkonfigurasi Aman</small>
+                  <b>Kata Sandi Akun</b>
+                  <small>Dipakai untuk masuk ke Portal Eksekutif</small>
                 </div>
-                <button class="option__btn" type="button" @click="ubahPin">Ubah PIN</button>
-              </div>
-            </div>
-          </section>
-
-          <!-- Notifikasi -->
-          <section>
-            <div class="section-head">
-              <h3 class="section-head__title"><ion-icon :icon="notificationsOutline" /> Eskalasi Komando &amp; Notifikasi</h3>
-              <span class="section-head__muted">Real-time</span>
-            </div>
-            <div class="card notif">
-              <div v-for="n in notifs" :key="n.title" class="notif__row">
-                <div class="notif__text">
-                  <b>{{ n.title }}</b>
-                  <small>{{ n.desc }}</small>
-                </div>
-                <label class="switch">
-                  <input v-model="n.on" type="checkbox" @change="ubahNotif(n)" />
-                  <span></span>
-                </label>
+                <button class="option__btn" type="button" @click="ubahSandi">Ubah</button>
               </div>
             </div>
           </section>
@@ -141,7 +108,7 @@
           <!-- Bantuan -->
           <section>
             <div class="section-head">
-              <h3 class="section-head__title"><ion-icon :icon="headsetOutline" /> Bantuan &amp; Protokoler Khusus</h3>
+              <h3 class="section-head__title"><ion-icon :icon="headsetOutline" /> Bantuan</h3>
             </div>
             <div class="card help">
               <div v-for="h in help" :key="h.title" class="help__row" role="button" @click="bukaBantuanItem(h.key)">
@@ -156,7 +123,7 @@
           </section>
 
           <button class="logout" type="button" @click="keluar"><ion-icon :icon="logOutOutline" /> Keluar dari Portal Eksekutif</button>
-          <p class="version">SIKARYA DIKDA SULUT • v2.4.0 (Build 2024.11–BSSN)</p>
+          <p class="version">SIKARYA DIKDA SULUT</p>
         </div>
       </div>
     </ion-content>
@@ -165,8 +132,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { computed, ref } from 'vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   businessOutline,
   calendarOutline,
@@ -189,41 +156,63 @@ import {
   bookOutline,
   downloadOutline,
   logOutOutline,
+  mailOutline,
 } from 'ionicons/icons';
 
 import PimpinanTabbar from './PimpinanTabbar.vue';
 import { usePimpinanAksi, PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
-import {
-  sinkronSertifikatTte,
-  ubahPinPengesahan,
-  aturBiometrik,
-  aturNotifikasiPimpinan,
-  HOTLINE_IT,
-} from '../../services/pimpinanService';
+import { ambilAkunPimpinan, ambilDasbor, inisialNama, HOTLINE_IT, type AkunPimpinan, type Dasbor } from '../../services/pimpinanService';
+import { gantiSandiAkun, PesanError } from '../../lib/supabase';
 
 const {
-  bukaAgenda, bukaNotifikasi, bukaMenuAkun, bukaDokumen, buka, bukaUrl, keluar, jalankan, toast, formAlert, konfirmasi,
+  bukaAgenda, bukaNotifikasi, bukaMenuAkun, buka, bukaUrl, keluar, jalankan, toast, formAlert, info, inisialAkun,
 } = usePimpinanAksi();
 
-// TODO: ganti dengan data profil dari server
-const pimpinan = {
-  name: 'Dr. Femmy Sulistyowati, M.Pd.',
-  role: 'Kepala Balai & Dewan Pengarah Talenta',
-  initial: 'FS',
-  photo: '', // isi dengan path foto, misalnya '/assets/pimpinan/femmy.jpg'
-};
+const akun = ref<AkunPimpinan | null>(null);
+const dasbor = ref<Dasbor | null>(null);
 
-const detail = [
-  { label: 'NIP', value: '19680412 199303 2 004' },
-  { label: 'Pangkat / Gol.', value: 'Pembina Utama Muda (IV/c)' },
-  { label: 'Satuan Kerja', value: 'Balai Tekkomdik & Dikda Prov. Sulut' },
-];
+async function muat() {
+  try {
+    const [a, d] = await Promise.all([ambilAkunPimpinan(), ambilDasbor()]);
+    akun.value = a;
+    dasbor.value = d;
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat profil.', 'danger');
+  }
+}
 
-const stats = [
-  { value: '14', label: 'SK Diterbitkan', icon: documentOutline, tone: 'blue', to: PIMPINAN_ROUTES.prestasi },
-  { value: '124', label: 'E-Sertifikat Sah', icon: trophyOutline, tone: 'amber', to: PIMPINAN_ROUTES.prestasi },
-  { value: '100%', label: 'Sekolah Manado', icon: schoolOutline, tone: 'sky', to: PIMPINAN_ROUTES.lomba },
-];
+onIonViewWillEnter(muat);
+
+const tahunAjaran = (() => {
+  const d = new Date();
+  const awal = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${awal}/${awal + 1}`;
+})();
+
+const pimpinan = computed(() => ({
+  name: akun.value?.nama ?? '',
+  role: akun.value?.jabatan || 'Pimpinan',
+  initial: inisialNama(akun.value?.nama ?? ''),
+  photo: '',
+}));
+
+const detail = computed(() => [
+  { label: 'NIP', value: akun.value?.nomor || '-' },
+  { label: 'Satuan Kerja', value: akun.value?.unit || '-' },
+  { label: 'Email', value: akun.value?.email || '-' },
+]);
+
+const stats = computed(() => {
+  const d = dasbor.value;
+  const s = d?.sekolah ?? [];
+  const ikut = s.filter((x) => x.karya > 0).length;
+  return [
+    { value: String(d?.lombaTotal ?? 0), label: 'Lomba Terpantau', icon: documentOutline, tone: 'blue', to: PIMPINAN_ROUTES.lomba },
+    { value: String((d?.sertifikatValid ?? 0) + (d?.sertifikatPemenang ?? 0)), label: 'Sertifikat Sah', icon: trophyOutline, tone: 'amber', to: PIMPINAN_ROUTES.prestasi },
+    { value: s.length ? `${Math.round((ikut / s.length) * 100)}%` : '0%', label: 'Sekolah Berkarya', icon: schoolOutline, tone: 'sky', to: PIMPINAN_ROUTES.lomba },
+  ];
+});
 
 async function salin(d: { label: string; value: string }) {
   try {
@@ -234,89 +223,50 @@ async function salin(d: { label: string; value: string }) {
   }
 }
 
-/* ---------- Sertifikat & keamanan ---------- */
+/* ---------- Keamanan akun ---------- */
 
-const berlaku = ref('24 Des 2026');
-const menyinkron = ref(false);
-
-async function sinkronSertifikat() {
-  menyinkron.value = true;
-  const r = await jalankan('Menyinkronkan sertifikat BSrE...', sinkronSertifikatTte, 'Sertifikat digital diperbarui.');
-  menyinkron.value = false;
-  if (r) berlaku.value = r.berlaku;
-}
-
-const biometrik = ref(true);
-
-async function ubahBiometrik() {
-  const aktif = biometrik.value;
-  if (!aktif) {
-    const ok = await konfirmasi(
-      'Nonaktifkan biometrik?',
-      'Setiap persetujuan dan tanda tangan akan memerlukan PIN 6 digit.',
-      'Nonaktifkan',
-      true,
-    );
-    if (!ok) {
-      biometrik.value = true;
-      return;
-    }
-  }
-  const r = await jalankan('Menyimpan pengaturan...', () => aturBiometrik(aktif));
-  if (!r) biometrik.value = !aktif; // gagal → kembalikan posisi switch
-  else toast(aktif ? 'Autentikasi biometrik aktif.' : 'Autentikasi biometrik dinonaktifkan.', 'success');
-}
-
-async function ubahPin() {
-  const pin6 = (v?: string) => /^\d{6}$/.test((v ?? '').trim());
-  const isian = await formAlert(
-    'Ubah PIN Pengesahan',
+async function ubahSandi() {
+  const d = await formAlert(
+    'Ubah Kata Sandi',
     [
-      { name: 'lama', type: 'password', placeholder: 'PIN lama', attributes: { inputmode: 'numeric', maxlength: 6 } },
-      { name: 'baru', type: 'password', placeholder: 'PIN baru (6 digit)', attributes: { inputmode: 'numeric', maxlength: 6 } },
-      { name: 'ulang', type: 'password', placeholder: 'Ulangi PIN baru', attributes: { inputmode: 'numeric', maxlength: 6 } },
+      { name: 'lama', type: 'password', placeholder: 'Kata sandi lama' },
+      { name: 'baru', type: 'password', placeholder: 'Kata sandi baru (min. 8 karakter)' },
+      { name: 'ulang', type: 'password', placeholder: 'Ulangi kata sandi baru' },
     ],
     'Simpan',
-    (d) =>
-      !pin6(d.lama) ? 'PIN lama harus 6 digit angka.'
-        : !pin6(d.baru) ? 'PIN baru harus 6 digit angka.'
-          : d.baru === d.lama ? 'PIN baru harus berbeda dari PIN lama.'
-            : d.baru !== d.ulang ? 'Ulangi PIN baru tidak cocok.'
-              : '',
+    (v) => {
+      if (!v.lama) return 'Isi kata sandi lama.';
+      if ((v.baru ?? '').length < 8) return 'Kata sandi baru minimal 8 karakter.';
+      if (v.baru === v.lama) return 'Kata sandi baru harus berbeda.';
+      if (v.baru !== v.ulang) return 'Konfirmasi kata sandi tidak sama.';
+      return '';
+    },
   );
-  if (!isian) return;
-  await jalankan('Menyimpan PIN...', () => ubahPinPengesahan(isian.lama.trim(), isian.baru.trim()), 'PIN pengesahan diperbarui.');
+  if (!d) return;
+  await jalankan('Menyimpan kata sandi...', () => gantiSandiAkun(d.lama, d.baru), 'Kata sandi diperbarui.');
 }
 
-/* ---------- Notifikasi ---------- */
-
-const notifs = ref([
-  { title: 'Notifikasi Lomba Kritis (< 24 Jam)', desc: 'Pemberitahuan darurat batas penilaian juri', on: true },
-  { title: 'Laporan Harian Eksekutif (PDF)', desc: 'Terkirim otomatis pk 17.00 WITA via WA Dinas', on: true },
-  { title: 'Pemberitahuan Pleno Dewan Juri', desc: 'Pemberitahuan langsung saat rekapitulasi nilai tuntas', on: true },
-]);
-
-async function ubahNotif(n: { title: string; on: boolean }) {
-  const aktif = n.on;
-  try {
-    await aturNotifikasiPimpinan(n.title, aktif);
-    toast(`${aktif ? 'Diaktifkan' : 'Dinonaktifkan'}: ${n.title}`);
-  } catch {
-    n.on = !aktif;
-    toast('Gagal menyimpan pengaturan.', 'danger');
-  }
+function infoAkses() {
+  info(
+    'Akses Pemantauan',
+    'Akun pimpinan bersifat baca-saja: Anda dapat memantau lomba, progres juri, partisipasi sekolah, dan bank talenta. Perubahan data dilakukan oleh admin SIKARYA.',
+  );
 }
 
 /* ---------- Bantuan ---------- */
 
 const help = [
-  { key: 'hotline', title: 'Hotline Tim Teknis IT Dikda', desc: 'Layanan Prioritas Ajudan & Sekretariat', icon: headsetOutline, tone: 'blue', action: callOutline },
-  { key: 'buku-saku', title: 'Buku Saku Protokol TTE Digital', desc: 'Panduan resmi pejabat Pemprov Sulut (PDF)', icon: bookOutline, tone: 'blue', action: downloadOutline },
+  { key: 'hotline', title: 'Hotline Tim Teknis IT Dikda', desc: 'Layanan prioritas sekretariat', icon: headsetOutline, tone: 'blue', action: callOutline },
+  { key: 'panduan', title: 'Panduan Portal Pimpinan', desc: 'Cara membaca data pemantauan', icon: bookOutline, tone: 'blue', action: arrowForwardOutline },
 ];
 
 function bukaBantuanItem(key: string) {
   if (key === 'hotline') bukaUrl(HOTLINE_IT);
-  else bukaDokumen('buku-saku-tte');
+  else
+    info(
+      'Panduan Portal Pimpinan',
+      'Beranda: ringkasan kinerja & lomba yang perlu perhatian. Pantau Lomba: progres validasi berkas dan penilaian juri per lomba. Prestasi: bank talenta dan rekomendasi hasil kurasi admin. Semua angka diambil langsung dari database SIKARYA; tekan "Muat Ulang" untuk data terbaru.',
+    );
 }
 </script>
 

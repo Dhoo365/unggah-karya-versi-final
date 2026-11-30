@@ -16,20 +16,20 @@
               <ion-icon :icon="notificationsOutline" />
               <i class="topbar__dot"></i>
             </button>
-            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">FS</div>
+            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</div>
           </div>
         </header>
 
         <div class="body">
           <!-- Akses -->
           <div class="access">
-            <span class="access__chip"><ion-icon :icon="shieldCheckmarkOutline" /> Akses Komando Kepala Balai</span>
-            <span class="access__cert"><ion-icon :icon="shieldCheckmark" /> BSrE Bersertifikasi</span>
+            <span class="access__chip"><ion-icon :icon="shieldCheckmarkOutline" /> Akses Pemantauan Pimpinan</span>
+            <span class="access__cert"><ion-icon :icon="shieldCheckmark" /> Baca-Saja</span>
           </div>
 
           <header class="heading">
             <h2 class="heading__title">Bank Talenta &amp; Penganugerahan</h2>
-            <p class="heading__sub">Verifikasi pengesahan SK prestasi siswa &amp; delegasi provinsi.</p>
+            <p class="heading__sub">Pantau prestasi siswa &amp; rekomendasi delegasi provinsi hasil kurasi admin.</p>
           </header>
 
           <div class="filters">
@@ -47,45 +47,44 @@
           </div>
 
           <!-- Otorisasi SK -->
-          <section class="auth" :class="{ 'auth--done': skTertanda }">
+          <section class="auth" :class="{ 'auth--done': kurasi.rekom > 0 && kurasi.final === kurasi.rekom }">
             <div class="auth__top">
-              <span class="auth__pill"><i></i> {{ skTertanda ? 'Telah Disahkan' : 'Otorisasi Segera' }}</span>
-              <span class="auth__tte"><ion-icon :icon="fingerPrintOutline" /> TTE BSrE V.3</span>
+              <span class="auth__pill"><i></i> {{ kurasi.rekom && kurasi.final === kurasi.rekom ? 'Kurasi Final' : 'Kurasi Berjalan' }}</span>
+              <span class="auth__tte"><ion-icon :icon="fingerPrintOutline" /> Kurasi Admin</span>
             </div>
-            <h3 class="auth__title">SK Penetapan Juara FLS2N Tingkat Kota Manado Tahun 2025</h3>
-            <p class="auth__no" role="button" @click="pratinjauSk">No: 421/DISDIK/SK/X/2025 • Lihat draf</p>
+            <h3 class="auth__title">Rekomendasi Talenta Daerah TA {{ tahunAjaran }}</h3>
+            <p class="auth__no">{{ kurasi.final }} dari {{ kurasi.rekom }} rekomendasi sudah difinalisasi admin</p>
 
             <div class="auth__info">
               <div class="auth__item">
                 <span class="auth__icon auth__icon--gold"><ion-icon :icon="trophyOutline" /></span>
-                <span class="auth__text"><small>Penerima SK</small><b>12 Siswa Juara</b></span>
+                <span class="auth__text"><small>Direkomendasikan</small><b>{{ kurasi.rekom }} Siswa</b></span>
               </div>
               <div class="auth__item">
                 <span class="auth__icon auth__icon--blue"><ion-icon :icon="shapesOutline" /></span>
-                <span class="auth__text"><small>Kategori Seni</small><b>4 Cabang Lomba</b></span>
+                <span class="auth__text"><small>Siswa Juara</small><b>{{ kurasi.juara }} Siswa</b></span>
               </div>
             </div>
 
-            <button class="auth__btn" type="button" @click="otorisasi">
-              <ion-icon :icon="skTertanda ? checkmarkCircleOutline : createOutline" />
-              {{ skTertanda ? 'Sudah Ditandatangani • Lihat SK' : 'Otorisasi & Tanda Tangan Digital (TTE)' }}
+            <button class="auth__btn" type="button" @click="lihatRekomendasi">
+              <ion-icon :icon="checkmarkCircleOutline" /> Lihat Daftar Rekomendasi
             </button>
           </section>
 
           <!-- Rekap -->
           <div class="section-head">
-            <h3 class="section-head__title">Rekapitulasi Prestasi Wilayah Manado</h3>
-            <span class="section-head__note">Tervalidasi Puspresnas</span>
+            <h3 class="section-head__title">Rekapitulasi Prestasi Wilayah</h3>
+            <span class="section-head__note">Hasil Diumumkan</span>
           </div>
 
           <section class="recap">
             <div class="recap__main">
               <span class="recap__icon"><ion-icon :icon="shieldCheckmarkOutline" /></span>
               <div class="recap__text">
-                <b class="recap__value">124</b>
-                <small>Sertifikat Terverifikasi BSrE</small>
+                <b class="recap__value">{{ totalSertifikat }}</b>
+                <small>Sertifikat Prestasi &amp; Pemenang</small>
               </div>
-              <span class="recap__badge"><ion-icon :icon="trendingUpOutline" /> 100% Sah</span>
+              <span class="recap__badge"><ion-icon :icon="trendingUpOutline" /> {{ dasbor?.sertifikatValid ?? 0 }} Prestasi Valid</span>
             </div>
 
             <div class="medals">
@@ -100,17 +99,17 @@
           <!-- Top 3 -->
           <div class="section-head section-head--top">
             <h3 class="section-head__title section-head__title--icon"><ion-icon :icon="starOutline" /> 3 Siswa Berprestasi Tertinggi</h3>
-            <a class="section-head__link" href="#" @click.prevent="lihatSemua">Semua (48)</a>
+            <a class="section-head__link" href="#" @click.prevent="lihatSemua">Semua ({{ siswa.length }})</a>
           </div>
 
-          <p v-if="!tampil.length" class="empty">Belum ada siswa berprestasi untuk filter ini.</p>
+          <p v-if="!tampil.length" class="empty">{{ memuat ? 'Memuat bank talenta...' : 'Belum ada siswa berprestasi untuk filter ini.' }}</p>
 
-          <article v-for="s in tampil" :key="s.name" class="student">
+          <article v-for="(s, i) in tampil" :key="s.data.idSiswa" class="student">
             <div class="student__top">
               <div class="student__photo">
                 <img v-if="s.photo" class="student__img" :src="s.photo" :alt="s.name" />
                 <span v-else class="student__initial">{{ s.initial }}</span>
-                <i class="student__rank">1</i>
+                <i class="student__rank">{{ i + 1 }}</i>
               </div>
               <div class="student__who">
                 <b class="student__name">{{ s.name }}</b>
@@ -135,15 +134,15 @@
 
             <div class="student__foot">
               <span class="student__note"><ion-icon :icon="s.noteIcon" /> {{ s.note }}</span>
-              <button class="student__btn" type="button" @click="bukaDossier(s.name)">Dossier <ion-icon :icon="chevronForwardOutline" /></button>
+              <button class="student__btn" type="button" @click="bukaDossier(s)">Detail <ion-icon :icon="chevronForwardOutline" /></button>
             </div>
           </article>
 
           <!-- Unduh -->
           <button class="export" type="button" @click="ekspor">
-            <ion-icon :icon="downloadOutline" /> Unduh Rekapitulasi Bank Talenta ke Excel / PDF
+            <ion-icon :icon="downloadOutline" /> Unduh Rekapitulasi Bank Talenta (Excel/CSV)
           </button>
-          <p class="sync"><ion-icon :icon="checkmarkCircleOutline" /> Sinkronisasi otomatis dengan Database SIM-Karya Provinsi Sulawesi Utara</p>
+          <p class="sync"><ion-icon :icon="checkmarkCircleOutline" /> Data langsung dari database SIKARYA</p>
         </div>
       </div>
     </ion-content>
@@ -153,7 +152,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   businessOutline,
   calendarOutline,
@@ -184,123 +183,180 @@ import {
   folderOpenOutline,
   chevronForwardOutline,
   downloadOutline,
+  flaskOutline,
+  closeCircleOutline,
+  lockClosedOutline,
 } from 'ionicons/icons';
 
 import PimpinanTabbar from './PimpinanTabbar.vue';
 import { usePimpinanAksi } from '../../composables/usePimpinanAksi';
-import { ambilUrlDraftSk, ambilUrlDossier, eksporBankTalenta, sinkronDashboard } from '../../services/pimpinanService';
+import {
+  ambilDasbor, ambilTalentaPimpinan, buatCsv, unduhBerkas, inisialNama, type Dasbor, type TalentaPimpinan,
+} from '../../services/pimpinanService';
+import { PesanError } from '../../lib/supabase';
 
-const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, bukaUrl, jalankan, pilihMenu, pilihRadio, tandaTanganSk } =
-  usePimpinanAksi();
+const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, pilihMenu, info, toast, inisialAkun } = usePimpinanAksi();
+
+const dasbor = ref<Dasbor | null>(null);
+const talenta = ref<TalentaPimpinan[]>([]);
+const memuat = ref(true);
+
+async function muat() {
+  memuat.value = true;
+  try {
+    const [d, t] = await Promise.all([ambilDasbor(), ambilTalentaPimpinan()]);
+    dasbor.value = d;
+    talenta.value = t;
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat bank talenta.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+onIonViewWillEnter(muat);
+
+const tahunAjaran = (() => {
+  const d = new Date();
+  const awal = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${awal}/${awal + 1}`;
+})();
 
 /* ---------- Filter ---------- */
 
-const periode = ref('Kota Manado 2025/2026');
-const filters = computed(() => [
-  { key: 'wilayah', label: periode.value, icon: locationOutline, dropdown: true },
-  { key: 'fls2n', label: 'FLS2N Seni', icon: colorPaletteOutline },
-  { key: 'o2sn', label: 'O2SN', icon: trophyOutline },
-]);
+const SAINS = /riset|inovasi|ilmiah|sains|teknologi|kir|robot|osn/i;
+const filters = computed(() => {
+  const kat = [...new Set(talenta.value.map((t) => t.kategori).filter(Boolean))].slice(0, 4);
+  return [
+    { key: 'wilayah', label: `Semua • TA ${tahunAjaran}`, icon: locationOutline, dropdown: false },
+    { key: 'rekomendasi', label: 'Direkomendasikan', icon: checkmarkCircleOutline, dropdown: false },
+    ...kat.map((k) => ({ key: `k:${k}`, label: k, icon: SAINS.test(k) ? flaskOutline : colorPaletteOutline, dropdown: false })),
+  ];
+});
 const active = ref('wilayah');
 
-async function pilihFilter(key: string) {
-  if (key !== 'wilayah' || active.value !== 'wilayah') {
-    active.value = key;
-    return;
-  }
-  // Chip wilayah ditekan saat sudah aktif → pilih wilayah / tahun ajaran
-  const p = await pilihRadio('Wilayah & Tahun Ajaran', [
-    { label: 'Kota Manado 2025/2026', value: 'Kota Manado 2025/2026' },
-    { label: 'Kota Manado 2024/2025', value: 'Kota Manado 2024/2025' },
-    { label: 'Prov. Sulawesi Utara 2025/2026', value: 'Prov. Sulut 2025/2026' },
-  ]);
-  if (!p || p === periode.value) return;
-  // TODO: muat ulang data bank talenta dari server untuk periode ini
-  const r = await jalankan('Memuat data...', sinkronDashboard);
-  if (r) periode.value = p;
+function pilihFilter(key: string) {
+  active.value = key;
 }
 
-/* ---------- Data ---------- */
+const tersaring = computed(() =>
+  talenta.value.filter((t) =>
+    active.value === 'wilayah' ? true
+      : active.value === 'rekomendasi' ? t.status === 'direkomendasikan'
+        : t.kategori === active.value.slice(2),
+  ),
+);
 
-const medals = [
-  { label: 'Emas', value: 18, icon: ribbonOutline, tone: 'gold' },
-  { label: 'Perak', value: 24, icon: ribbonOutline, tone: 'silver' },
-  { label: 'Perunggu', value: 36, icon: medalOutline, tone: 'bronze' },
-  { label: 'Harapan', value: 46, icon: starOutline, tone: 'blue' },
-];
+/* ---------- Ringkasan ---------- */
 
-// TODO: ganti dengan data dari server
-const siswa = [
-  {
-    initial: 'GR', photo: '', name: 'Gisella M. Rantung', school: 'SMP Negeri 1 Manado', score: '94.8', kategori: 'fls2n',
-    icon: micOutline, award: 'Juara 1 FLS2N Menyanyi Solo', sideIcon: musicalNoteOutline,
-    status: 'Direkomendasikan Lolos Seleksi Tingkat Provinsi Sulut', statusIcon: arrowForwardOutline, statusTone: 'green',
-    noteIcon: archiveOutline, note: 'Tersimpan di Bank Talenta Daerah',
-  },
-  {
-    initial: 'CP', photo: '', name: 'Christian J. Pangemanan', school: 'SMP Katolik Don Bosco Manado', score: '92.5', kategori: 'fls2n',
-    icon: brushOutline, award: 'Juara 1 Desain Poster Digital', sideIcon: desktopOutline,
-    status: 'Tervalidasi E-Sertifikat Nasional', statusIcon: checkmarkCircleOutline, statusTone: 'blue',
-    noteIcon: cloudDoneOutline, note: 'Karya Sinkron Puspresnas',
-  },
-  {
-    initial: 'AR', photo: '', name: 'Aura V. Rumengan', school: 'SMP Negeri 8 Manado', score: '91.0', kategori: 'fls2n',
-    icon: documentTextOutline, award: 'Juara 1 Ilustrasi Gambar Bercerita', sideIcon: bookOutline,
-    status: 'Penetapan Finalisasi Tahap Pembinaan', statusIcon: checkmarkCircleOutline, statusTone: 'gray',
-    noteIcon: folderOpenOutline, note: 'Karya Terkurasi Tim Ahli Dikda',
-  },
-];
+const medals = computed(() => {
+  const m = dasbor.value?.medali ?? { emas: 0, perak: 0, perunggu: 0, harapan: 0 };
+  return [
+    { label: 'Juara 1', value: m.emas, icon: ribbonOutline, tone: 'gold' },
+    { label: 'Juara 2', value: m.perak, icon: ribbonOutline, tone: 'silver' },
+    { label: 'Juara 3', value: m.perunggu, icon: medalOutline, tone: 'bronze' },
+    { label: 'Harapan', value: m.harapan, icon: starOutline, tone: 'blue' },
+  ];
+});
+const totalSertifikat = computed(() => (dasbor.value?.sertifikatValid ?? 0) + (dasbor.value?.sertifikatPemenang ?? 0));
 
-const tampil = computed(() => (active.value === 'wilayah' ? siswa : siswa.filter((s) => s.kategori === active.value)));
+const kurasi = computed(() => {
+  const rekom = talenta.value.filter((t) => t.status === 'direkomendasikan');
+  return {
+    rekom: rekom.length,
+    final: rekom.filter((t) => t.final).length,
+    juara: talenta.value.filter((t) => t.jumlahJuara > 0).length,
+    kategori: new Set(rekom.map((t) => t.kategori).filter(Boolean)).size,
+  };
+});
 
-/* ---------- SK & TTE ---------- */
+/* ---------- Daftar siswa ---------- */
 
-const ID_SK = '421-DISDIK-SK-X-2025';
-const skTertanda = ref(false);
+const ikon = (t: TalentaPimpinan) => {
+  const teks = `${t.lomba} ${t.bidang} ${t.kategori}`;
+  if (SAINS.test(teks)) return { icon: flaskOutline, side: desktopOutline };
+  if (/vokal|nyanyi|musik|lagu/i.test(teks)) return { icon: micOutline, side: musicalNoteOutline };
+  if (/poster|desain|lukis|gambar|kriya/i.test(teks)) return { icon: brushOutline, side: desktopOutline };
+  return { icon: documentTextOutline, side: bookOutline };
+};
 
-async function pratinjauSk() {
-  const url = await jalankan('Membuka dokumen...', () => ambilUrlDraftSk(ID_SK));
-  if (url) bukaUrl(url);
-}
+const STATUS = {
+  direkomendasikan: { label: 'Direkomendasikan ke Seleksi Tingkat Provinsi', icon: arrowForwardOutline, tone: 'green' },
+  kandidat: { label: 'Kandidat Kurasi Talenta Daerah', icon: checkmarkCircleOutline, tone: 'blue' },
+  tidak_direkomendasikan: { label: 'Tidak Direkomendasikan Tahun Ini', icon: closeCircleOutline, tone: 'gray' },
+} as const;
 
-async function otorisasi() {
-  if (skTertanda.value) return pratinjauSk();
-  const ok = await tandaTanganSk(ID_SK, 'SK Penetapan Juara FLS2N Tingkat Kota Manado Tahun 2025 (12 siswa)');
-  if (ok) skTertanda.value = true;
-}
+const siswa = computed(() =>
+  tersaring.value.map((t) => {
+    const i = ikon(t);
+    const st = STATUS[t.status] ?? STATUS.kandidat;
+    return {
+      data: t,
+      initial: inisialNama(t.nama),
+      photo: '',
+      name: t.nama,
+      school: t.sekolah,
+      score: t.skor !== null ? t.skor.toFixed(1) : '-',
+      icon: i.icon,
+      award: t.lomba
+        ? `${t.peringkat ? `Peringkat ${t.peringkat} ` : ''}${t.lomba}${t.bidang ? ` — ${t.bidang}` : ''}`
+        : `${t.sertifikatValid} Sertifikat Prestasi Valid`,
+      sideIcon: i.side,
+      status: t.final && t.status === 'direkomendasikan' ? 'Rekomendasi Final ke Provinsi' : st.label,
+      statusIcon: t.final ? lockClosedOutline : st.icon,
+      statusTone: st.tone,
+      noteIcon: t.final ? cloudDoneOutline : archiveOutline,
+      note: `${t.jumlahJuara} juara • ${t.sertifikatValid} sertifikat valid`,
+    };
+  }),
+);
+type KartuSiswa = (typeof siswa.value)[number];
 
-/* ---------- Siswa & ekspor ---------- */
+const tampil = computed(() => siswa.value.slice(0, 3));
 
-async function bukaDossier(nama: string) {
-  const url = await jalankan('Membuka dossier...', () => ambilUrlDossier(nama));
-  if (url) bukaUrl(url);
+function bukaDossier(s: KartuSiswa) {
+  const t = s.data;
+  info(
+    t.nama,
+    [
+      `${t.sekolah}.`,
+      t.lomba ? `Nilai tertinggi ${t.skor?.toFixed(1) ?? '-'} pada ${t.lomba}${t.bidang ? ` — ${t.bidang}` : ''}${t.peringkat ? ` (peringkat ${t.peringkat})` : ''}.` : 'Belum ada nilai lomba.',
+      `${t.jumlahJuara} kali juara, ${t.sertifikatValid} sertifikat prestasi valid.`,
+      `Status kurasi: ${s.status}.`,
+      t.catatan ? `Catatan admin: ${t.catatan}` : '',
+    ].filter(Boolean).join(' '),
+  );
 }
 
 async function lihatSemua() {
-  const p = await pilihMenu('Bank Talenta (48 Siswa)', [
-    ...siswa.map((s) => ({ text: `${s.name} — ${s.score}`, value: s.name })),
-    { text: 'Unduh daftar lengkap 48 siswa (PDF)', value: '__pdf' },
+  if (!siswa.value.length) return toast('Belum ada talenta pada filter ini.');
+  const p = await pilihMenu(`Bank Talenta (${siswa.value.length} Siswa)`, [
+    ...siswa.value.slice(0, 30).map((s, i) => ({ text: `${i + 1}. ${s.name} — ${s.score}`, value: String(s.data.idSiswa) })),
+    { text: 'Unduh daftar lengkap (Excel/CSV)', value: '__csv' },
   ]);
   if (!p) return;
-  if (p === '__pdf') return unduh('pdf');
-  bukaDossier(p);
+  if (p === '__csv') return ekspor();
+  const s = siswa.value.find((x) => String(x.data.idSiswa) === p);
+  if (s) bukaDossier(s);
 }
 
-async function unduh(format: 'excel' | 'pdf') {
-  const url = await jalankan(
-    `Menyiapkan file ${format === 'excel' ? 'Excel' : 'PDF'}...`,
-    () => eksporBankTalenta(format, periode.value),
-    'File rekapitulasi siap diunduh.',
-  );
-  if (url) bukaUrl(url);
+function lihatRekomendasi() {
+  active.value = 'rekomendasi';
+  lihatSemua();
 }
 
-async function ekspor() {
-  const p = await pilihMenu('Unduh Rekapitulasi Bank Talenta', [
-    { text: 'Microsoft Excel (.xlsx)', value: 'excel' },
-    { text: 'Dokumen PDF', value: 'pdf' },
+function ekspor() {
+  if (!talenta.value.length) return toast('Belum ada data talenta untuk diunduh.', 'warning');
+  const LABEL = { kandidat: 'Kandidat', direkomendasikan: 'Direkomendasikan', tidak_direkomendasikan: 'Tidak direkomendasikan' };
+  const url = buatCsv([
+    ['No', 'Nama', 'Sekolah', 'Skor Tertinggi', 'Peringkat', 'Lomba', 'Bidang', 'Jumlah Juara', 'Sertifikat Valid', 'Status Kurasi', 'Final'],
+    ...tersaring.value.map((t, i) => [
+      i + 1, t.nama, t.sekolah, t.skor ?? '', t.peringkat ?? '', t.lomba, t.bidang, t.jumlahJuara, t.sertifikatValid,
+      LABEL[t.status] ?? t.status, t.final ? 'Ya' : 'Tidak',
+    ]),
   ]);
-  if (p) unduh(p as 'excel' | 'pdf');
+  unduhBerkas(url, `Bank-Talenta-${new Date().toISOString().slice(0, 10)}.csv`);
 }
 </script>
 

@@ -15,6 +15,7 @@
     "@ionic/vue": "^9.0.0",
     "@ionic/vue-router": "^9.0.0",
     "@my-project/shared": "*",
+    "@supabase/supabase-js": "^2.49.4",
     "ionicons": "^8.1.0",
     "vue": "^3.5.0",
     "vue-router": "^5.0.0"

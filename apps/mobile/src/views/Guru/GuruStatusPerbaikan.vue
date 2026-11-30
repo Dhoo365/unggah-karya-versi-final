@@ -250,7 +250,8 @@ import { computed, nextTick, reactive, ref } from 'vue';
 import {
   IonPage,
   IonContent,
-  IonIcon
+  IonIcon,
+  onIonViewWillEnter
 } from '@ionic/vue';
 
 import {
@@ -272,34 +273,51 @@ import {
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { kirimKoreksiBerkas } from '../../services/guruService';
+import { kirimKoreksiBerkas, ambilAkunGuru, cekStatusAkun } from '../../services/guruService';
 
 const { kembali, buka, bukaBantuan, konfirmasi, jalankan, toast } = useGuruAksi();
 
-// TODO: ganti dengan data dari API tiket verifikasi
-const tiket = {
-  id: 'REV-GURU-1984',
-  pesan:
-    'SK Penugasan Guru Pembimbing belum mencantumkan stempel basah kepala sekolah. Silakan perbaiki lampiran SK.',
-  batasHari: 3,
-  batasTanggal: '24 Okt 2025',
+const tiket = reactive({
+  id: '-',
+  pesan: 'Memuat catatan verifikator...',
+  batasHari: 0,
+  batasTanggal: '-',
   berkasLama: {
-    nama: 'SK_Pembimbing_Lama_2025.pdf',
-    ukuran: '980 KB',
-    alasan: 'Ditolak (Tanpa stempel)'
+    nama: '-',
+    ukuran: 'Surat Tugas / SK',
+    alasan: 'Perlu diperbaiki'
   }
-};
+});
 
-// Data PTK dari Dapodik (hanya-baca)
-const guru = {
-  nama: 'Dra. Meiske Lumintang, M.Pd',
-  nip: '19740812 199903 2 004',
-  sekolah: 'SMA Negeri 1 Manado'
-};
+// Data guru (hanya-baca)
+const guru = reactive({
+  nama: '',
+  nip: '',
+  sekolah: ''
+});
 
 const form = reactive({
-  nomorSk: '800/142/SMAN1–MND/2025',
+  nomorSk: '',
   catatan: ''
+});
+
+onIonViewWillEnter(async () => {
+  try {
+    const [a, s] = await Promise.all([ambilAkunGuru(), cekStatusAkun()]);
+    Object.assign(guru, { nama: a.nama, nip: a.nip || a.nuptk, sekolah: a.sekolah });
+    form.nomorSk = form.nomorSk || a.nomorSk;
+    tiket.id = a.tiket;
+    tiket.pesan = s.catatan || 'Periksa kembali berkas Surat Tugas / SK Anda.';
+    tiket.berkasLama.nama = a.namaSk || 'Belum ada berkas';
+    if (s.batasPerbaikan) {
+      const batas = new Date(s.batasPerbaikan);
+      tiket.batasHari = Math.max(0, Math.ceil((batas.getTime() - Date.now()) / 86400000));
+      tiket.batasTanggal = batas.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+  } catch (e) {
+    console.error(e);
+    tiket.pesan = 'Gagal memuat data akun. Silakan masuk kembali.';
+  }
 });
 
 /* Berkas pengganti */

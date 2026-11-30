@@ -22,7 +22,7 @@
         <main class="main">
 
           <section class="account">
-            <div class="account__avatar">RG</div>
+            <div class="account__avatar">{{ inisialNama(akun.nama) }}</div>
 
             <div class="account__text">
               <strong>{{ akun.nama }}</strong>
@@ -38,7 +38,7 @@
               Perbarui kata sandi secara berkala untuk menjaga keamanan akun portal guru Anda.
             </p>
 
-            <div v-for="f in fields" :key="f.key" class="field">
+            <div v-for="f in fieldsTampil" :key="f.key" class="field">
               <label :for="'pw-' + f.key">{{ f.label }}</label>
 
               <div class="input" :class="{ 'input--error': f.key === 'konfirmasi' && tidakCocok }">
@@ -116,7 +116,8 @@ import { computed, reactive, ref, watch } from 'vue';
 import {
   IonPage,
   IonContent,
-  IonIcon
+  IonIcon,
+  onIonViewWillEnter
 } from '@ionic/vue';
 
 import {
@@ -133,15 +134,31 @@ import {
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { gantiKataSandi } from '../../services/guruService';
+import { gantiKataSandi, ambilAkunGuru } from '../../services/guruService';
+import { inisialNama } from '../../services/siswaService';
+import { sedangPemulihanSandi } from '../../lib/supabase';
 
 const { kembali, bukaBantuan, jalankan, toast } = useGuruAksi();
 
 
-const akun = {
-  nama: 'Drs. Robby Gerungan, M.Pd',
-  peran: 'Guru Pembina • SMAN 1 Manado'
-};
+const akun = reactive({
+  nama: '',
+  peran: 'Guru Pembina'
+});
+
+// Datang dari tautan lupa sandi: kata sandi lama tidak diminta.
+const pemulihan = ref(false);
+
+onIonViewWillEnter(async () => {
+  pemulihan.value = sedangPemulihanSandi();
+  try {
+    const a = await ambilAkunGuru();
+    akun.nama = a.nama;
+    akun.peran = a.sekolah ? `Guru Pembina • ${a.sekolah}` : 'Guru Pembina';
+  } catch (e) {
+    console.error(e);
+  }
+});
 
 type Key = 'lama' | 'baru' | 'konfirmasi';
 
@@ -175,6 +192,8 @@ const fields: {
   }
 ];
 
+const fieldsTampil = computed(() => (pemulihan.value ? fields.filter((f) => f.key !== 'lama') : fields));
+
 const form = reactive<Record<Key, string>>({ lama: '', baru: '', konfirmasi: '' });
 const lihat = reactive<Record<Key, boolean>>({ lama: false, baru: false, konfirmasi: false });
 const berhasil = ref(false);
@@ -188,7 +207,7 @@ const tidakCocok = computed(
 
 const bisaSimpan = computed(
   () =>
-    form.lama.length > 0 &&
+    (pemulihan.value || form.lama.length > 0) &&
     minimal8.value &&
     kombinasi.value &&
     form.konfirmasi === form.baru

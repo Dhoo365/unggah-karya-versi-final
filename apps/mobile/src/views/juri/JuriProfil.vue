@@ -28,11 +28,11 @@
               <span class="profile__role">{{ juri.role }}</span>
             </div>
             <h2 class="profile__name">{{ juri.name }}</h2>
-            <span class="profile__nip" role="button" @click="salinNip"><ion-icon :icon="idCardOutline" /> NIP: {{ juri.nip }}</span>
+            <span class="profile__nip" role="button" @click="salinNip"><ion-icon :icon="idCardOutline" /> NIP / ID: {{ juri.nip }}</span>
             <p class="profile__org">{{ juri.org }}</p>
             <div class="profile__chips">
-              <span class="chip chip--green" role="button" @click="bukaDokumen('pakta')">Pakta Integritas</span>
-              <span class="chip chip--blue" role="button" @click="infoTte">TTE BSrE Aktif</span>
+              <span class="chip chip--green" role="button" @click="aksiPakta">{{ akun?.paktaDisetujui ? 'Pakta Disetujui' : 'Setujui Pakta' }}</span>
+              <span class="chip chip--blue" role="button" @click="infoTte">{{ akun?.aktif === false ? 'Akun Nonaktif' : 'Akun Aktif' }}</span>
             </div>
           </section>
 
@@ -51,13 +51,13 @@
               <span class="legal__year">T.A. 2026</span>
             </div>
 
-            <div v-for="d in dokumen" :key="d.title" class="doc" role="button" @click="bukaDokumen(d.jenis)">
+            <div v-for="d in dokumen" :key="d.title" class="doc" role="button" @click="bukaDok(d.jenis)">
               <div class="doc__icon" :class="'doc__icon--' + d.tone"><ion-icon :icon="d.icon" /></div>
               <div class="doc__info">
                 <b class="doc__title">{{ d.title }}</b>
                 <p class="doc__desc" :class="{ 'doc__desc--mono': d.mono }">{{ d.desc }}</p>
               </div>
-              <button v-if="d.action" class="doc__btn" type="button" @click.stop="bukaDokumen(d.jenis)">{{ d.action }}</button>
+              <button v-if="d.action" class="doc__btn" type="button" @click.stop="bukaDok(d.jenis)">{{ d.action }}</button>
               <span v-else class="doc__badge" :class="'doc__badge--' + d.badgeTone">
                 <ion-icon v-if="d.badgeIcon" :icon="d.badgeIcon" />{{ d.badge }}
               </span>
@@ -75,8 +75,8 @@
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { computed, reactive, ref } from 'vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   hammerOutline,
   helpCircleOutline,
@@ -88,78 +88,146 @@ import {
   documentLockOutline,
   checkmarkCircle,
   logOutOutline,
+  keyOutline,
 } from 'ionicons/icons';
 
 import JuriTabbar from './JuriTabbar.vue';
 import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
-import { unggahFotoJuri } from '../../services/juriService';
+import { ambilAkunJuri, ambilAntrean, inisialJuri, setujuiPakta, type AkunJuri } from '../../services/juriService';
+import { gantiSandiAkun, PesanError } from '../../lib/supabase';
 
-const { bukaBantuan, bukaNotifikasi, bukaDokumen, buka, keluar, info, toast, pilihBerkas, pilihMenu, jalankan } =
+const { bukaBantuan, bukaNotifikasi, buka, keluar, info, toast, pilihMenu, jalankan, konfirmasi, formAlert, TEKS_PAKTA } =
   useJuriAksi();
 
-// TODO: ganti dengan data profil juri dari server
 const juri = reactive({
-  name: 'Dr. Timothy Mumek, S.T., M.T.',
-  role: 'Ketua Juri',
-  nip: '197805142003121002',
-  org: 'Dosen Seni UNIMA / Tim Juri Disdikbud Kota Manado',
-  initial: 'TM',
-  photo: '/assets/moty.png', // isi dengan path foto, misalnya '/assets/juri/timothy.jpg'
+  name: '',
+  role: 'Juri',
+  nip: '-',
+  org: '',
+  initial: '',
+  photo: '',
 });
+const akun = ref<AkunJuri | null>(null);
+const jumlah = reactive({ dinilai: 0, antrean: 0 });
 
-const stats = [
-  { value: '48', label: 'Karya Dinilai', tone: 'navy', to: JURI_ROUTES.riwayat },
-  { value: '6', label: 'Antrean Lomba', tone: 'blue', to: JURI_ROUTES.antrean },
-  { value: '100%', label: 'Validasi TTE', tone: 'gold', to: JURI_ROUTES.riwayat },
-];
+const fmtTgl = (iso: string) =>
+  new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
 
-const dokumen = [
+async function muat() {
+  try {
+    const [a, k] = await Promise.all([ambilAkunJuri(), ambilAntrean()]);
+    akun.value = a;
+    Object.assign(juri, {
+      name: a.nama,
+      role: a.peran || 'Juri',
+      nip: a.nomor || '-',
+      org: [a.instansi, a.bidangKeahlian].filter(Boolean).join(' • ') || 'Dewan Juri SIKARYA',
+      initial: inisialJuri(a.nama),
+    });
+    jumlah.dinilai = k.filter((x) => x.final).length;
+    jumlah.antrean = k.length - jumlah.dinilai;
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat profil.', 'danger');
+  }
+}
+
+onIonViewWillEnter(muat);
+
+const stats = computed(() => [
+  { value: String(jumlah.dinilai), label: 'Karya Dinilai', tone: 'navy', to: JURI_ROUTES.riwayat },
+  { value: String(jumlah.antrean), label: 'Antrean Karya', tone: 'blue', to: JURI_ROUTES.antrean },
+  { value: akun.value?.paktaDisetujui ? 'Ya' : 'Belum', label: 'Pakta Disetujui', tone: 'gold', to: JURI_ROUTES.profil },
+]);
+
+type Dok = {
+  title: string; desc: string; mono: boolean; icon: string; tone: string; jenis: 'sk' | 'pakta' | 'sandi';
+  action?: string; badge?: string; badgeTone?: string; badgeIcon?: string;
+};
+
+const dokumen = computed<Dok[]>(() => [
   {
-    title: 'SK Kadis Pendidikan Kota Manado', desc: 'No. 420/Disdik-Mdo/SK-JURI/2026', mono: true,
-    icon: documentTextOutline, tone: 'blue', action: 'Lihat SK', jenis: 'sk' as const,
+    title: 'SK Penugasan Dewan Juri', desc: akun.value?.nomorSk ? `No. ${akun.value.nomorSk}` : 'Nomor SK belum dicatat admin',
+    mono: !!akun.value?.nomorSk, icon: documentTextOutline, tone: 'blue', action: 'Detail', jenis: 'sk',
   },
   {
-    title: 'Sertifikat Sertifikasi Juri', desc: 'Bidang Seni Budaya • Disdikbud Sulut', mono: false,
-    icon: ribbonOutline, tone: 'sky', badge: 'Valid', badgeTone: 'green', jenis: 'sertifikat' as const,
+    title: 'Pakta Integritas Penjurian',
+    desc: akun.value?.paktaDisetujui ? `Disetujui ${fmtTgl(akun.value.paktaDisetujui)}` : 'Wajib disetujui sebelum menilai',
+    mono: false, icon: documentLockOutline, tone: 'amber', jenis: 'pakta',
+    ...(akun.value?.paktaDisetujui
+      ? { badge: 'Disetujui', badgeTone: 'green', badgeIcon: checkmarkCircle }
+      : { action: 'Setujui' }),
   },
   {
-    title: 'Pakta Integritas Penjurian', desc: 'Penilaian Objektif & Netral 2026', mono: false,
-    icon: documentLockOutline, tone: 'amber', badge: 'Digital', badgeTone: 'blue', badgeIcon: checkmarkCircle,
-    jenis: 'pakta' as const,
+    title: 'Keamanan Akun', desc: 'Ubah kata sandi login juri', mono: false,
+    icon: keyOutline, tone: 'sky', action: 'Ubah', jenis: 'sandi',
   },
-];
+]);
+
+async function aksiPakta() {
+  if (akun.value?.paktaDisetujui) {
+    return info('Pakta Integritas', `${TEKS_PAKTA} Disetujui pada ${fmtTgl(akun.value.paktaDisetujui)}.`);
+  }
+  const ok = await konfirmasi('Pakta Integritas Penjurian', TEKS_PAKTA, 'Saya Setuju');
+  if (!ok) return;
+  const r = await jalankan('Menyimpan persetujuan...', setujuiPakta, 'Pakta integritas disetujui.');
+  if (r) await muat();
+}
+
+async function ubahSandi() {
+  const d = await formAlert(
+    'Ubah Kata Sandi',
+    [
+      { name: 'lama', type: 'password', placeholder: 'Kata sandi lama' },
+      { name: 'baru', type: 'password', placeholder: 'Kata sandi baru (min. 8 karakter)' },
+      { name: 'ulang', type: 'password', placeholder: 'Ulangi kata sandi baru' },
+    ],
+    'Simpan',
+    (v) => {
+      if (!v.lama) return 'Isi kata sandi lama.';
+      if ((v.baru ?? '').length < 8) return 'Kata sandi baru minimal 8 karakter.';
+      if (v.baru !== v.ulang) return 'Konfirmasi kata sandi tidak sama.';
+      return '';
+    },
+  );
+  if (!d) return;
+  await jalankan('Menyimpan kata sandi...', () => gantiSandiAkun(d.lama, d.baru), 'Kata sandi diperbarui.');
+}
+
+function bukaDok(jenis: Dok['jenis']) {
+  if (jenis === 'pakta') return aksiPakta();
+  if (jenis === 'sandi') return ubahSandi();
+  info(
+    'SK Penugasan',
+    akun.value?.nomorSk
+      ? `Anda ditetapkan sebagai dewan juri berdasarkan SK No. ${akun.value.nomorSk}. Salinan SK dapat diminta ke admin SIKARYA.`
+      : 'Nomor SK penugasan Anda belum dicatat admin.',
+  );
+}
 
 async function gantiFoto() {
-  const p = await pilihMenu('Foto Profil', [
-    { text: 'Ganti foto dari galeri', value: 'ganti' },
-    ...(juri.photo ? [{ text: 'Hapus foto', value: 'hapus', danger: true }] : []),
-  ]);
-  if (p === 'hapus') {
-    juri.photo = '';
-    return toast('Foto profil dihapus.');
-  }
-  if (p !== 'ganti') return;
-  const file = await pilihBerkas('image/png,image/jpeg,image/webp', 2);
-  if (!file) return;
-  const url = await jalankan('Mengunggah foto...', () => unggahFotoJuri(file), 'Foto profil diperbarui.');
-  if (url) juri.photo = url;
+  const p = await pilihMenu('Foto Profil', [{ text: 'Ganti foto dari galeri', value: 'ganti' }]);
+  if (p === 'ganti') toast('Penggantian foto profil belum tersedia.', 'warning');
 }
 
 async function salinNip() {
   try {
     await navigator.clipboard.writeText(juri.nip);
-    toast('NIP disalin.', 'success');
+    toast('NIP / ID disalin.', 'success');
   } catch {
-    toast(`NIP: ${juri.nip}`);
+    toast(`NIP / ID: ${juri.nip}`);
   }
 }
 
 function infoTte() {
   info(
-    'Tanda Tangan Elektronik',
-    'Sertifikat TTE BSrE Anda aktif. Setiap nilai final yang Anda kunci otomatis ditandatangani secara elektronik.',
+    'Status Akun',
+    akun.value?.aktif
+      ? 'Akun juri Anda aktif. Setiap nilai final yang Anda kunci tersimpan permanen di server SIKARYA.'
+      : 'Akun juri Anda dinonaktifkan admin.',
   );
 }
+
 </script>
 
 <style scoped>

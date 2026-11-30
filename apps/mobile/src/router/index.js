@@ -13,6 +13,7 @@ import AdminPeserta from '@/views/admin/AdminPeserta.vue';
 import AdminJuri from '@/views/admin/AdminJuri.vue';
 import AdminKriteria from '@/views/admin/AdminKriteria.vue';
 import AdminTalenta from '@/views/admin/AdminTalenta.vue';
+import AdminVerifikasi from '@/views/admin/AdminVerifikasi.vue';
 
 // Halaman juri
 import JuriLombaTugas from '@/views/juri/JuriLombaTugas.vue';
@@ -38,6 +39,7 @@ import GuruPengajuanDitolak from '../views/Guru/GuruPengajuanDitolak.vue';
 import GuruRiwayatSiswa from '../views/Guru/GuruRiwayatSiswa.vue';
 import GuruKelolaStatus from '../views/Guru/GuruKelolaStatus.vue';
 import GuruUnggahKarya from '../views/Guru/GuruUnggahKarya.vue';
+import GuruVerifikasiSiswa from '../views/Guru/GuruVerifikasiSiswa.vue';
 
 //Halaman Siswa
 import SiswaLogin from '../views/Siswa/SiswaLogin.vue';
@@ -58,6 +60,7 @@ import EksekutifPage from '../views/Pimpinan/EksekutifPage.vue';
 import PantauLombaPage from '../views/Pimpinan/PantauLombaPage.vue';
 import PrestasiPage from '../views/Pimpinan/PrestasiPage.vue';
 import ProfilPimpinan from '../views/Pimpinan/ProfilPimpinan.vue';
+import LoginPimpinan from '../views/Pimpinan/LoginPimpinan.vue';
 
 // Halaman contoh (tersambung ke backend)
 import HomePage from '@/views/HomePage.vue';
@@ -93,6 +96,11 @@ const routes = [
     path: '/adminlogin',
     name: 'AdminLogin',
     component: AdminLogin
+  },
+  {
+    path: '/adminverifikasi',
+    name: 'AdminVerifikasi',
+    component: AdminVerifikasi
   },
   { 
     path: '/beranda', 
@@ -233,6 +241,11 @@ const routes = [
   name: 'GuruUnggahKarya',
   component: GuruUnggahKarya
  },
+ {
+  path: '/guruverifikasisiswa',
+  name: 'GuruVerifikasiSiswa',
+  component: GuruVerifikasiSiswa
+ },
 
  //Siswa
  {
@@ -302,6 +315,11 @@ const routes = [
   },
 
   //Pimpinan
+  {
+    path: '/loginpimpinan',
+    name: 'LoginPimpinan',
+    component: LoginPimpinan
+  },
   {
     path: '/eksekutif',
     name: 'Eksekutif',

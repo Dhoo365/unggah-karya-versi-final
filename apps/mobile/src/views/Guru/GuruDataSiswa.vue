@@ -7,7 +7,7 @@
             <ion-icon :icon="arrowBackOutline" />
           </button>
           <div class="topbar__text">
-            <h1 class="topbar__title">Data Siswa SMPN 1 Manado</h1>
+            <h1 class="topbar__title">Data Siswa {{ SEKOLAH }}</h1>
             <p class="topbar__subtitle">SIKARYA Dikda Sulut</p>
           </div>
           <div class="topbar__actions">
@@ -25,7 +25,7 @@
           <section class="notice">
             <div class="notice__icon"><ion-icon :icon="shieldCheckmarkOutline" /></div>
             <div>
-              <b class="notice__title">Data Terisolasi: Khusus SMP Negeri 1 Manado</b>
+              <b class="notice__title">Data Terisolasi: Khusus {{ SEKOLAH }}</b>
               <p class="notice__text">
                 Portal audit resmi Guru Pembimbing. Hak akses hanya menampilkan riwayat portofolio &amp; peserta terdaftar unit
                 sekolah Anda.
@@ -103,7 +103,9 @@
             </div>
           </article>
 
-          <p v-if="!tampil.length" class="empty">Tidak ada siswa yang cocok dengan pencarian.</p>
+          <p v-if="memuat" class="empty">Memuat data siswa...</p>
+          <p v-else-if="!siswa.length" class="empty">Belum ada siswa terverifikasi. Verifikasi pendaftar di menu Verifikasi Akun Siswa.</p>
+          <p v-else-if="!tampil.length" class="empty">Tidak ada siswa yang cocok dengan pencarian.</p>
 
           <!-- Panel kelola status -->
           <section v-if="detail" ref="panelRef" class="panel">
@@ -166,7 +168,7 @@
             </div>
 
             <ol class="timeline">
-              <li v-for="(h, i) in detail.riwayat" :key="h.date + h.time" class="timeline__item">
+              <li v-for="(h, i) in detail.riwayat" :key="h.id" class="timeline__item">
                 <i class="timeline__dot" :class="'timeline__dot--' + h.tone"></i>
                 <div class="log" :class="{ 'log--plain': i === 0 }">
                   <div class="log__head">
@@ -189,7 +191,7 @@
           </section>
 
           <p class="foot">
-            Dinas Pendidikan Daerah Provinsi Sulawesi Utara © 2026. Data perlindungan siswa terlindungi enkripsi SHA-256.
+            Dinas Pendidikan Daerah Provinsi Sulawesi Utara © {{ new Date().getFullYear() }}. Data perlindungan siswa terlindungi enkripsi SHA-256.
           </p>
         </div>
       </div>
@@ -201,7 +203,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   arrowBackOutline,
   searchOutline,
@@ -214,29 +216,30 @@ import {
   peopleOutline,
   chevronForwardOutline,
   trophyOutline,
-  folderOutline,
   schoolOutline,
   idCardOutline,
   timeOutline,
   personOutline,
-  serverOutline,
   saveOutline,
 } from 'ionicons/icons';
 
 import GuruTabbar from './GuruTabbar.vue';
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { ubahStatusSiswa, type StatusSiswa } from '../../services/guruService';
+import {
+  ubahStatusSiswa, ambilDataSiswa, ambilRiwayatStatus, type StatusSiswa, type RiwayatStatus, type SiswaSekolah,
+} from '../../services/guruService';
+import { useAkunGuru } from '../../composables/useAkunGuru';
 
 const { buka, kembali, bukaNotifikasi, konfirmasi, jalankan, toast } = useGuruAksi();
 
-type Riwayat = { date: string; time: string; tone: string; text: string; byIcon: string; by: string; note?: string };
+type Riwayat = { id: number; date: string; time: string; tone: string; text: string; byIcon: string; by: string; note?: string };
 type Siswa = {
   nama: string; nisn: string; kelas: string; status: StatusSiswa;
   noteIcon: string; note: string; riwayat: Riwayat[];
 };
 
-const NAMA_GURU = 'Ahmad Fauzi, S.Pd.'; // TODO: ambil dari sesi login
-const SEKOLAH = 'SMP Negeri 1 Manado';
+const { akun } = useAkunGuru();
+const SEKOLAH = computed(() => akun.value?.sekolah || 'Sekolah Anda');
 
 const labelStatus: Record<StatusSiswa, string> = {
   aktif: 'Aktif',
@@ -245,38 +248,68 @@ const labelStatus: Record<StatusSiswa, string> = {
   ditangguhkan: 'Ditangguhkan',
 };
 
-// TODO: ambil daftar siswa dari database
-const siswa = ref<Siswa[]>([
-  {
-    nama: 'Andi Pratama', nisn: '123456', kelas: 'IX-A', status: 'aktif',
-    noteIcon: trophyOutline, note: '2 Karya Kompetisi Dikda',
-    riwayat: [
-      { date: '10 Juli 2025', time: '08:15 WITA', tone: 'blue', text: 'Status Aktif (Kenaikan Kelas IX)', byIcon: serverOutline, by: 'Sistem Otomatis Dapodik Sulut' },
-    ],
-  },
-  {
-    nama: 'Budi Santoso', nisn: '123457', kelas: 'IX-B', status: 'aktif',
-    noteIcon: schoolOutline, note: 'Jenjang: SMP Negeri 1 Manado',
-    riwayat: [
-      { date: '10 Juli 2025', time: '08:15 WITA', tone: 'blue', text: 'Status Aktif (Kenaikan Kelas IX)', byIcon: serverOutline, by: 'Sistem Otomatis Dapodik Sulut' },
-      { date: '12 Juli 2024', time: '09:00 WITA', tone: 'gray', text: 'Status Aktif (Pendaftaran Siswa Baru SMP)', byIcon: personOutline, by: 'Admin PPDB SMP Negeri 1 Manado' },
-    ],
-  },
-  {
-    nama: 'Citra Wenas', nisn: '123458', kelas: 'VIII-C', status: 'aktif',
-    noteIcon: folderOutline, note: '1 Proposal Inovasi',
-    riwayat: [
-      { date: '12 Juli 2025', time: '09:00 WITA', tone: 'gray', text: 'Status Aktif (Pendaftaran Siswa Baru SMP)', byIcon: personOutline, by: 'Admin PPDB SMP Negeri 1 Manado' },
-    ],
-  },
-  {
-    nama: 'Dimas Pangemanan', nisn: '123459', kelas: 'IX-A', status: 'lulus',
-    noteIcon: schoolOutline, note: 'Alumni TP 2025/2026',
-    riwayat: [
-      { date: '15 Juni 2026', time: '10:42 WITA', tone: 'dark', text: 'Status diubah dari Aktif ke Lulus', byIcon: personOutline, by: `Oleh Guru: ${NAMA_GURU}`, note: 'Catatan: "Kelulusan Angkatan TP 2025/2026"' },
-    ],
-  },
-]);
+const LABEL_AUDIT: Record<string, string> = {
+  aktif: 'Aktif', lulus: 'Lulus', nonaktif: 'Pindah / Non-Aktif', ditangguhkan: 'Ditangguhkan',
+  menunggu: 'Menunggu', perbaikan: 'Perlu Perbaikan', ditolak: 'Ditolak',
+};
+
+/** Riwayat audit dari database → baris timeline. */
+function keRiwayat(r: RiwayatStatus): Riwayat {
+  const d = new Date(r.waktu);
+  return {
+    id: r.id,
+    date: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' }),
+    time: d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA',
+    tone: r.jenis === 'verifikasi_akun' ? 'blue' : 'dark',
+    text:
+      r.jenis === 'verifikasi_akun'
+        ? `Akun ${r.statusBaru === 'aktif' ? 'disetujui' : LABEL_AUDIT[r.statusBaru]?.toLowerCase() ?? r.statusBaru}`
+        : `Status diubah dari ${LABEL_AUDIT[r.statusLama ?? ''] ?? r.statusLama} ke ${LABEL_AUDIT[r.statusBaru] ?? r.statusBaru}`,
+    byIcon: personOutline,
+    by: `Oleh: ${r.oleh}`,
+    note: r.catatan ? `Catatan: "${r.catatan}"` : undefined,
+  };
+}
+
+function keSiswa(s: SiswaSekolah): Siswa {
+  return {
+    nama: s.nama, nisn: s.nisn, kelas: s.kelas, status: s.status,
+    noteIcon: s.jumlahKarya ? trophyOutline : schoolOutline,
+    note: s.jumlahKarya ? `${s.jumlahKarya} Karya Kompetisi` : `Jenjang: ${s.jenjang || SEKOLAH.value}`,
+    riwayat: [],
+  };
+}
+
+const siswa = ref<Siswa[]>([]);
+const idSiswa = new Map<string, number>(); // NISN → id (untuk memuat riwayat)
+const memuat = ref(true);
+
+async function muat() {
+  memuat.value = true;
+  try {
+    const data = await ambilDataSiswa();
+    data.forEach((s) => idSiswa.set(s.nisn, s.id));
+    siswa.value = data.map(keSiswa);
+    if (!siswa.value.some((s) => s.nisn === fokusNisn.value)) fokusNisn.value = siswa.value[0]?.nisn ?? '';
+  } catch (e) {
+    console.error(e);
+    toast('Gagal memuat data siswa. Pastikan akun guru Anda sudah disetujui.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+async function muatRiwayat(s: Siswa | null) {
+  const id = s && idSiswa.get(s.nisn);
+  if (!s || !id) return;
+  try {
+    s.riwayat = (await ambilRiwayatStatus(id)).map(keRiwayat);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+onIonViewWillEnter(muat);
 
 /* ---------- Cari & filter ---------- */
 
@@ -310,11 +343,11 @@ const toneAvatar = (s: Siswa) => (s.nisn === fokusNisn.value ? 'dark' : s.status
 
 const options: { value: StatusSiswa; title: string; desc: string }[] = [
   { value: 'aktif', title: 'Aktif', desc: 'Dapat mengajukan karya & mengikuti lomba' },
-  { value: 'lulus', title: 'Lulus', desc: 'Telah menyelesaikan masa studi di SMPN 1 Manado' },
+  { value: 'lulus', title: 'Lulus', desc: 'Telah menyelesaikan masa studi di sekolah ini' },
   { value: 'nonaktif', title: 'Tidak Aktif / Pindah', desc: 'Mutasi ke luar daerah atau non-aktif' },
 ];
 
-const fokusNisn = ref('123457');
+const fokusNisn = ref('');
 const detail = computed(() => siswa.value.find((s) => s.nisn === fokusNisn.value) ?? null);
 const detailRows = computed(() =>
   detail.value
@@ -322,7 +355,7 @@ const detailRows = computed(() =>
         { label: 'Nama Lengkap', value: detail.value.nama },
         { label: 'NISN', value: detail.value.nisn, blue: true },
         { label: 'Kelas', value: detail.value.kelas },
-        { label: 'Jenjang Sekolah', value: SEKOLAH },
+        { label: 'Sekolah', value: SEKOLAH.value },
       ]
     : [],
 );
@@ -338,6 +371,7 @@ watch(detail, (d) => {
   status.value = d?.status ?? 'aktif';
   catatan.value = '';
   errorCatatan.value = '';
+  muatRiwayat(d);
 }, { immediate: true });
 
 const adaPerubahan = computed(() => !!detail.value && (status.value !== detail.value.status || catatan.value.trim() !== ''));
@@ -359,13 +393,6 @@ function batal() {
   catatan.value = '';
   errorCatatan.value = '';
   toast('Perubahan dibatalkan.');
-}
-
-function formatWaktu(d: Date) {
-  return {
-    date: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
-    time: d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WITA',
-  };
 }
 
 async function simpan() {
@@ -392,17 +419,9 @@ async function simpan() {
   menyimpan.value = false;
   if (!r) return;
 
-  // Perbarui data lokal (nanti bisa diganti dengan memuat ulang dari database).
-  d.riwayat.unshift({
-    ...formatWaktu(r.waktu),
-    tone: 'dark',
-    text: `Status diubah dari ${labelStatus[d.status]} ke ${labelStatus[status.value]}`,
-    byIcon: personOutline,
-    by: `Oleh Guru: ${NAMA_GURU}`,
-    note: `Catatan: "${catatan.value.trim()}"`,
-  });
   d.status = status.value;
   catatan.value = '';
+  await muatRiwayat(d); // riwayat terbaru dari audit trail database
 }
 </script>
 

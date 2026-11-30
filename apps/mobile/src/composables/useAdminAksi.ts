@@ -10,6 +10,7 @@ export const ADMIN_ROUTES = {
   login: '/adminlogin',
   portal: '/pilihakun', // portal siswa & guru
   dashboard: '/beranda',
+  verifikasi: '/adminverifikasi',
   lomba: '/admin/lomba',
   juri: '/juri',
   kriteria: '/kriteria',

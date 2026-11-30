@@ -163,12 +163,13 @@
 
 
 <script setup lang="ts">
-
+import { reactive, computed } from 'vue';
 
 import {
   IonPage,
   IonContent,
-  IonIcon
+  IonIcon,
+  onIonViewWillEnter
 } from '@ionic/vue';
 
 import {
@@ -186,39 +187,56 @@ import {
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { ambilAkunGuru, cekStatusAkun } from '../../services/guruService';
 
 const { kembali, buka, bukaBantuan } = useGuruAksi();
 
-// TODO: ganti dengan data dari API keputusan verifikasi
-const keputusan = {
-  id: 'VER-8492',
-  verifikator: 'Tim Verifikator Cabang Dinas Bitung / Manado',
-  tanggal: '24 Okt 2025 • 11:30 WITA',
-  alasan:
-    'SK Penugasan Kepala Sekolah yang diunggah tidak valid / telah melewati batas masa berlaku tahun berjalan 2024/2025, serta NUPTK belum sinkron dengan Pangkalan Data Master PTK Dikda Sulut.'
-};
+const keputusan = reactive({
+  id: '-',
+  verifikator: 'Tim Verifikator SIKARYA',
+  tanggal: '-',
+  alasan: 'Memuat alasan penolakan...'
+});
 
-const pengajuan = {
-  nama: 'Dra. Meiske Lumintang, M.Pd',
-  nuptk: '8439 2019 4820 1948',
-  sekolah: 'SMKN 2 Bitung',
-  dokumen: 'SK_Pembimbing_2023.pdf'
-};
+const pengajuan = reactive({
+  nama: '',
+  nuptk: '',
+  sekolah: 'sekolah Anda',
+  dokumen: '-'
+});
 
-const langkah = [
+onIonViewWillEnter(async () => {
+  try {
+    const [a, s] = await Promise.all([ambilAkunGuru(), cekStatusAkun()]);
+    Object.assign(pengajuan, { nama: a.nama, nuptk: a.nuptk, sekolah: a.sekolah || 'sekolah Anda', dokumen: a.namaSk || '-' });
+    Object.assign(keputusan, {
+      id: a.tiket,
+      verifikator: s.verifikator ?? 'Tim Verifikator SIKARYA',
+      tanggal: s.diverifikasiPada
+        ? new Date(s.diverifikasiPada).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA'
+        : '-',
+      alasan: s.catatan || 'Tidak ada catatan dari verifikator. Hubungi helpdesk untuk informasi lebih lanjut.',
+    });
+  } catch (e) {
+    console.error(e);
+    keputusan.alasan = 'Gagal memuat data akun. Silakan masuk kembali.';
+  }
+});
+
+const langkah = computed(() => [
   {
     judul: 'Perbarui SK Penugasan Pembimbing Lomba',
     isi: 'Pastikan SK ditandatangani Kepala Sekolah dengan stempel basah atau sertifikasi elektronik (BSrE) aktif tahun ajaran 2025.'
   },
   {
     judul: 'Sinkronisasi NUPTK di Dapodik / SIMPATIKA',
-    isi: 'Hubungi Operator Satuan Pendidikan (SMKN 2 Bitung) untuk memvalidasi keaktifan status kepegawaian Anda di database kementerian.'
+    isi: `Hubungi Operator Satuan Pendidikan (${pengajuan.sekolah}) untuk memvalidasi keaktifan status kepegawaian Anda di database kementerian.`
   },
   {
     judul: 'Klarifikasi Langsung atau Bantuan Helpdesk',
     isi: 'Apabila terjadi anomali data, lakukan konfirmasi ke Kantor Cabang Dinas Pendidikan setempat atau hubungi saluran resmi SIKARYA.'
   }
-];
+]);
 
 function daftarUlang() {
   buka(GURU_ROUTES.daftar, 'Halaman pendaftaran');

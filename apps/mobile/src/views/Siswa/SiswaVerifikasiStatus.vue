@@ -120,25 +120,33 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES, TUJUAN_STATUS } from '../../composables/useSiswaAksi';
-import { cekStatusAkunSiswa } from '../../services/siswaService';
+import { PesanError } from '../../lib/supabase';
+import { cekStatusAkunSiswa, ambilAkunSiswa } from '../../services/siswaService';
 
 const { kembali, ganti, toast, hubungiGuru, keluar, rayakan } = useSiswaAksi();
 
-// Data contoh; diganti otomatis oleh data dari halaman pendaftaran (sessionStorage)
+// Diisi dari akun yang login; jika belum login, dari data pendaftaran (sessionStorage).
 const siswa = reactive({
-  tiket: '#REG-SISWA-2025-0842',
-  nama: 'Kevin Pangkey',
-  nisn: '0078 4920 11',
-  sekolah: 'SMA Negeri 1 Manado',
-  guru: 'Dra. Meiske Lumintang, M.Pd',
+  tiket: '-',
+  nama: '',
+  nisn: '',
+  sekolah: 'sekolah Anda',
+  guru: 'Guru pembimbing sekolah',
 });
 
-onIonViewWillEnter(() => {
+onIonViewWillEnter(async () => {
   try {
     const d = JSON.parse(sessionStorage.getItem('sikarya_daftar') ?? 'null');
     if (d) Object.assign(siswa, { tiket: d.tiket ?? siswa.tiket, nama: d.nama, nisn: d.nisn, sekolah: d.sekolah });
   } catch {
     /* abaikan */
+  }
+  try {
+    const a = await ambilAkunSiswa();
+    Object.assign(siswa, { tiket: a.tiket, nama: a.nama, nisn: a.nisn, sekolah: a.sekolah || siswa.sekolah });
+    if (a.verifikator) siswa.guru = a.verifikator;
+  } catch {
+    /* belum login: tetap pakai data pendaftaran */
   }
 });
 
@@ -154,8 +162,8 @@ async function refresh() {
     else if (status === 'perbaikan') toast('Guru pembimbing meminta perbaikan data.', 'warning');
     else toast('Pengajuan akun tidak disetujui.', 'danger');
     ganti(TUJUAN_STATUS[status]);
-  } catch {
-    toast('Gagal memeriksa status. Periksa koneksi Anda.', 'danger');
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal memeriksa status. Periksa koneksi Anda.', 'danger');
   } finally {
     loading.value = false;
   }

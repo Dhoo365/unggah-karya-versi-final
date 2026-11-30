@@ -179,13 +179,13 @@ function samarkanWa(wa: string) {
   return `+${d.slice(0, 2)} ${d.slice(2, 5)}-${d.slice(5, 7)}••-${d.slice(-4)}`;
 }
 
-// Data contoh; diganti otomatis oleh data dari halaman pendaftaran (sessionStorage)
+// Diisi otomatis oleh data dari halaman pendaftaran (sessionStorage)
 const student = reactive({
-  nama: 'Christian Tatengkeng',
-  nisn: '0064829102',
-  sekolah: 'SMAN 1 Manado',
-  email: 'c.tatengkeng@gmail.com',
-  wa: '+62 812-44••-8921',
+  nama: '',
+  nisn: '',
+  sekolah: '',
+  email: '',
+  wa: '',
 });
 
 const steps = [
@@ -286,7 +286,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
 /* ---------- Actions ---------- */
 async function resend() {
   if (remaining.value > 0) return;
-  const r = await jalankan('Mengirim ulang kode...', () => kirimUlangOtp('whatsapp'), 'Kode baru dikirim via WhatsApp.', { rayakan: false });
+  const r = await jalankan('Mengirim ulang kode...', () => kirimUlangOtp('email'), 'Kode baru dikirim ke email Anda.', { rayakan: false });
   if (!r) return;
   digits.value = Array(LENGTH).fill('');
   startTimer();

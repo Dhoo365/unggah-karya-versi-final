@@ -50,7 +50,7 @@
           <!-- Hero -->
           <section class="hero">
             <ion-icon class="hero__mark" :icon="qrCodeOutline" />
-            <span class="hero__eyebrow">Portal Guru Terpadu 2025/2026</span>
+            <span class="hero__eyebrow">Portal Guru Terpadu {{ tahunAjaran }}</span>
             <ion-icon class="hero__badge" :icon="shieldCheckmark" />
             <h2 class="hero__title">Dashboard Pembimbing</h2>
             <p class="hero__text">
@@ -70,7 +70,7 @@
           <section>
             <div class="section-head">
               <h2 class="section-head__title">Metrik Siswa &amp; Karya Sekolah</h2>
-              <span class="section-head__note">SMPN 1 Manado</span>
+              <span class="section-head__note">{{ guru.school }}</span>
             </div>
             <div class="metrics">
               <button
@@ -111,6 +111,14 @@
               <span class="section-head__note">Fitur Manajemen</span>
             </div>
             <div class="menu">
+              <button class="menu__item menu__item--lebar" type="button" @click="buka(GURU_ROUTES.verifikasiSiswa, 'Verifikasi akun siswa')">
+                <span class="menu__icon menu__icon--amber"><ion-icon :icon="personAddOutline" /></span>
+                <b class="menu__title">
+                  Verifikasi Akun Siswa
+                  <span v-if="jumlahMenungguVerifikasi" class="menu__badge">{{ jumlahMenungguVerifikasi }}</span>
+                </b>
+                <small class="menu__desc">Setujui, minta perbaikan, atau tolak pendaftaran siswa baru</small>
+              </button>
               <button v-for="m in menu" :key="m.title" class="menu__item" type="button" @click="buka(m.to, m.title)">
                 <span class="menu__icon" :class="'menu__icon--' + m.tone"><ion-icon :icon="m.icon" /></span>
                 <b class="menu__title">{{ m.title }}</b>
@@ -127,8 +135,8 @@
             </div>
             <div class="feed">
               <article
-                v-for="f in feed"
-                :key="f.title"
+                v-for="(f, i) in feed"
+                :key="i + f.title"
                 class="feed__item"
                 :class="'feed__item--' + f.tone"
                 role="button"
@@ -143,6 +151,7 @@
                 <h3 class="feed__title">{{ f.title }}</h3>
                 <p class="feed__desc">{{ f.desc }}</p>
               </article>
+              <p v-if="!feed.length" class="feed__desc">Belum ada aktivitas. Perubahan status dan verifikasi siswa akan tampil di sini.</p>
             </div>
           </section>
 
@@ -173,8 +182,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { IonPage, IonContent, IonFab, IonIcon } from '@ionic/vue';
+import { ref, computed } from 'vue';
+import { IonPage, IonContent, IonFab, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   menuOutline,
   shieldCheckmarkOutline,
@@ -196,36 +205,59 @@ import {
   clipboardOutline,
   addCircleOutline,
   chevronForwardOutline,
+  personAddOutline,
 } from 'ionicons/icons';
 
 import GuruTabbar from './GuruTabbar.vue';
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { ambilSiswaMenunggu, ambilStatistikGuru, ambilAktivitasTerbaru, type StatistikGuru } from '../../services/guruService';
+import { useAkunGuru } from '../../composables/useAkunGuru';
 
 const { buka, bukaMenuGuru, bukaNotifikasi, bukaBantuan, uploadKaryaBaru } = useGuruAksi();
 
-// TODO: ambil dari database (profil guru yang login)
-const guru = {
-  name: 'Ahmad Fauzi, S.Pd.',
-  nip: '198204152008011009',
-  school: 'SMP Negeri 1 Manado',
-  role: 'Guru Pembimbing',
-};
+// Jumlah pendaftar siswa yang menunggu verifikasi (0 jika akun guru belum aktif).
+const jumlahMenungguVerifikasi = ref(0);
+onIonViewWillEnter(async () => {
+  try {
+    jumlahMenungguVerifikasi.value = (await ambilSiswaMenunggu()).length;
+  } catch {
+    jumlahMenungguVerifikasi.value = 0;
+  }
+});
 
-// TODO: ambil jumlah notifikasi belum dibaca dari database
-const jumlahNotifikasi = ref(3);
+const { akun, tahunAjaran } = useAkunGuru();
 
-// TODO: ambil dari database
-const metrics = [
-  { label: 'Total Siswa', value: 120, note: 'Bimbingan' },
-  { label: 'Siswa Aktif', value: 105, note: 'Terdaftar' },
-  { label: 'Siswa Lolos', value: 15, note: 'Alumni' },
-];
+const guru = computed(() => ({
+  name: akun.value?.nama || 'Memuat...',
+  nip: akun.value?.nip || akun.value?.nuptk || '-',
+  school: akun.value?.sekolah || 'Sekolah Anda',
+  role: akun.value?.mapel ? `Guru Pembimbing ${akun.value.mapel}` : 'Guru Pembimbing',
+}));
 
-const statuses = ref([
-  { label: 'Menunggu', value: 8, note: 'Perlu Verifikasi', tone: 'amber', filter: 'menunggu' },
-  { label: 'Diterima', value: 25, note: 'Lolos Seleksi', tone: 'green', filter: 'diterima' },
-  { label: 'Ditolak', value: 2, note: 'Butuh Revisi', tone: 'red', filter: 'revisi' },
+// TODO: jumlah notifikasi belum dibaca (belum ada tabel notifikasi)
+const jumlahNotifikasi = ref(0);
+
+const stat = ref<StatistikGuru | null>(null);
+
+const metrics = computed(() => [
+  { label: 'Total Siswa', value: stat.value?.totalSiswa ?? 0, note: 'Bimbingan' },
+  { label: 'Siswa Aktif', value: stat.value?.siswaAktif ?? 0, note: 'Terdaftar' },
+  { label: 'Siswa Lulus', value: stat.value?.siswaLulus ?? 0, note: 'Alumni' },
 ]);
+
+const statuses = computed(() => [
+  { label: 'Menunggu', value: stat.value?.karyaMenunggu ?? 0, note: 'Perlu Verifikasi', tone: 'amber', filter: 'menunggu' },
+  { label: 'Diterima', value: stat.value?.karyaValid ?? 0, note: 'Lolos Seleksi', tone: 'green', filter: 'diterima' },
+  { label: 'Revisi', value: stat.value?.karyaRevisi ?? 0, note: 'Butuh Revisi', tone: 'red', filter: 'revisi' },
+]);
+
+async function muatStatistik() {
+  try {
+    stat.value = await ambilStatistikGuru();
+  } catch (e) {
+    console.error(e);
+  }
+}
 
 const menu = [
   { title: 'Data Siswa', desc: 'Status aktif, lulus & riwayat audit', icon: idCardOutline, tone: 'blue', to: GURU_ROUTES.siswa },
@@ -234,20 +266,38 @@ const menu = [
   { title: 'Pengumuman', desc: 'Edaran resmi Dispen Dikda Sulut', icon: megaphoneOutline, tone: 'sky', to: GURU_ROUTES.pengumuman },
 ];
 
-const feed = [
-  {
-    tag: 'Audit Status', icon: swapHorizontalOutline, tone: 'blue', time: '15 Juni 2026',
-    title: 'Status Budi diubah dari Aktif ke Lulus oleh Guru Ahmad',
-    desc: 'Perubahan terverifikasi & tercatat pada sistem log SMP Negeri 1 Manado.',
-    to: GURU_ROUTES.kelolaStatus('123457'),
-  },
-  {
-    tag: 'Verifikasi Dispen', icon: hourglassOutline, tone: 'amber', time: 'Baru saja',
-    title: 'Karya Video Kreatif Budi menunggu verifikasi Dispen',
-    desc: 'Kategori FLS2N Sinematografi SMP • Berkas pra-submit lengkap.',
-    to: `${GURU_ROUTES.karya}?status=menunggu`,
-  },
-];
+type ItemFeed = { tag: string; icon: string; tone: string; time: string; title: string; desc: string; to: string };
+const feed = ref<ItemFeed[]>([]);
+
+function waktuRelatif(iso: string) {
+  const menit = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (menit < 1) return 'Baru saja';
+  if (menit < 60) return `${menit} menit lalu`;
+  if (menit < 1440) return `${Math.floor(menit / 60)} jam lalu`;
+  return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+async function muatFeed() {
+  try {
+    const a = await ambilAktivitasTerbaru(5);
+    feed.value = a.map((x) => ({
+      tag: x.jenis === 'verifikasi_akun' ? 'Verifikasi Akun' : 'Audit Status',
+      icon: x.jenis === 'verifikasi_akun' ? hourglassOutline : swapHorizontalOutline,
+      tone: x.jenis === 'verifikasi_akun' ? 'amber' : 'blue',
+      time: waktuRelatif(x.waktu),
+      title: x.judul,
+      desc: `${x.catatan ? `"${x.catatan}" • ` : ''}Oleh ${x.oleh}`,
+      to: x.jenis === 'verifikasi_akun' ? GURU_ROUTES.verifikasiSiswa : GURU_ROUTES.siswa,
+    }));
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+onIonViewWillEnter(() => {
+  muatStatistik();
+  muatFeed();
+});
 
 /** Buka halaman Karya Siswa dengan filter tertentu. */
 function bukaKarya(status: string) {
@@ -256,8 +306,7 @@ function bukaKarya(status: string) {
 
 async function uploadKarya() {
   await uploadKaryaBaru(() => {
-    // Setelah berhasil, tambah hitungan "Menunggu" secara lokal.
-    statuses.value[0].value += 1;
+    muatStatistik();
   });
 }
 </script>
@@ -687,6 +736,24 @@ async function uploadKarya() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+
+.menu__item--lebar {
+  grid-column: 1 / -1;
+}
+
+.menu__badge {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: #fdf1c4;
+  color: #7a4b00;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+  vertical-align: middle;
 }
 
 .menu__item {

@@ -21,7 +21,7 @@
               <h2 class="heading__title">Riwayat Penilaian</h2>
               <p class="heading__subtitle">Karya Telah Dikunci &amp; Sah</p>
             </div>
-            <button class="heading__btn" type="button" @click="rekapPdf"><ion-icon :icon="printOutline" /> Rekap PDF</button>
+            <button class="heading__btn" type="button" @click="rekapPdf"><ion-icon :icon="printOutline" /> Rekap CSV</button>
           </section>
 
           <!-- Rekapitulasi putusan -->
@@ -33,18 +33,17 @@
             <div class="recap__grid">
               <div class="recap__card">
                 <span class="recap__label"><ion-icon :icon="checkboxOutline" /> Total Karya Selesai</span>
-                <div class="recap__value"><b>18</b><span>Karya</span></div>
-                <small class="recap__note">100% Kuota Terpenuhi</small>
+                <div class="recap__value"><b>{{ data.length }}</b><span>Karya</span></div>
+                <small class="recap__note">Nilai final terkunci</small>
               </div>
               <div class="recap__card">
                 <span class="recap__label"><ion-icon :icon="statsChartOutline" /> Rata-rata Skor</span>
-                <div class="recap__value recap__value--gold"><b>84.6</b><span>/ 100</span></div>
-                <small class="recap__note">Predikat Sangat Baik</small>
+                <div class="recap__value recap__value--gold"><b>{{ rataRata }}</b><span>/ 100</span></div>
+                <small class="recap__note">{{ data.length ? predikat(Number(rataRata)) : 'Belum ada nilai' }}</small>
               </div>
             </div>
             <div class="recap__foot">
-              <span class="recap__tte" role="button" @click="infoTte"><ion-icon :icon="shieldCheckmarkOutline" /> Tanda Tangan Elektronik (TTE BSrE) Sah</span>
-              <a class="recap__audit" href="#" @click.prevent="bukaDokumen('audit-log')">Audit Log</a>
+              <span class="recap__tte" role="button" @click="infoTte"><ion-icon :icon="shieldCheckmarkOutline" /> Nilai Terkunci di Server SIKARYA</span>
             </div>
           </section>
 
@@ -64,6 +63,7 @@
           </div>
 
           <!-- Kartu riwayat -->
+          <p v-if="!tampil.length" class="kosong">{{ memuat ? 'Memuat riwayat...' : 'Belum ada nilai final. Kunci nilai karya di menu Antrean.' }}</p>
           <article v-for="r in tampil" :key="r.code" class="card">
             <div class="card__top">
               <span class="card__code">{{ r.code }}</span>
@@ -109,7 +109,7 @@
 
             <div v-if="r.breakdown" class="card__actions">
               <button class="btn btn--outline" type="button" @click="lihatNilai(r)"><ion-icon :icon="documentTextOutline" /> Lihat Lembar Nilai</button>
-              <button class="btn btn--soft" type="button" @click="unduhBukti(r)"><ion-icon :icon="downloadOutline" /> Unduh Bukti Nilai PDF</button>
+              <button class="btn btn--soft" type="button" @click="unduhBukti(r)"><ion-icon :icon="downloadOutline" /> Unduh Lembar Nilai</button>
             </div>
             <button v-else class="btn btn--wide" type="button" @click="lihatNilai(r)"><ion-icon :icon="eyeOutline" /> Lihat Detail Nilai</button>
           </article>
@@ -121,12 +121,12 @@
               <span class="sync__badge">Sinkronisasi Otomatis</span>
             </div>
             <p class="sync__text">
-              Seluruh nilai juri telah terkunci pada server Dikda Sulut. Anda dapat mengirim berkas salinan fisik pleno ke
-              sekretariat Disdikbud Manado.
+              Nilai final yang Anda kunci langsung tersimpan di server SIKARYA dan terbaca admin. Tidak perlu mengirim
+              rekap secara manual.
             </p>
             <button class="sync__btn" :class="{ 'sync__btn--done': terkirim }" type="button" :disabled="!!terkirim" @click="kirimPleno">
               <ion-icon :icon="terkirim ? checkmarkCircleOutline : sendOutline" />
-              {{ terkirim ? `Rekap Terkirim • ${terkirim}` : 'Kirim Lembar Rekap Pleno ke Sekretariat' }}
+              {{ terkirim ? `Rekap Terkirim • ${terkirim}` : 'Bagaimana nilai saya dikirim?' }}
             </button>
           </section>
         </div>
@@ -139,7 +139,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   hammerOutline,
   notificationsOutline,
@@ -163,19 +163,41 @@ import {
 
 import JuriTabbar from './JuriTabbar.vue';
 import { useJuriAksi } from '../../composables/useJuriAksi';
-import { cetakRekapPdf, ambilUrlBuktiNilai, kirimRekapPleno } from '../../services/juriService';
+import { ambilRiwayat, buatRekapCsv, type RiwayatJuri } from '../../services/juriService';
+import { PesanError } from '../../lib/supabase';
 
-const { bukaNotifikasi, bukaDokumen, bukaUrl, jalankan, info, formAlert, konfirmasi } = useJuriAksi();
+const { bukaNotifikasi, info, toast } = useJuriAksi();
 
-const filters = [
-  { key: 'semua', label: 'Semua Lomba (18)' },
-  { key: 'tari', label: 'FLS2N Seni Tari (10)' },
-  { key: 'kriya', label: 'Kriya Vokasi (8)' },
-];
+const data = ref<RiwayatJuri[]>([]);
+const memuat = ref(true);
+
+async function muat() {
+  memuat.value = true;
+  try {
+    data.value = await ambilRiwayat();
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat riwayat.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+onIonViewWillEnter(muat);
+
 const active = ref('semua');
+const filters = computed(() => {
+  const per = new Map<string, number>();
+  for (const r of data.value) per.set(r.lomba, (per.get(r.lomba) ?? 0) + 1);
+  return [
+    { key: 'semua', label: `Semua Lomba (${data.value.length})` },
+    ...[...per.entries()].map(([lomba, n]) => ({ key: lomba, label: `${lomba} (${n})` })),
+  ];
+});
 
 interface Riwayat {
   code: string;
+  data: RiwayatJuri;
   lomba: string;
   kategori: string;
   lock: 'ttd' | 'locked';
@@ -190,47 +212,57 @@ interface Riwayat {
   tags?: { label: string; icon: string }[];
 }
 
-// TODO: ganti dengan data riwayat dari server
-const riwayat: Riwayat[] = [
-  {
-    code: '#TR-FINAL-08', lomba: 'FLS2N Seni Tari', kategori: 'tari', lock: 'ttd', lockLabel: 'Skor Terkunci • TTE Terverifikasi',
-    title: 'Eksplorasi Tari Kabasaran Kontemporer', name: 'Clarissa Sompotan', school: 'SMA Negeri 1 Manado',
-    score: '88.50', grade: 'Grade A (Sangat Baik)',
-    breakdown: [
-      { k: 'K1', name: 'Wiraga', value: '31.50', weight: 35 },
-      { k: 'K2', name: 'Wirama', value: '35.00', weight: 40 },
-      { k: 'K3', name: 'Wirasa', value: '22.00', weight: 25 },
-    ],
-  },
-  {
-    code: '#TR-FINAL-05', lomba: 'FLS2N Seni Tari', kategori: 'tari', lock: 'locked', lockLabel: 'Skor Terkunci',
-    title: 'Tari Kolintang Waraney Remaja', name: 'Alvaro Rumambi', school: 'SMP Kristen Eben Haezar',
-    score: '82.25', grade: 'Grade A (Sangat Baik)',
-    quote: 'Koreografi dinamis dan artikulasi gerak selaras dengan ritme kolintang live. Pertahankan ketajaman ekspresi mimik.',
-  },
-  {
-    code: '#KR-FINAL-02', lomba: 'Kriya Vokasi Sulut', kategori: 'kriya', lock: 'locked', lockLabel: 'Skor Terkunci',
-    title: 'Desain Busana Tenun Bentenan Modern', name: 'Michelle Pangemanan', school: 'SMKN 1 Manado',
-    score: '91.00', grade: 'Grade A+ (Istimewa)',
-    tags: [
-      { label: 'Top Skor Kriya Manado', icon: trophyOutline },
-      { label: 'Dokumentasi Fisik Lengkap', icon: archiveOutline },
-    ],
-  },
-];
+const predikat = (s: number) =>
+  s >= 90 ? 'Grade A+ (Istimewa)' : s >= 80 ? 'Grade A (Sangat Baik)' : s >= 70 ? 'Grade B (Baik)' : s >= 60 ? 'Grade C (Cukup)' : 'Grade D (Kurang)';
 
-const tampil = computed(() => (active.value === 'semua' ? riwayat : riwayat.filter((r) => r.kategori === active.value)));
+const fmtWaktu = (iso: string) =>
+  new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA';
 
-async function rekapPdf() {
-  const url = await jalankan('Menyiapkan rekap PDF...', () => cetakRekapPdf(active.value), 'Rekap PDF siap.');
-  if (url) bukaUrl(url);
+const riwayat = computed<Riwayat[]>(() => {
+  const tertinggi = Math.max(0, ...data.value.map((r) => r.skor));
+  return data.value.map((r) => ({
+    code: `#KRY-${String(r.idKarya).padStart(5, '0')}`,
+    data: r,
+    lomba: r.bidang ? `${r.lomba} — ${r.bidang}` : r.lomba,
+    kategori: r.lomba,
+    lock: 'locked',
+    lockLabel: `Skor Terkunci • ${fmtWaktu(r.waktu)}`,
+    title: r.judul,
+    name: r.siswa,
+    school: r.sekolah,
+    score: r.skor.toFixed(2),
+    grade: predikat(r.skor),
+    breakdown: r.rincian.map((b, i) => ({ k: `K${i + 1}`, name: b.nama, value: b.nilai.toFixed(2), weight: b.bobot })),
+    quote: r.catatan || undefined,
+    tags: r.skor === tertinggi && data.value.length > 1 ? [{ label: 'Skor Tertinggi Anda', icon: trophyOutline }] : undefined,
+  }));
+});
+
+const tampil = computed(() => (active.value === 'semua' ? riwayat.value : riwayat.value.filter((r) => r.kategori === active.value)));
+
+const rataRata = computed(() =>
+  data.value.length ? (data.value.reduce((n, r) => n + r.skor, 0) / data.value.length).toFixed(1) : '0.0',
+);
+
+function unduhCsv(daftar: RiwayatJuri[], nama: string) {
+  if (!daftar.length) return toast('Belum ada nilai final untuk direkap.', 'warning');
+  const url = buatRekapCsv(daftar);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nama;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function rekapPdf() {
+  unduhCsv(tampil.value.map((r) => r.data), `Rekap-Nilai-Juri-${new Date().toISOString().slice(0, 10)}.csv`);
 }
 
 function lihatNilai(r: Riwayat) {
   const rincian = r.breakdown?.map((b) => `${b.name} ${b.value} (bobot ${b.weight}%)`).join(' • ');
   const bagian = [
     `${r.name} — ${r.school}.`,
-    `Skor akhir ${r.score}, ${r.grade}.`,
+    `Skor akhir Anda ${r.score}, ${r.grade}.`,
     rincian ? `Rincian: ${rincian}.` : '',
     r.quote ? `Catatan juri: "${r.quote}"` : '',
     r.lockLabel + '.',
@@ -238,34 +270,22 @@ function lihatNilai(r: Riwayat) {
   info(`${r.code} • ${r.title}`, bagian.filter(Boolean).join(' '));
 }
 
-async function unduhBukti(r: Riwayat) {
-  const url = await jalankan('Mengunduh bukti nilai...', () => ambilUrlBuktiNilai(r.code));
-  if (url) bukaUrl(url);
+function unduhBukti(r: Riwayat) {
+  unduhCsv([r.data], `Lembar-Nilai-${r.code.replace('#', '')}.csv`);
 }
 
 function infoTte() {
-  info('TTE BSrE Sah', 'Seluruh nilai pada halaman ini telah ditandatangani secara elektronik dan tidak dapat diubah.');
+  info('Nilai Terkunci', 'Nilai pada halaman ini sudah dikunci di server SIKARYA dan tidak dapat diubah. Admin melihat nilai ini secara langsung.');
 }
 
 const terkirim = ref('');
-async function kirimPleno() {
-  const isian = await formAlert(
-    'Kirim Rekap Pleno',
-    [{ name: 'catatan', type: 'textarea', placeholder: 'Catatan untuk sekretariat (opsional)' }],
-    'Lanjut',
-    undefined,
-    'Lembar rekap pleno berisi 18 karya yang sudah dikunci akan dikirim ke Sekretariat Disdikbud Manado.',
+function kirimPleno() {
+  info(
+    'Sinkronisasi Otomatis',
+    'Setiap nilai final yang Anda kunci langsung tersimpan dan terbaca oleh admin. Nilai akhir peserta dihitung otomatis setelah semua juri di bidang tersebut mengunci nilainya.',
   );
-  if (!isian) return;
-  const ok = await konfirmasi('Kirim sekarang?', 'Rekap yang sudah dikirim tidak dapat ditarik kembali.', 'Kirim');
-  if (!ok) return;
-  const r = await jalankan(
-    'Mengirim rekap...',
-    () => kirimRekapPleno((isian.catatan ?? '').trim()),
-    'Rekap pleno terkirim ke sekretariat.',
-  );
-  if (r) terkirim.value = r.waktu.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 }
+
 </script>
 
 <style scoped>
@@ -907,4 +927,13 @@ async function kirimPleno() {
 .heading__btn { flex: none; white-space: nowrap; }
 .btn { line-height: 1.25; text-align: center; }
 .sync__btn { white-space: nowrap; font-size: 13.5px; }
+.kosong {
+  margin: 8px 0 16px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px dashed #c3c6d4;
+  text-align: center;
+  font-size: 13px;
+  color: #64748b;
+}
 </style>

@@ -89,9 +89,9 @@
               <span class="notice__text"><ion-icon :icon="timeOutline" /> {{ j.warning }}</span>
               <a class="notice__link" href="#" @click.prevent="kirimUlang(j)">Kirim Ulang</a>
             </div>
-            <div v-else class="pakta">
+            <div v-else-if="j.data.paktaDisetujui" class="pakta">
               <span class="pakta__item pakta__item--ok"><ion-icon :icon="checkmarkCircleOutline" /> Pakta Integritas Valid</span>
-              <span class="pakta__item"><ion-icon :icon="fingerPrintOutline" /> TTE Digital BSrE</span>
+              <span class="pakta__item"><ion-icon :icon="fingerPrintOutline" /> Disetujui {{ fmtTgl(j.data.paktaDisetujui) }}</span>
             </div>
 
             <div class="card__foot">
@@ -103,7 +103,9 @@
             </div>
           </article>
 
-          <p v-if="!tampil.length" class="empty">Tidak ada juri yang cocok dengan pencarian / filter.</p>
+          <p v-if="memuat && !juri.length" class="empty">Memuat daftar juri...</p>
+          <p v-else-if="!juri.length" class="empty">Belum ada juri. Tekan "+ Tambah Juri Baru" untuk mengundang juri.</p>
+          <p v-else-if="!tampil.length" class="empty">Tidak ada juri yang cocok dengan pencarian / filter.</p>
         </div>
       </div>
     </ion-content>
@@ -114,92 +116,91 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, personCircleOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, musicalNoteOutline, colorPaletteOutline, flaskOutline, removeCircleOutline } from 'ionicons/icons';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
+import { shieldCheckmarkOutline, notificationsOutline, personCircleOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi } from '../../composables/useAdminAksi';
 import {
-  tambahJuri, ubahJuri, nonaktifkanJuri, kirimUlangPakta, tugaskanJuri, ambilUrlDokumenAdmin,
+  tambahJuri, ubahJuri, aturStatusJuri, kirimUlangPakta, tugaskanJuri, hapusPenugasan, ambilUrlDokumenAdmin,
+  ambilDaftarJuri, ambilBidangUntukPenugasan, type JuriAdmin, type KategoriJuri,
 } from '../../services/adminService';
+import { PesanError } from '../../lib/supabase';
 
 const {
-  bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info,
+  bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info, toast,
 } = useAdminAksi();
 
-type Kategori = 'tari' | 'kriya' | 'kir' | 'musik';
-
 const query = ref('');
-const active = ref<'semua' | Kategori>('semua');
+const active = ref<'semua' | KategoriJuri>('semua');
 const urut = ref<'default' | 'nama'>('default');
 
-// TODO: ambil daftar juri dari database
-const juri = ref<any[]>([
-  {
-    id: 'j1', kategori: 'tari',
-    initial: 'RS',
-    avatarTone: 'blue',
-    name: 'Dr. Ronald Sumendap, M.Sn',
-    role: 'Ketua Dewan Juri Seni Budaya',
-    meta: 'NIP: 197805142003121002 • Instansi: UNIMA Manado',
-    chips: [
-      { label: 'Aktif Menilai', tone: 'green', icon: checkmarkCircleOutline },
-      { label: 'FLS2N Seni Tari 2026', tone: 'blue', icon: ribbonOutline },
-    ],
-    sk: 'Penugasan SK: No. 421/Dikbud/142',
-  },
-  {
-    id: 'j2', kategori: 'musik',
-    initial: 'MK',
-    avatarTone: 'blue',
-    name: 'Dra. Merry Korompis, S.Pd',
-    role: 'Juri FLS2N Musik & Vokal Tradisi',
-    meta: 'NIP: 198203112006042011 • Praktisi Budaya Minahasa',
-    chips: [
-      { label: 'SK Kadis Terbit', tone: 'blue', icon: documentTextOutline },
-      { label: 'Vokal Solo & Tradisi Minahasa', tone: 'gray', icon: musicalNoteOutline },
-    ],
-    sk: 'SK Kadis: No. 800/Dikbud-Mdo/55',
-  },
-  {
-    id: 'j3', kategori: 'kriya',
-    initial: 'AL',
-    avatarTone: 'amber',
-    name: 'Andreas Lengkong, M.Si',
-    role: 'Juri Inovasi Kriya & Desain',
-    meta: 'Praktisi Industri Kreatif Manado',
-    chips: [
-      { label: 'Menunggu Konfirmasi Pakta', tone: 'amber', icon: removeCircleOutline },
-      { label: 'Kriya Anyaman & Kayu', tone: 'gray', icon: colorPaletteOutline },
-    ],
-    warning: 'Tautan Pakta Terkirim via WA',
-    sk: 'Menunggu TTE Digital',
-  },
-  {
-    id: 'j4', kategori: 'kir',
-    initial: 'FT',
-    avatarTone: 'blue',
-    name: 'Dr. Fransisca Tulung, M.Pd',
-    role: 'Juri Karya Ilmiah Remaja (KIR)',
-    meta: 'Akademisi Unsrat Manado',
-    chips: [
-      { label: 'Aktif Menilai', tone: 'green', icon: checkmarkCircleOutline },
-      { label: 'KIR Sains Terapan & Lingkungan', tone: 'blue', icon: flaskOutline },
-    ],
-    sk: 'SK Kadis: No. 421/Dikbud/148',
-  },
-]);
+const juriDb = ref<JuriAdmin[]>([]);
+const memuat = ref(true);
 
-const KATEGORI: { key: Kategori; label: string }[] = [
+async function muat() {
+  memuat.value = true;
+  try {
+    juriDb.value = await ambilDaftarJuri();
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat daftar juri.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+onIonViewWillEnter(muat);
+
+const KATEGORI: { key: KategoriJuri; label: string }[] = [
   { key: 'tari', label: 'Seni Tari' },
   { key: 'musik', label: 'Musik & Vokal' },
   { key: 'kriya', label: 'Kriya & Vokasi' },
   { key: 'kir', label: 'KIR' },
+  { key: 'lainnya', label: 'Lainnya' },
 ];
+const labelKategori = (k: KategoriJuri) => KATEGORI.find((x) => x.key === k)?.label ?? 'Lainnya';
+
+const inisial = (nama: string) =>
+  nama.replace(/^(Dr|Dra|Drs|Ir|Prof)\.?\s+/i, '').split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
+
+const fmtTgl = (iso: string) =>
+  new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
+
+/** Bentuk kartu untuk template. */
+const juri = computed(() =>
+  juriDb.value.map((j) => {
+    const aktif = j.status === 'aktif';
+    const chips: { label: string; tone: string; icon: string }[] = [];
+    if (!aktif) chips.push({ label: 'Nonaktif', tone: 'gray', icon: banOutline });
+    else if (!j.paktaDisetujui) chips.push({ label: 'Menunggu Aktivasi & Pakta', tone: 'amber', icon: removeCircleOutline });
+    else if (j.tugas.length) chips.push({ label: 'Aktif Menilai', tone: 'green', icon: checkmarkCircleOutline });
+    else chips.push({ label: 'Siap Tugas (Cadangan)', tone: 'blue', icon: shieldOutline });
+    for (const t of j.tugas) chips.push({ label: t.label, tone: 'blue', icon: ribbonOutline });
+    if (j.bidangKeahlian) chips.push({ label: j.bidangKeahlian, tone: 'gray', icon: documentTextOutline });
+    return {
+      id: j.id,
+      data: j,
+      kategori: j.kategori,
+      initial: inisial(j.nama),
+      avatarTone: aktif && j.paktaDisetujui ? 'blue' : 'amber',
+      name: j.nama,
+      role: j.peran || `Juri ${labelKategori(j.kategori)}`,
+      meta: [j.nomor ? `ID: ${j.nomor}` : '', j.instansi ? `Instansi: ${j.instansi}` : ''].filter(Boolean).join(' • '),
+      chips,
+      warning: aktif && !j.paktaDisetujui ? 'Undangan akun dikirim ke email juri' : '',
+      sk: j.nomorSk ? `SK Penugasan: ${j.nomorSk}` : 'SK penugasan belum dicatat',
+    };
+  }),
+);
+type KartuJuri = (typeof juri.value)[number];
 
 const filters = computed(() => [
   { key: 'semua' as const, label: 'Semua', count: juri.value.length },
-  ...KATEGORI.map((k) => ({ ...k, count: juri.value.filter((j) => j.kategori === k.key).length })),
+  ...KATEGORI.filter((k) => k.key !== 'lainnya' || juri.value.some((j) => j.kategori === 'lainnya')).map((k) => ({
+    ...k,
+    count: juri.value.filter((j) => j.kategori === k.key).length,
+  })),
 ]);
 
 const tampil = computed(() => {
@@ -207,29 +208,29 @@ const tampil = computed(() => {
   const list = juri.value.filter(
     (j) =>
       (active.value === 'semua' || j.kategori === active.value) &&
-      (!q || `${j.name} ${j.role} ${j.meta} ${j.chips.map((c: any) => c.label).join(' ')}`.toLowerCase().includes(q)),
+      (!q || `${j.name} ${j.role} ${j.meta} ${j.data.email} ${j.chips.map((c) => c.label).join(' ')}`.toLowerCase().includes(q)),
   );
   return urut.value === 'nama' ? [...list].sort((a, b) => a.name.localeCompare(b.name)) : list;
 });
 
 // Statistik dihitung dari data
 const stats = computed(() => {
-  const total = juri.value.length;
-  const aktif = juri.value.filter((j) => j.chips.some((c: any) => c.label === 'Aktif Menilai' || c.label === 'SK Kadis Terbit')).length;
-  const paktaValid = juri.value.filter((j) => !j.warning).length;
-  const persen = total ? Math.round((paktaValid / total) * 100) : 0;
+  const aktif = juriDb.value.filter((j) => j.status === 'aktif');
+  const bertugas = aktif.filter((j) => j.tugas.length).length;
+  const paktaValid = aktif.filter((j) => j.paktaDisetujui).length;
+  const persen = aktif.length ? Math.round((paktaValid / aktif.length) * 100) : 0;
+  const kategori = new Set(aktif.map((j) => j.kategori)).size;
   return [
-    { label: 'Juri Terdaftar', value: total, unit: 'Personil', icon: idCardOutline, tone: 'blue', valueTone: 'navy', note: 'Terverifikasi Disdikbud', dot: true, noteBlue: true },
-    { label: 'Juri Bertugas', value: aktif, unit: 'Aktif', icon: hammerOutline, tone: 'sky', valueTone: 'navy', note: `Mencakup ${KATEGORI.length} Kategori` },
-    { label: 'Juri Cadangan', value: total - aktif, unit: 'Siap Tugas', icon: shieldOutline, tone: 'gray', valueTone: 'dark', note: 'Standby Disdikbud' },
-    { label: 'Pakta Integritas', value: `${persen}%`, unit: 'Valid', icon: shieldCheckmarkOutline, tone: 'green', valueTone: 'green', note: persen === 100 ? 'TTE BSrE Lengkap' : `${total - paktaValid} menunggu TTE`, noteIcon: checkmarkCircleOutline },
+    { label: 'Juri Terdaftar', value: juriDb.value.length, unit: 'Personil', icon: idCardOutline, tone: 'blue', valueTone: 'navy', note: `${aktif.length} akun aktif`, dot: true, noteBlue: true },
+    { label: 'Juri Bertugas', value: bertugas, unit: 'Aktif', icon: hammerOutline, tone: 'sky', valueTone: 'navy', note: `Mencakup ${kategori} Kategori` },
+    { label: 'Juri Cadangan', value: aktif.length - bertugas, unit: 'Siap Tugas', icon: shieldOutline, tone: 'gray', valueTone: 'dark', note: 'Belum ada penugasan' },
+    { label: 'Pakta Integritas', value: `${persen}%`, unit: 'Valid', icon: shieldCheckmarkOutline, tone: 'green', valueTone: 'green', note: persen === 100 ? 'Semua juri aktif sudah setuju' : `${aktif.length - paktaValid} menunggu`, noteIcon: checkmarkCircleOutline },
   ];
 });
 
 /* ---------- Aksi ---------- */
 
-const inisial = (nama: string) =>
-  nama.replace(/^(Dr|Dra|Drs|Ir|Prof)\.?\s+/i, '').split(' ').map((k) => k[0]).slice(0, 2).join('').toUpperCase();
+const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function tambah() {
   const kategori = await pilihRadio('Bidang Penilaian', KATEGORI.map((k) => ({ label: k.label, value: k.key })), 'Lanjut');
@@ -239,38 +240,39 @@ async function tambah() {
     'Tambah Juri Baru',
     [
       { name: 'nama', type: 'text', placeholder: 'Nama lengkap & gelar' },
-      { name: 'nip', type: 'text', placeholder: 'NIP / NIDN (boleh kosong untuk praktisi)' },
+      { name: 'email', type: 'email', placeholder: 'Email juri (untuk undangan akun)' },
+      { name: 'nip', type: 'text', placeholder: 'NIP / NIDN (kosongkan: ID otomatis)' },
       { name: 'instansi', type: 'text', placeholder: 'Instansi / asal' },
       { name: 'bidang', type: 'text', placeholder: 'Bidang keahlian, mis. Tari Kreasi Minahasa' },
+      { name: 'peran', type: 'text', placeholder: 'Peran, mis. Ketua Dewan Juri (opsional)' },
     ],
-    'Tambah',
+    'Tambah & Undang',
     (v) => {
       if ((v.nama ?? '').trim().length < 3) return 'Nama juri wajib diisi.';
+      if (!POLA_EMAIL.test((v.email ?? '').trim())) return 'Email juri tidak valid.';
       if (v.nip && !/^\d{10}$|^\d{18}$/.test(v.nip.replace(/\s/g, ''))) return 'NIP 18 digit atau NIDN 10 digit.';
       if (!(v.instansi ?? '').trim()) return 'Instansi wajib diisi.';
       if (!(v.bidang ?? '').trim()) return 'Bidang keahlian wajib diisi.';
       return '';
     },
+    'Juri menerima email undangan untuk mengatur kata sandi, lalu masuk dengan NIP / ID Juri.',
   );
   if (!d) return;
 
-  const data = { nama: d.nama.trim(), nip: (d.nip ?? '').replace(/\s/g, ''), instansi: d.instansi.trim(), bidang: d.bidang.trim() };
-  const r = await jalankan('Menambahkan juri...', () => tambahJuri(data), 'Juri ditambahkan. Tautan pakta integritas dikirim.');
+  const data = {
+    nama: d.nama.trim(),
+    email: d.email.trim(),
+    nip: (d.nip ?? '').replace(/\s/g, ''),
+    instansi: d.instansi.trim(),
+    bidang: d.bidang.trim(),
+    peran: (d.peran ?? '').trim(),
+    kategori: kategori as KategoriJuri,
+  };
+  const r = await jalankan('Membuat akun juri...', () => tambahJuri(data));
   if (!r) return;
-
-  juri.value.unshift({
-    id: String(r.id), kategori,
-    initial: inisial(data.nama), avatarTone: 'amber',
-    name: data.nama,
-    role: `Juri ${KATEGORI.find((k) => k.key === kategori)?.label}`,
-    meta: `${data.nip ? 'NIP: ' + data.nip + ' • ' : ''}${data.instansi}`,
-    chips: [
-      { label: 'Menunggu Konfirmasi Pakta', tone: 'amber', icon: removeCircleOutline },
-      { label: data.bidang, tone: 'gray', icon: ribbonOutline },
-    ],
-    warning: 'Tautan Pakta Terkirim via WA',
-    sk: 'Menunggu SK Kadis',
-  });
+  await info('Juri Ditambahkan', `Undangan akun dikirim ke ${data.email}. ID login juri: ${r.nomor}. Sampaikan ID ini kepada juri.`);
+  active.value = 'semua';
+  await muat();
 }
 
 async function kelolaSk() {
@@ -280,83 +282,129 @@ async function kelolaSk() {
 
 async function urutkan() {
   const p = await pilihMenu('Urutkan Juri', [
-    { text: 'Urutan bawaan', value: 'default' },
+    { text: 'Terbaru ditambahkan', value: 'default' },
     { text: 'Nama A–Z', value: 'nama' },
   ]);
   if (p) urut.value = p as typeof urut.value;
 }
 
-async function kirimUlang(j: any) {
-  const r = await jalankan('Mengirim ulang tautan pakta...', () => kirimUlangPakta(j.id), `Tautan pakta dikirim ulang ke ${j.name}.`);
-  if (r) j.warning = 'Tautan Pakta Dikirim Ulang via WA';
-}
-
-async function detailTugas(j: any) {
-  const lomba = await pilihRadio(
-    `Tugaskan ${j.name}`,
-    [
-      { label: 'FLS2N Seni Budaya & Tari Kreasi 2026', value: 'FLS2N Seni Tari 2026' },
-      { label: 'Festival Inovasi Teknologi Vokasi', value: 'Inovasi Vokasi 2026' },
-      { label: 'O2SN Atletik & Bulu Tangkis', value: 'O2SN 2026' },
-      { label: 'Karya Ilmiah Remaja (KIR)', value: 'KIR 2026' },
-    ],
-    'Tugaskan',
-  );
-  if (!lomba) return;
-  const r = await jalankan('Menyimpan penugasan...', () => tugaskanJuri(j.id, lomba), `${j.name} ditugaskan ke ${lomba}.`);
+async function kirimUlang(j: KartuJuri) {
+  const r = await jalankan('Mengirim ulang tautan...', () => kirimUlangPakta(j.id));
   if (!r) return;
-  j.chips = j.chips.filter((c: any) => c.icon !== ribbonOutline);
-  j.chips.push({ label: lomba, tone: 'blue', icon: ribbonOutline });
+  toast(
+    r.jenis === 'undangan'
+      ? `Undangan akun dikirim ulang ke ${j.data.email}.`
+      : `Tautan atur kata sandi dikirim ke ${j.data.email}.`,
+    'success',
+  );
 }
 
-async function ubah(j: any) {
+async function detailTugas(j: KartuJuri) {
+  const p = await pilihMenu(`Penugasan ${j.name}`, [
+    { text: 'Tugaskan ke bidang lomba', value: 'tambah' },
+    ...(j.data.tugas.length ? [{ text: 'Cabut penugasan', value: 'cabut', danger: true }] : []),
+  ]);
+  if (p === 'tambah') tambahTugas(j);
+  else if (p === 'cabut') cabutTugas(j);
+}
+
+async function tambahTugas(j: KartuJuri) {
+  if (j.data.status !== 'aktif') return toast('Aktifkan juri terlebih dahulu.', 'danger');
+  const semua = await jalankan('Memuat bidang lomba...', ambilBidangUntukPenugasan);
+  if (!semua) return;
+  const sudah = new Set(j.data.tugas.map((t) => t.idBidang));
+  const opsi = semua.filter((b) => !sudah.has(b.id)).map((b) => ({ label: b.label, value: String(b.id) }));
+  if (!opsi.length) return info('Penugasan', 'Tidak ada bidang lomba lain yang bisa ditugaskan. Buat lomba & bidangnya di Dashboard.');
+  const id = await pilihRadio(`Tugaskan ${j.name}`, opsi, 'Tugaskan');
+  if (!id) return;
+  const label = opsi.find((o) => o.value === id)?.label ?? 'bidang lomba';
+  const r = await jalankan('Menyimpan penugasan...', () => tugaskanJuri(j.id, Number(id)), `${j.name} ditugaskan ke ${label}.`);
+  if (r) await muat();
+}
+
+async function cabutTugas(j: KartuJuri) {
+  const id = await pilihRadio(
+    'Cabut Penugasan',
+    j.data.tugas.map((t) => ({ label: t.label, value: String(t.id) })),
+    'Cabut',
+  );
+  if (!id) return;
+  const r = await jalankan('Mencabut penugasan...', () => hapusPenugasan(Number(id)), 'Penugasan dicabut.');
+  if (r) await muat();
+}
+
+async function ubah(j: KartuJuri) {
   const d = await formAlert(
     'Ubah Data Juri',
     [
-      { name: 'nama', type: 'text', placeholder: 'Nama lengkap & gelar', value: j.name },
-      { name: 'role', type: 'text', placeholder: 'Peran', value: j.role },
-      { name: 'meta', type: 'text', placeholder: 'NIP / instansi', value: j.meta },
+      { name: 'nama', type: 'text', placeholder: 'Nama lengkap & gelar', value: j.data.nama },
+      { name: 'peran', type: 'text', placeholder: 'Peran, mis. Ketua Dewan Juri', value: j.data.peran },
+      { name: 'instansi', type: 'text', placeholder: 'Instansi / asal', value: j.data.instansi },
+      { name: 'bidang', type: 'text', placeholder: 'Bidang keahlian', value: j.data.bidangKeahlian },
+      { name: 'sk', type: 'text', placeholder: 'Nomor SK penugasan', value: j.data.nomorSk },
     ],
     'Simpan',
     (v) => ((v.nama ?? '').trim().length < 3 ? 'Nama juri wajib diisi.' : ''),
   );
   if (!d) return;
-  const r = await jalankan('Menyimpan...', () => ubahJuri(j.id, { nama: d.nama.trim() }), 'Data juri diperbarui.');
-  if (!r) return;
-  j.name = d.nama.trim();
-  j.role = d.role.trim();
-  j.meta = d.meta.trim();
-  j.initial = inisial(j.name);
+  const data = {
+    nama: d.nama.trim(),
+    peran: (d.peran ?? '').trim(),
+    instansi: (d.instansi ?? '').trim(),
+    bidang: (d.bidang ?? '').trim(),
+    nomorSk: (d.sk ?? '').trim(),
+  };
+  const r = await jalankan('Menyimpan...', () => ubahJuri(j.data, data), 'Data juri diperbarui.');
+  if (r) await muat();
 }
 
-async function menuJuri(j: any) {
+async function ubahKategori(j: KartuJuri) {
+  const k = await pilihRadio(
+    'Kategori Penilaian',
+    [...KATEGORI].sort((a, b) => (a.key === j.kategori ? -1 : b.key === j.kategori ? 1 : 0)).map((x) => ({ label: x.label, value: x.key })),
+    'Simpan',
+  );
+  if (!k || k === j.kategori) return;
+  const r = await jalankan('Menyimpan...', () => ubahJuri(j.data, { kategori: k as KategoriJuri }), 'Kategori juri diperbarui.');
+  if (r) await muat();
+}
+
+async function menuJuri(j: KartuJuri) {
+  const aktif = j.data.status === 'aktif';
   const p = await pilihMenu(j.name, [
     { text: 'Detail & Penugasan', value: 'tugas' },
     { text: 'Ubah Data', value: 'ubah' },
-    { text: 'Lihat Pakta Integritas', value: 'pakta' },
-    ...(j.warning ? [{ text: 'Kirim Ulang Tautan Pakta', value: 'kirim' }] : []),
-    { text: 'Nonaktifkan Juri', value: 'nonaktif', danger: true },
+    { text: 'Ubah Kategori', value: 'kategori' },
+    { text: 'Status Pakta Integritas', value: 'pakta' },
+    ...(aktif ? [{ text: j.data.paktaDisetujui ? 'Kirim Tautan Atur Sandi' : 'Kirim Ulang Undangan', value: 'kirim' }] : []),
+    aktif
+      ? { text: 'Nonaktifkan Juri', value: 'nonaktif', danger: true }
+      : { text: 'Aktifkan Kembali', value: 'aktifkan' },
   ]);
   if (p === 'tugas') detailTugas(j);
   else if (p === 'ubah') ubah(j);
+  else if (p === 'kategori') ubahKategori(j);
   else if (p === 'kirim') kirimUlang(j);
   else if (p === 'pakta') {
-    if (j.warning) {
-      info('Pakta Integritas', `${j.name} belum menandatangani pakta integritas (TTE BSrE).`);
-      return;
-    }
-    const url = await jalankan('Membuka pakta...', () => ambilUrlDokumenAdmin('pakta-juri', j.id));
-    if (url) bukaUrl(url);
+    info(
+      'Pakta Integritas',
+      j.data.paktaDisetujui
+        ? `${j.name} menyetujui pakta integritas pada ${fmtTgl(j.data.paktaDisetujui)}.`
+        : `${j.name} belum menyetujui pakta integritas. Pakta disetujui juri saat pertama kali masuk ke aplikasi.`,
+    );
   } else if (p === 'nonaktif') {
     const ok = await konfirmasi(
       'Nonaktifkan juri?',
-      `${j.name} tidak akan bisa menilai karya lagi. Penilaian yang sudah masuk tetap tersimpan.`,
+      `${j.name} tidak akan bisa masuk dan menilai karya lagi. Penilaian yang sudah masuk tetap tersimpan.`,
       'Nonaktifkan',
       true,
     );
     if (!ok) return;
-    const r = await jalankan('Menonaktifkan juri...', () => nonaktifkanJuri(j.id), 'Juri dinonaktifkan.');
-    if (r) juri.value = juri.value.filter((x) => x.id !== j.id);
+    const r = await jalankan('Menonaktifkan juri...', () => aturStatusJuri(j.data, false), 'Juri dinonaktifkan.');
+    if (r) await muat();
+  } else if (p === 'aktifkan') {
+    const r = await jalankan('Mengaktifkan juri...', () => aturStatusJuri(j.data, true), 'Juri diaktifkan kembali.');
+    if (r) await muat();
   }
 }
 </script>

@@ -150,7 +150,8 @@ import { reactive, ref } from 'vue';
 import {
   IonPage,
   IonContent,
-  IonIcon
+  IonIcon,
+  onIonViewWillEnter
 } from '@ionic/vue';
 
 import {
@@ -169,19 +170,38 @@ import {
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { cekStatusAkun, ambilUrlBerkasPengajuan } from '../../services/guruService';
+import { cekStatusAkun, ambilUrlBerkasPengajuan, ambilAkunGuru } from '../../services/guruService';
+import { PesanError } from '../../lib/supabase';
 
 const { kembali, buka, bukaUrl, bukaBantuan, keluar, jalankan, toast } = useGuruAksi();
 
-// TODO: ganti dengan data dari API status pendaftaran
+// Diisi dari akun yang login; sebelum login, dari ringkasan pendaftaran (sessionStorage).
 const pengajuan = reactive({
-  noReg: 'REG-GURU-2025-0194',
-  tahap: 'Admin Cabang Dinas Wilayah I',
-  antrean: 14,
-  nama: 'Dra. Meiske Lumintang, M.Pd',
-  nip: '19740812 199903 2 004',
-  sekolah: 'SMA Negeri 1 Manado',
-  berkas: { nama: 'SK_Pembimbing_Resmi.pdf', ukuran: '1.2 MB' }
+  noReg: '-',
+  tahap: 'Verifikator Admin SIKARYA',
+  antrean: 0,
+  nama: '',
+  nip: '',
+  sekolah: '',
+  berkas: { nama: '-', ukuran: 'Surat Tugas / SK' }
+});
+
+onIonViewWillEnter(async () => {
+  try {
+    const d = JSON.parse(sessionStorage.getItem('sikarya_daftar_guru') ?? 'null');
+    if (d) Object.assign(pengajuan, { noReg: d.noReg ?? '-', nama: d.nama, nip: d.nuptk, sekolah: d.sekolah });
+  } catch {
+    /* abaikan */
+  }
+  try {
+    const [a, s] = await Promise.all([ambilAkunGuru(), cekStatusAkun()]);
+    Object.assign(pengajuan, {
+      noReg: a.tiket, nama: a.nama, nip: a.nuptk, sekolah: a.sekolah, antrean: s.antrean, tahap: s.tahap,
+    });
+    pengajuan.berkas.nama = a.namaSk || 'Belum ada berkas';
+  } catch {
+    /* belum login / email belum dikonfirmasi: tampilkan ringkasan pendaftaran */
+  }
 });
 
 const memuat = ref(false);
@@ -206,8 +226,8 @@ async function cekStatus() {
     } else {
       toast(`Masih dalam antrean #${r.antrean}. Silakan cek kembali nanti.`);
     }
-  } catch {
-    toast('Gagal memeriksa status. Periksa koneksi internet Anda.', 'danger');
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal memeriksa status. Periksa koneksi internet Anda.', 'danger');
   } finally {
     memuat.value = false;
   }

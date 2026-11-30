@@ -138,7 +138,9 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, useIonRouter } from '@ionic/vue';
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { loginGuru, kirimResetSandiGuru } from '../../services/guruService';
 import {
   arrowBackOutline,
   arrowForwardOutline,
@@ -156,8 +158,10 @@ import {
 } from 'ionicons/icons';
 
 const router = useRouter();
+const ionRouter = useIonRouter();
+const { jalankan, toast, formAlert } = useGuruAksi();
 
-const REMEMBER_KEY = 'sikarya_remember_guru';
+const REMEMBER_KEY = 'sikarya_remember_guru'; // hanya NUPTK yang disimpan, BUKAN kata sandi
 
 const form = reactive({ nuptk: '', password: '', remember: false });
 const errors = reactive({ nuptk: '', password: '' });
@@ -197,27 +201,49 @@ async function submit() {
     } catch {
       /* abaikan */
     }
-    // TODO: panggil API login guru, lalu arahkan ke dashboard guru
-    await new Promise((r) => setTimeout(r, 800));
+    const r = await jalankan('Memverifikasi akun...', () => loginGuru(form.nuptk, form.password));
+    if (!r) return;
+    form.password = '';
+    if (r.status === 'disetujui') toast(`Selamat datang, ${r.nama}`, 'success');
+    // Arahkan sesuai status akun: disetujui → beranda, lainnya → halaman status
+    const tujuan = {
+      disetujui: GURU_ROUTES.beranda,
+      menunggu: GURU_ROUTES.statusMenunggu,
+      perbaikan: GURU_ROUTES.statusPerbaikan,
+      ditolak: GURU_ROUTES.statusDitolak,
+    }[r.status];
+    ionRouter.navigate(tujuan, 'root', 'replace');
   } finally {
     loading.value = false;
   }
 }
 
 function loginGoogle() {
-  // TODO: alur login Google
+  toast('Login Google untuk guru belum tersedia. Silakan masuk dengan NUPTK.', 'warning');
 }
 
-function forgot() {
-  // TODO: arahkan ke halaman lupa kata sandi
+async function forgot() {
+  const isian = await formAlert(
+    'Lupa Kata Sandi',
+    [{ name: 'nuptk', type: 'text', placeholder: 'NUPTK (16 digit)', value: form.nuptk, attributes: { inputmode: 'numeric', maxlength: 16 } }],
+    'Kirim Tautan',
+    (d) => (/^\d{16}$/.test((d.nuptk ?? '').trim()) ? '' : 'NUPTK harus 16 digit angka.'),
+    'Tautan atur ulang kata sandi akan dikirim ke email yang terdaftar.',
+  );
+  if (!isian) return;
+  await jalankan(
+    'Mengirim tautan...',
+    () => kirimResetSandiGuru(isian.nuptk.trim()),
+    'Jika NUPTK terdaftar, tautan atur ulang sudah dikirim ke email Anda.',
+  );
 }
 
 function toStatus() {
-  router.push('/gurustatusakun'); // TODO: sesuaikan dengan route status pengajuan akun guru
+  router.push(GURU_ROUTES.statusMenunggu);
 }
 
 function toRegister() {
-  router.push('/gurupendaftaran'); // TODO: sesuaikan dengan route registrasi guru
+  router.push(GURU_ROUTES.daftar);
 }
 
 function goBack() {

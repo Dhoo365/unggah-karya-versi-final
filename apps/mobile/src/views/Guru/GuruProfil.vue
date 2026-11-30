@@ -11,7 +11,7 @@
 
             <div class="brand__text">
               <strong>SIKARYA Dikda Sulut</strong>
-              <span>SMP Negeri 1 Manado</span>
+              <span>{{ akun?.sekolah || 'Sekolah Anda' }}</span>
             </div>
           </div>
 
@@ -49,7 +49,7 @@
 
               <span class="status status-green">
                 <i class="dot"></i>
-                Pendidik Aktif Dapodik<br />2025/2026
+                Pendidik Aktif Dapodik<br />{{ tahunAjaran }}
               </span>
 
               <div class="school-row">
@@ -74,7 +74,7 @@
           <section class="block">
             <div class="section-head">
               <h2><ion-icon :icon="statsChartOutline" /> Statistik Pembinaan Lomba</h2>
-              <small>Tahun 2025/2026</small>
+              <small>Tahun {{ tahunAjaran }}</small>
             </div>
 
             <div class="stats">
@@ -124,7 +124,7 @@
 
               <div>
                 <strong>Pakta Integritas Orisinalitas Karya</strong>
-                <small>Terverifikasi Digital Sig • Aktif 2026</small>
+                <small>Terverifikasi Digital Sig • Aktif {{ new Date().getFullYear() }}</small>
               </div>
 
               <ion-icon :icon="checkmarkCircle" class="pakta__ok" />
@@ -144,6 +144,7 @@
             </div>
 
             <div class="cert-list">
+              <p v-if="!sertifikat.length" class="cert__kosong">Belum ada e-sertifikat pembimbing yang diterbitkan.</p>
               <div v-for="c in sertifikat" :key="c.judul" class="cert">
                 <span class="cert__icon" :class="'tone-' + c.tone">
                   <ion-icon :icon="c.icon" />
@@ -160,8 +161,8 @@
               </div>
             </div>
 
-            <button type="button" class="link link--center" @click="semuaSertifikat">
-              Lihat Semua Sertifikat (4)
+            <button v-if="sertifikat.length" type="button" class="link link--center" @click="semuaSertifikat">
+              Lihat Semua Sertifikat ({{ sertifikat.length }})
               <ion-icon :icon="arrowForwardOutline" />
             </button>
           </section>
@@ -247,7 +248,7 @@
             <ion-icon :icon="shieldOutline" class="data-center__icon" />
 
             <p>
-              Data sesi terisolasi khusus unit kerja <strong>SMP Negeri 1 Manado</strong>.
+              Data sesi terisolasi khusus unit kerja <strong>{{ akun?.sekolah || 'sekolah Anda' }}</strong>.
               Seluruh aktivitas kurasi dan unggahan karya tercatat dalam audit trail sistem
               kedinasan.
             </p>
@@ -274,12 +275,13 @@
 
 <script setup lang="ts">
 
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import {
   IonPage,
   IonContent,
-  IonIcon
+  IonIcon,
+  onIonViewWillEnter
 } from '@ionic/vue';
 
 import {
@@ -315,23 +317,25 @@ import GuruTabbar from './GuruTabbar.vue';
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
 import {
   ambilUrlSK, unggahSK, ambilUrlSertifikat, ambilUrlPanduan,
-  simpanKontak, aturNotifikasi, gantiKataSandi,
+  simpanKontak, aturNotifikasi, gantiKataSandi, ambilStatistikGuru, ambilPreferensiNotifikasi,
 } from '../../services/guruService';
+import { useAkunGuru, muatAkunGuru } from '../../composables/useAkunGuru';
 
 const {
   buka, bukaUrl, bukaMenuGuru, bukaNotifikasi, bukaBantuan, keluar,
   jalankan, formAlert, pilihMenu, pilihBerkas, toast,
 } = useGuruAksi();
 
-// TODO: ambil profil guru dari database
+const { akun, tahunAjaran } = useAkunGuru();
+
 const guru = reactive({
-  nama: 'Ahmad Fauzi, S.Pd.',
-  peran: 'Guru Pembimbing Kontingen • Pembina OSIS & TIK',
-  sekolah: 'SMP Negeri 1 Manado • Cabdin Wilayah Manado-Tomohon',
-  nuptk: '198204152008011009',
-  nip: '19820415 2008011 009',
-  email: 'ahmad.fauzi@guru.smp.belajar.id',
-  telepon: '+62 812-3456-7890'
+  nama: '',
+  peran: 'Guru Pembimbing',
+  sekolah: '',
+  nuptk: '',
+  nip: '',
+  email: '',
+  telepon: ''
 });
 
 const inisial = computed(() =>
@@ -344,32 +348,48 @@ const inisial = computed(() =>
     .toUpperCase()
 );
 
-const statistik = [
-  { label: 'Total Bimbingan', nilai: 120, satuan: 'Siswa', icon: peopleOutline, tone: 'blue', to: GURU_ROUTES.siswa },
-  { label: 'Karya Dikurasi', nilai: 35, satuan: 'Karya', icon: layersOutline, tone: 'blue', to: GURU_ROUTES.karya },
-  { label: 'Siswa Juara', nilai: 12, satuan: 'Prestasi', icon: trophyOutline, tone: 'amber', to: `${GURU_ROUTES.karya}?status=diterima` },
-  { label: 'Sertifikat Resmi', nilai: 4, satuan: 'Berkas', icon: medalOutline, tone: 'blue', to: GURU_ROUTES.sertifikat }
-];
-
+const stat = reactive({ siswa: 0, karya: 0, juara: 0 });
+const statistik = computed(() => [
+  { label: 'Total Bimbingan', nilai: stat.siswa, satuan: 'Siswa', icon: peopleOutline, tone: 'blue', to: GURU_ROUTES.siswa },
+  { label: 'Karya Dikurasi', nilai: stat.karya, satuan: 'Karya', icon: layersOutline, tone: 'blue', to: GURU_ROUTES.karya },
+  { label: 'Siswa Juara', nilai: stat.juara, satuan: 'Prestasi', icon: trophyOutline, tone: 'amber', to: `${GURU_ROUTES.karya}?status=diterima` },
+  { label: 'Sertifikat Resmi', nilai: sertifikat.length, satuan: 'Berkas', icon: medalOutline, tone: 'blue', to: GURU_ROUTES.sertifikat }
+]);
 const sk = reactive({
-  judul: 'SK Kepala Sekolah Penetapan Pembimbing Lomba 2026',
-  info: 'No: 421.2/108/SMPN1-MND/I/2026 • PDF 1.8 MB'
+  judul: `SK Kepala Sekolah Penetapan Pembimbing Lomba ${new Date().getFullYear()}`,
+  info: 'Memuat...'
 });
+// TODO: e-sertifikat pembimbing belum disimpan di database
+const sertifikat: { judul: string; penerbit: string; icon: string; tone: string }[] = [];
 
-const sertifikat = [
-  {
-    judul: 'Pembimbing Terbaik FLS2N Kategori Sinematografi 2025',
-    penerbit: 'Dinas Pendidikan Daerah Prov. Sulawesi Utara',
-    icon: ribbonOutline,
-    tone: 'amber'
+// Isi profil dari akun guru yang login (dideklarasikan setelah `sk` agar aman dipakai).
+watch(
+  akun,
+  (a) => {
+    if (!a) return;
+    Object.assign(guru, {
+      nama: a.nama,
+      peran: a.mapel ? `Guru Pembimbing • ${a.mapel}` : 'Guru Pembimbing',
+      sekolah: [a.sekolah, a.cabdin].filter(Boolean).join(' • '),
+      nuptk: a.nuptk,
+      nip: a.nip || '-',
+      email: a.email,
+      telepon: a.wa || '-'
+    });
+    sk.info = a.namaSk ? `${a.nomorSk ? `No: ${a.nomorSk} • ` : ''}${a.namaSk}` : 'Belum ada berkas SK';
   },
-  {
-    judul: 'Sertifikat Bimtek Kurasi Karya Inovasi & Budaya 2026',
-    penerbit: 'Balai Penjaminan Mutu Pendidikan (BPMP)',
-    icon: schoolOutline,
-    tone: 'blue'
+  { immediate: true }
+);
+
+onIonViewWillEnter(async () => {
+  notifikasi.value = ambilPreferensiNotifikasi();
+  try {
+    const s = await ambilStatistikGuru();
+    Object.assign(stat, { siswa: s.totalSiswa, karya: s.karyaTotal, juara: s.siswaJuara });
+  } catch (e) {
+    console.error(e);
   }
-];
+});
 
 /* ---------- Header ---------- */
 
@@ -416,8 +436,11 @@ async function unduhSK() {
 async function perbaruiSK() {
   const file = await pilihBerkas('application/pdf', 5);
   if (!file) return;
-  const r = await jalankan('Mengunggah SK...', () => unggahSK(file), 'SK berhasil diperbarui. Menunggu verifikasi Cabdin.');
-  if (r) sk.info = `${file.name} • PDF ${(file.size / 1024 / 1024).toFixed(1)} MB`;
+  const r = await jalankan('Mengunggah SK...', () => unggahSK(file), 'SK berhasil diperbarui.');
+  if (r) {
+    sk.info = `${file.name} • PDF ${(file.size / 1024 / 1024).toFixed(1)} MB`;
+    muatAkunGuru(true);
+  }
 }
 
 async function unduhSertifikat(c: { judul: string }) {
@@ -447,8 +470,11 @@ async function editKontak() {
   );
   if (!d) return;
   const data = { email: d.email.trim(), telepon: d.telepon.trim() };
-  const r = await jalankan('Menyimpan kontak...', () => simpanKontak(data), 'Kontak berhasil diperbarui.');
-  if (r) Object.assign(guru, data);
+  const r = await jalankan('Menyimpan kontak...', () => simpanKontak(data));
+  if (!r) return;
+  guru.telepon = data.telepon;
+  if (r.emailMenunggu) toast('Nomor tersimpan. Buka tautan konfirmasi di email baru untuk mengganti email.', 'success');
+  else toast('Kontak berhasil diperbarui.', 'success');
 }
 
 const notifikasi = ref(true);
@@ -1049,6 +1075,12 @@ small {
   flex-direction: column;
   gap: 8px;
   margin-top: 12px;
+}
+
+.cert__kosong {
+  margin: 4px 0;
+  font-size: 12.5px;
+  color: #64748b;
 }
 
 .cert {

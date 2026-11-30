@@ -256,10 +256,11 @@ import {
   syncOutline,
 } from 'ionicons/icons';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
-import { loginAdmin, ambilUrlSso } from '../../services/adminService';
+import { loginAdmin, ambilUrlSso, kirimResetSandiAdmin, aturSandiBaru, ambilAkunAdmin } from '../../services/adminService';
+import { PesanError, perluAturSandi, selesaiPemulihanSandi, supabase } from '../../lib/supabase';
 
 const ionRouter = useIonRouter();
-const { kembali, bukaBantuan, info } = useAdminAksi();
+const { kembali, info, formAlert, jalankan, toast } = useAdminAksi();
 
 const KUNCI_INGAT = 'sikarya-admin-ingat';
 const HOTLINE = 'tel:04318517782';
@@ -284,6 +285,7 @@ function showToast(msg: string) {
 
 // Isi otomatis NIP & unit jika "Ingat Perangkat Ini" pernah dicentang
 onMounted(() => {
+  aturSandiDariEmail();
   try {
     const raw = localStorage.getItem(KUNCI_INGAT);
     if (!raw) return;
@@ -339,8 +341,8 @@ async function handleLogin() {
     form.password = '';
     toastVisible.value = false;
     ionRouter.navigate(ADMIN_ROUTES.dashboard, 'root', 'replace');
-  } catch {
-    showToast('Login gagal. Periksa NIP / ID Petugas, kata sandi, dan unit kerja Anda.');
+  } catch (e) {
+    showToast(e instanceof PesanError ? e.message : 'Login gagal. Periksa NIP / ID Petugas, kata sandi, dan unit kerja Anda.');
   } finally {
     loading.value = false;
   }
@@ -355,16 +357,61 @@ async function loginWithSso() {
     const url = await ambilUrlSso();
     // Pindah ke halaman login SSO; server mengembalikan pengguna ke aplikasi setelah berhasil.
     window.location.href = url;
-  } catch {
-    showToast('SSO ASN Digital Sulut sedang tidak dapat dihubungi. Coba lagi nanti.');
+  } catch (e) {
+    showToast(e instanceof PesanError ? e.message : 'SSO ASN Digital Sulut sedang tidak dapat dihubungi. Coba lagi nanti.');
   } finally {
     loading.value = false;
   }
 }
 
 async function forgotCredential() {
-  showToast('Hubungi Admin Dikda / Balai Tekkomdik untuk reset kredensial.');
-  await bukaBantuan();
+  const d = await formAlert(
+    'Lupa Kata Sandi',
+    [{ name: 'nip', type: 'text', placeholder: 'NIP / ID Petugas', value: form.nip }],
+    'Kirim Tautan',
+    (v) => ((v.nip ?? '').trim().length < 5 ? 'Masukkan NIP / ID Petugas yang valid.' : ''),
+    'Tautan atur ulang kata sandi dikirim ke email dinas yang terdaftar untuk NIP ini.',
+  );
+  if (!d) return;
+  await jalankan(
+    'Mengirim tautan...',
+    () => kirimResetSandiAdmin(d.nip.trim()),
+    'Jika NIP terdaftar, tautan atur ulang sudah dikirim ke email dinas Anda.',
+  );
+}
+
+/** Dibuka dari tautan "lupa kata sandi" di email: minta sandi baru lalu masuk. */
+async function aturSandiDariEmail() {
+  if (!(await perluAturSandi())) return;
+  const d = await formAlert(
+    'Atur Kata Sandi Baru',
+    [
+      { name: 'sandi', type: 'password', placeholder: 'Kata sandi baru (min. 8 karakter)' },
+      { name: 'ulang', type: 'password', placeholder: 'Ulangi kata sandi baru' },
+    ],
+    'Simpan',
+    (v) => {
+      if ((v.sandi ?? '').length < 8) return 'Kata sandi minimal 8 karakter.';
+      if (v.sandi !== v.ulang) return 'Konfirmasi kata sandi tidak sama.';
+      return '';
+    },
+  );
+  if (!d) {
+    selesaiPemulihanSandi();
+    await supabase.auth.signOut();
+    return;
+  }
+  const r = await jalankan('Menyimpan kata sandi...', () => aturSandiBaru(d.sandi));
+  if (!r) return;
+  selesaiPemulihanSandi();
+  try {
+    await ambilAkunAdmin();
+    toast('Kata sandi diperbarui.', 'success');
+    ionRouter.navigate(ADMIN_ROUTES.dashboard, 'root', 'replace');
+  } catch {
+    await supabase.auth.signOut();
+    toast('Kata sandi diperbarui. Silakan masuk.', 'success');
+  }
 }
 
 function openAuditInfo() {

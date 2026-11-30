@@ -27,11 +27,11 @@
               <div class="hero__left">
                 <div class="hero__seal"><ion-icon :icon="ribbon" /></div>
                 <div>
-                  <div class="hero__name"><b>Admin Disdikbud Manado</b><span class="hero__city">Kota Manado</span></div>
-                  <p>Dinas Pendidikan dan Kebudayaan Kota Manado</p>
+                  <div class="hero__name"><b>{{ akun?.nama || 'Administrator' }}</b><span class="hero__city">Kota Manado</span></div>
+                  <p>{{ akun?.unit || 'Dinas Pendidikan Daerah Prov. Sulawesi Utara' }}</p>
                 </div>
               </div>
-              <span class="hero__active"><i></i> Aktif 2026</span>
+              <span class="hero__active"><i></i> Aktif {{ new Date().getFullYear() }}</span>
             </div>
             <div class="hero__foot">
               <span class="hero__access"><ion-icon :icon="shieldCheckmarkOutline" /> Hak Akses Verifikator Utama</span>
@@ -54,7 +54,7 @@
           <section>
             <div class="sec-head">
               <h2>Statistik Kinerja Lomba</h2>
-              <span class="sec-head__year">Tahun Ajaran 2025/2026</span>
+              <span class="sec-head__year">Tahun Ajaran {{ tahunAjaran }}</span>
             </div>
             <div class="stats">
               <div v-for="s in stats" :key="s.label" class="stat">
@@ -62,6 +62,19 @@
                 <div><b>{{ s.value }}</b><span>{{ s.label }}</span></div>
               </div>
             </div>
+          </section>
+
+          <section class="create create--verif">
+            <div class="create__left">
+              <div class="create__ico"><ion-icon :icon="antreanVerifikasi ? alertCircleOutline : shieldHalfOutline" /></div>
+              <div>
+                <h3>Verifikasi Data</h3>
+                <p>{{ stat.guruMenunggu }} akun guru • {{ stat.karyaMenunggu }} berkas karya • {{ stat.sekolah }} sekolah</p>
+              </div>
+            </div>
+            <button class="create__btn" type="button" @click="buka(ADMIN_ROUTES.verifikasi, 'Halaman Verifikasi')">
+              {{ antreanVerifikasi ? `${antreanVerifikasi} Antre` : 'Buka' }}
+            </button>
           </section>
 
           <section id="quick" ref="quickRef" class="create">
@@ -112,12 +125,18 @@
                 </div>
               </template>
               <div v-else class="between top small">
-                <span class="muted2">Siswa Lolos Verifikasi: <strong>112 Atlet</strong></span>
-                <button class="link" type="button" @click="kelolaKuota(l)">Kelola Kuota Kecamatan</button>
+                <span class="muted2">Peserta Terdaftar: <strong>{{ l.data.terisi }} Siswa</strong></span>
+                <button class="link" type="button" @click="kelolaKuota(l)">Rincian per Bidang</button>
+              </div>
+              <div v-if="!l.quota" class="card__foot">
+                <span class="card__file" :class="l.foot.tone" role="button" tabindex="0" @click="bukaFileLomba(l)"><ion-icon :icon="l.foot.icon" />{{ l.foot.text }}</span>
+                <button class="more" type="button" @click="aksiFoot(l)">{{ l.foot.btn }} <ion-icon :icon="chevronForwardOutline" /></button>
               </div>
             </article>
 
-            <p v-if="!lombaTampil.length" class="empty">Tidak ada lomba yang cocok dengan pencarian / filter.</p>
+            <p v-if="memuat && !lombas.length" class="empty">Memuat data lomba...</p>
+            <p v-else-if="!lombas.length" class="empty">Belum ada lomba. Tekan "+ Buat" untuk membuat lomba pertama.</p>
+            <p v-else-if="!lombaTampil.length" class="empty">Tidak ada lomba yang cocok dengan pencarian / filter.</p>
           </section>
 
           <section class="card stack8">
@@ -126,15 +145,17 @@
                 <div class="sq sq--amber"><ion-icon :icon="hammerOutline" /></div>
                 <h2 class="lg">Penetapan Dewan Juri</h2>
               </div>
-              <span class="count">18 Terdaftar</span>
+              <span class="count">{{ stat.juriAktif }} Aktif</span>
             </div>
             <div class="jury">
               <div class="between gap8">
                 <div>
-                  <p class="jury__title">FLS2N Kategori Vokal Solo &amp; Musik Tradisi - Tingkat Kota Manado</p>
-                  <p class="muted">3 Dewan Juri Ditetapkan (Praktisi Musik &amp; Penggiat Seni Kota Manado)</p>
+                  <p class="jury__title">Penugasan Dewan Juri per Bidang Lomba</p>
+                  <p class="muted">
+                    {{ jumlahPenugasan }} penugasan aktif<template v-if="bidangTanpaJuri"> • {{ bidangTanpaJuri }} bidang belum memiliki juri</template>
+                  </p>
                 </div>
-                <span class="done"><ion-icon :icon="checkmarkCircle" /> Lengkap</span>
+                <span v-if="!bidangTanpaJuri && jumlahPenugasan" class="done"><ion-icon :icon="checkmarkCircle" /> Lengkap</span>
               </div>
               <div class="between jury__foot">
                 <div class="avatars"><div v-for="a in juri" :key="a.i" :class="a.tone">{{ a.i }}</div></div>
@@ -151,11 +172,13 @@
             <div class="between">
               <div class="row gap8">
                 <div class="sq sq--blue"><ion-icon :icon="clipboardOutline" /></div>
-                <div><h2 class="lg">Kriteria &amp; Rubrik Skor</h2><p class="muted">Bobot penilaian standar Disdikbud Kota Manado</p></div>
+                <div><h2 class="lg">Kriteria &amp; Rubrik Skor</h2><p class="muted">Bobot penilaian per bidang lomba</p></div>
               </div>
               <button class="tune" type="button" aria-label="Ubah rubrik" @click="buka(ADMIN_ROUTES.kriteria, 'Halaman Kriteria & Rubrik')"><ion-icon :icon="optionsOutline" /></button>
             </div>
             <div class="stack8">
+              <p v-if="!kriteria.length" class="muted">Belum ada kriteria penilaian. Atur rubrik per bidang di menu Kriteria.</p>
+              <p v-else class="muted">Contoh: {{ kriteriaUntuk }}</p>
               <div v-for="k in kriteria" :key="k.title" class="crit">
                 <div class="between"><b>{{ k.title }}</b><b :class="'c-' + k.tone">{{ k.pct }}%</b></div>
                 <div class="track track--thin"><div :class="'bg-' + k.tone" :style="{ width: k.pct + '%' }"></div></div>
@@ -167,7 +190,8 @@
           <section class="card stack12">
             <div class="between"><h2 class="lg">Status Pengumuman Hasil</h2><span class="outline">Publikasi Portal</span></div>
             <div class="stack8">
-              <div v-for="p in pengumuman" :key="p.title" class="ann" :class="p.box">
+              <p v-if="!pengumuman.length" class="muted">Belum ada pengumuman.</p>
+              <div v-for="p in pengumuman" :key="p.id" class="ann" :class="p.box" @click="aksiPengumuman(p)">
                 <div class="row gap12">
                   <div class="ann__ico" :class="p.tone"><ion-icon :icon="p.icon" /></div>
                   <div class="ann__text"><b>{{ p.title }}</b><span>{{ p.sub }}</span></div>
@@ -187,9 +211,9 @@
         <div class="row gap8">
           <div class="drawer__emblem"><ion-icon :icon="businessOutline" /></div>
           <div class="drawer__who">
-            <strong>Admin Disdikbud Manado</strong>
-            <span>Dinas Pendidikan &amp; Kebudayaan Kota Manado</span>
-            <small>disdikbud@kotamanado.go.id</small>
+            <strong>{{ akun?.nama || 'Administrator' }}</strong>
+            <span>{{ akun?.unit || 'Admin SIKARYA' }}</span>
+            <small>{{ akun?.email }}</small>
           </div>
         </div>
         <button class="icon-btn" type="button" aria-label="Tutup" @click="drawer = false"><ion-icon :icon="closeOutline" /></button>
@@ -210,85 +234,203 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, menuOutline, closeOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, ribbonOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, businessOutline, gridOutline, statsChartOutline, settingsOutline, logOutOutline } from 'ionicons/icons';
+import { computed, reactive, ref } from 'vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
+import { shieldCheckmarkOutline, notificationsOutline, menuOutline, closeOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, ribbonOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, businessOutline, gridOutline, statsChartOutline, settingsOutline, logOutOutline, shieldHalfOutline, alertCircleOutline } from 'ionicons/icons';
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
-import { buatLomba, ubahLomba, hapusLomba, rilisPengumuman, ambilUrlDokumenAdmin } from '../../services/adminService';
+import {
+  buatLomba, ubahLomba, hapusLomba, rilisPengumuman, terbitkanPengumuman, ambilUrlDokumenAdmin,
+  ambilAkunAdmin, ambilStatistikAdmin, ambilDaftarLombaAdmin, ambilPengumumanAdmin, ambilDaftarJuri,
+  ambilRingkasanKriteria, unggahJuknis, urlJuknis, tambahBidangLomba, hapusBidangLomba, ambilProgresPenilaian, umumkanHasil,
+  JENJANG_LOMBA, type LombaAdmin, type StatusLomba, type AkunAdmin, type StatistikAdmin,
+  type PengumumanAdmin, type JuriAdmin,
+} from '../../services/adminService';
+import { namaBerkas, PesanError } from '../../lib/supabase';
 
-const { buka, bukaNotifikasi, keluar, formAlert, pilihRadio, konfirmasi, jalankan, bukaUrl, unduhUrl, info } = useAdminAksi();
+const { buka, bukaNotifikasi, keluar, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, pilihBerkas, info, toast } = useAdminAksi();
 
 const drawer = ref(false);
 const query = ref('');
 const quickRef = ref<HTMLElement | null>(null);
 
-const jenjang = ['Semua Jenjang', 'SMA / MA', 'SMK Vokasi', 'SMP / MTs', 'SLB / Khusus'];
+const jenjang = ['Semua Jenjang', ...JENJANG_LOMBA.map((j) => j.label)];
 const active = ref(jenjang[0]);
 
+const LABEL_JENJANG: Record<string, string> = Object.fromEntries(JENJANG_LOMBA.map((j) => [j.kode, j.label]));
+const KODE_JENJANG: Record<string, string> = Object.fromEntries(JENJANG_LOMBA.map((j) => [j.label, j.kode]));
+
 const toneJenjang: Record<string, string> = {
-  'SMA / MA': 'tone-blue',
-  'SMK Vokasi': 'tone-sky',
-  'SMP / MTs': 'tone-gray',
-  'SLB / Khusus': 'tone-amber',
+  SMA: 'tone-blue',
+  SMK: 'tone-sky',
+  SLB: 'tone-amber',
 };
 
-// TODO: ambil statistik dari database
+const STATUS: Record<StatusLomba, { label: string; tone: string }> = {
+  draf: { label: 'Draf', tone: 'tone-dim' },
+  dibuka: { label: 'Pendaftaran Buka', tone: 'tone-green' },
+  ditutup: { label: 'Tahap Penjurian', tone: 'tone-amber' },
+  selesai: { label: 'Selesai', tone: 'tone-gray' },
+};
+
+/* ---------- Data dari database ---------- */
+
+const akun = ref<AkunAdmin | null>(null);
+const stat = reactive<StatistikAdmin>({
+  lombaAktif: 0, siswaTerdaftar: 0, juriAktif: 0, sertifikatValid: 0,
+  guruMenunggu: 0, siswaMenunggu: 0, karyaMenunggu: 0, sekolah: 0,
+});
+const lombaDb = ref<LombaAdmin[]>([]);
+const pengumumanDb = ref<PengumumanAdmin[]>([]);
+const juriDb = ref<JuriAdmin[]>([]);
+const kriteriaDb = ref<{ judul: string; bobot: number; maks: number; deskripsi: string }[]>([]);
+const kriteriaUntuk = ref('');
+const memuat = ref(true);
+
+const tahunAjaran = computed(() => {
+  const d = new Date();
+  const awal = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${awal}/${awal + 1}`;
+});
+
+async function muat() {
+  memuat.value = true;
+  try {
+    const [a, s, l, p, j, k] = await Promise.all([
+      ambilAkunAdmin(),
+      ambilStatistikAdmin(),
+      ambilDaftarLombaAdmin(),
+      ambilPengumumanAdmin(),
+      ambilDaftarJuri(),
+      ambilRingkasanKriteria(),
+    ]);
+    akun.value = a;
+    Object.assign(stat, s);
+    lombaDb.value = l;
+    pengumumanDb.value = p;
+    juriDb.value = j;
+    kriteriaDb.value = k.kriteria;
+    kriteriaUntuk.value = k.untuk;
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat data dashboard.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
+
+onIonViewWillEnter(muat);
+
 const stats = computed(() => [
-  { value: lombas.value.length, label: 'Lomba Aktif', icon: trophyOutline, tone: 'tone-blue' },
-  { value: 348, label: 'Siswa Terdaftar', icon: peopleOutline, tone: 'tone-sky' },
-  { value: 18, label: 'Dewan Juri Aktif', icon: hammerOutline, tone: 'tone-amber' },
-  { value: 156, label: 'Sertifikat Valid', icon: checkmarkCircleOutline, tone: 'tone-green' },
+  { value: stat.lombaAktif, label: 'Lomba Aktif', icon: trophyOutline, tone: 'tone-blue' },
+  { value: stat.siswaTerdaftar, label: 'Siswa Terdaftar', icon: peopleOutline, tone: 'tone-sky' },
+  { value: stat.juriAktif, label: 'Dewan Juri Aktif', icon: hammerOutline, tone: 'tone-amber' },
+  { value: stat.sertifikatValid, label: 'Sertifikat Valid', icon: checkmarkCircleOutline, tone: 'tone-green' },
 ]);
 
-// TODO: ambil daftar lomba dari database
-const lombas = ref<any[]>([
-  {
-    id: 1,
-    level: 'SMA / MA', levelTone: 'tone-blue', status: 'Pendaftaran Buka', statusTone: 'tone-green',
-    title: 'FLS2N Seni Budaya & Tari Kreasi 2026', meta: 'Tingkat Kota Manado • Seleksi Tahap I',
-    quota: { label: 'Kuota Sub-rayon (Malalayang, Tikala, Wenang, Sario):', value: '84 / 100 Peserta', pct: 84, tone: 'pri', terisi: 84, total: 100, satuan: 'Peserta' },
-    foot: { icon: documentTextOutline, text: 'Juknis_FLS2N_Manado_2026.pdf', tone: 'file', btn: 'Detail Kuota' },
-  },
-  {
-    id: 2,
-    level: 'SMK Vokasi', levelTone: 'tone-sky', status: 'Tahap Penjurian', statusTone: 'tone-amber',
-    title: 'Festival Inovasi Teknologi Rekayasa Vokasi', meta: 'Tingkat Kota Manado • Bidang IoT & Rekayasa Terapan',
-    quota: { label: 'Kuota Terisi:', value: '42 / 50 Tim Sekolah', pct: 84, tone: 'sec', terisi: 42, total: 50, satuan: 'Tim Sekolah' },
-    foot: { icon: checkmarkCircleOutline, text: 'Rubrik Penilaian Terkunci', tone: 'ok', btn: 'Lihat Portofolio' },
-  },
-  {
-    id: 3,
-    level: 'SMP / MTs', levelTone: 'tone-gray', status: 'Validasi Berkas', statusTone: 'tone-dim',
-    title: 'O2SN Olahraga Atletik & Bulu Tangkis', meta: 'Tingkat Kota Manado • Seleksi Kontingen 11 Kecamatan Kota Manado',
-    quota: null,
-  },
-]);
+const antreanVerifikasi = computed(() => stat.guruMenunggu + stat.karyaMenunggu);
+
+const fmtTgl = (iso: string) =>
+  new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
+
+/** Bentuk tampilan kartu lomba (dipakai template). */
+const lombas = computed(() =>
+  lombaDb.value.map((l) => {
+    const kode = l.jenjang[0] ?? '';
+    const level = l.jenjang.length > 1 ? 'Multi-jenjang' : LABEL_JENJANG[kode] ?? 'Semua Jenjang';
+    const st = STATUS[l.status] ?? STATUS.draf;
+    const pct = l.kuota ? Math.min(100, Math.round((l.terisi / l.kuota) * 100)) : 0;
+    const bidang = l.bidang.map((b) => b.nama).join(', ');
+    return {
+      id: l.id,
+      data: l,
+      level,
+      levelTone: l.jenjang.length > 1 ? 'tone-gray' : toneJenjang[kode] ?? 'tone-gray',
+      status: st.label,
+      statusTone: st.tone,
+      title: l.judul,
+      meta: [
+        l.jenjang.map((j) => LABEL_JENJANG[j] ?? j).join(', ') || 'Semua jenjang',
+        l.batas ? `Batas ${fmtTgl(l.batas)}` : 'Batas belum diatur',
+        bidang ? `Bidang: ${bidang}` : 'Belum ada bidang lomba',
+      ].join(' • '),
+      quota: l.kuota
+        ? { label: 'Kuota Terisi:', value: `${l.terisi} / ${l.kuota} Peserta`, pct, tone: pct >= 90 ? 'sec' : 'pri' }
+        : null,
+      foot: l.juknis
+        ? { icon: documentTextOutline, text: namaBerkas(l.juknis), tone: 'file', btn: 'Kelola Lomba' }
+        : { icon: cloudUploadOutline, text: 'Unggah juknis (PDF)', tone: 'file', btn: 'Kelola Lomba' },
+    };
+  }),
+);
+type KartuLomba = (typeof lombas.value)[number];
 
 const lombaTampil = computed(() => {
   const q = query.value.trim().toLowerCase();
+  const kode = KODE_JENJANG[active.value];
   return lombas.value.filter(
     (l) =>
-      (active.value === jenjang[0] || l.level === active.value) &&
-      (!q || `${l.title} ${l.meta} ${l.foot?.text ?? ''}`.toLowerCase().includes(q)),
+      (active.value === jenjang[0] || l.data.jenjang.includes(kode)) &&
+      (!q || `${l.title} ${l.meta} ${l.foot.text}`.toLowerCase().includes(q)),
   );
 });
 
-const juri = [{ i: 'DR', tone: 'av-pri' }, { i: 'MK', tone: 'av-sec' }, { i: 'AL', tone: 'av-tert' }];
+/* ---------- Ringkasan juri ---------- */
 
-const kriteria = [
-  { title: 'Kreativitas & Orisinalitas Kearifan Lokal', pct: 35, tone: 'pri', desc: 'Skala penilaian 10 - 100 poin (Kunci Juri: Min. 70)' },
-  { title: 'Kesesuaian Teknis & Portofolio Karya', pct: 40, tone: 'sec', desc: 'Standar kesesuaian dokumen juknis resmi Disdikbud Kota Manado' },
-  { title: 'Presentasi & Penguasaan Materi', pct: 25, tone: 'tert', desc: 'Sesi tanya jawab panelis dewan juri daerah' },
-];
+const TONE_AVATAR = ['av-pri', 'av-sec', 'av-tert'];
+const inisial = (nama: string) =>
+  nama.replace(/^(Dr|Dra|Drs|Ir|Prof)\.?\s+/i, '').split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
 
-const pengumuman = ref([
-  { title: 'Juara FLS2N Seni Tari Tingkat Kota Manado', sub: 'Diterbitkan • 26 Feb 2026', badge: 'Diterbitkan', icon: megaphoneOutline, box: 'ann--solid', tone: 'tone-green' },
-  { title: 'Hasil Seleksi Portofolio Vokasi IoT', sub: 'Menunggu TTD Kadis Pendidikan Kota Manado', badge: 'Draft SK', icon: createOutline, box: 'ann--dashed', tone: 'tone-amber' },
-]);
+const juri = computed(() =>
+  juriDb.value
+    .filter((j) => j.status === 'aktif')
+    .slice(0, 3)
+    .map((j, i) => ({ i: inisial(j.nama), tone: TONE_AVATAR[i % 3] })),
+);
+
+const bidangTanpaJuri = computed(() => {
+  const ditugaskan = new Set(juriDb.value.filter((j) => j.status === 'aktif').flatMap((j) => j.tugas.map((t) => t.idBidang)));
+  return lombaDb.value
+    .filter((l) => l.status !== 'selesai')
+    .flatMap((l) => l.bidang)
+    .filter((b) => !ditugaskan.has(b.id)).length;
+});
+
+const jumlahPenugasan = computed(() =>
+  juriDb.value.filter((j) => j.status === 'aktif').reduce((n, j) => n + j.tugas.length, 0),
+);
+
+/* ---------- Kriteria ---------- */
+
+const TONE_KRITERIA = ['pri', 'sec', 'tert'];
+const kriteria = computed(() => {
+  const total = kriteriaDb.value.reduce((n, k) => n + (k.bobot || 0), 0) || 1;
+  return kriteriaDb.value.slice(0, 3).map((k, i) => ({
+    title: k.judul,
+    pct: Math.round(((k.bobot || 0) / total) * 100),
+    tone: TONE_KRITERIA[i % 3],
+    desc: k.deskripsi || `Nilai maksimum ${k.maks || 100} poin`,
+  }));
+});
+
+/* ---------- Pengumuman ---------- */
+
+const pengumuman = computed(() =>
+  pengumumanDb.value.map((p) => ({
+    id: p.id,
+    status: p.status,
+    title: p.judul,
+    sub: p.status === 'terbit' ? `Diterbitkan • ${fmtTgl(p.waktu)}` : `Draf • dibuat ${fmtTgl(p.waktu)}`,
+    badge: p.status === 'terbit' ? 'Diterbitkan' : 'Draf',
+    icon: p.status === 'terbit' ? megaphoneOutline : createOutline,
+    box: p.status === 'terbit' ? 'ann--solid' : 'ann--dashed',
+    tone: p.status === 'terbit' ? 'tone-green' : 'tone-amber',
+  })),
+);
 
 const menus = [
   { icon: gridOutline, label: 'Dashboard Utama', to: ADMIN_ROUTES.dashboard },
+  { icon: shieldHalfOutline, label: 'Verifikasi Data', to: ADMIN_ROUTES.verifikasi },
   { icon: checkmarkCircleOutline, label: 'Sertifikat & Validasi', to: ADMIN_ROUTES.peserta },
   { icon: ribbonOutline, label: 'Kurasi Talenta Daerah', to: ADMIN_ROUTES.talenta },
   { icon: statsChartOutline, label: 'Laporan Rekapitulasi', to: ADMIN_ROUTES.laporan },
@@ -315,11 +457,19 @@ function keBuatLomba() {
 }
 
 const hariIni = () => new Date().toISOString().slice(0, 10);
+const keTanggal = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' }) : '';
+
+const pisahBidang = (teks: string) =>
+  teks.split(/[,\n;]+/).map((b) => b.trim()).filter(Boolean);
 
 async function buatLombaBaru() {
   const tingkat = await pilihRadio(
     'Jenjang Lomba',
-    jenjang.slice(1).map((j) => ({ label: j, value: j })),
+    [
+      { label: 'Semua jenjang (SMA, SMK, SLB)', value: 'semua' },
+      ...JENJANG_LOMBA.map((j) => ({ label: j.label, value: j.kode })),
+    ],
     'Lanjut',
   );
   if (!tingkat) return;
@@ -328,95 +478,169 @@ async function buatLombaBaru() {
     'Buat Lomba Baru',
     [
       { name: 'judul', type: 'text', placeholder: 'Nama lomba, mis. FLS2N Seni Lukis 2026' },
-      { name: 'kuota', type: 'number', placeholder: 'Kuota peserta', min: 1 },
+      { name: 'bidang', type: 'textarea', placeholder: 'Bidang / mata lomba, pisahkan dengan koma. Mis. Tari Kreasi, Vokal Solo' },
+      { name: 'kuota', type: 'number', placeholder: 'Kuota peserta (kosongkan jika tanpa batas)', min: 1 },
       { name: 'batas', type: 'date', min: hariIni() },
     ],
     'Buat',
     (v) => {
       if ((v.judul ?? '').trim().length < 5) return 'Nama lomba minimal 5 karakter.';
-      if (!(Number(v.kuota) > 0)) return 'Kuota harus lebih dari 0.';
-      if (!v.batas) return 'Tanggal batas pendaftaran wajib diisi.';
+      if (!pisahBidang(v.bidang ?? '').length) return 'Isi minimal satu bidang lomba.';
+      if (v.kuota && !(Number(v.kuota) > 0)) return 'Kuota harus lebih dari 0.';
+      if (!v.batas) return 'Tanggal batas pengumpulan wajib diisi.';
+      return '';
+    },
+    'Batas pengumpulan berlaku sampai pukul 23.59 WITA.',
+  );
+  if (!d) return;
+
+  const data = {
+    judul: d.judul.trim(),
+    jenjang: tingkat === 'semua' ? JENJANG_LOMBA.map((j) => j.kode) : [tingkat],
+    kuota: d.kuota ? Number(d.kuota) : null,
+    batas: d.batas,
+    bidang: pisahBidang(d.bidang),
+  };
+  const r = await jalankan('Membuat lomba...', () => buatLomba(data), 'Lomba baru berhasil dibuat.');
+  if (!r) return;
+  active.value = jenjang[0];
+  await muat();
+
+  const unggah = await konfirmasi('Unggah juknis sekarang?', 'Juknis (PDF) akan tampil di halaman lomba siswa & guru.', 'Pilih Berkas');
+  if (unggah) await pilihJuknis(r.id);
+}
+
+async function pilihJuknis(idLomba: number) {
+  const file = await pilihBerkas('application/pdf', 10);
+  if (!file) return;
+  const r = await jalankan('Mengunggah juknis...', () => unggahJuknis(idLomba, file), 'Juknis berhasil diunggah.');
+  if (r) await muat();
+}
+
+async function editLomba(l: KartuLomba) {
+  const p = await pilihMenu(l.title, [
+    { text: 'Ubah nama, kuota & batas', value: 'data' },
+    { text: 'Ubah status lomba', value: 'status' },
+    { text: l.data.juknis ? 'Ganti juknis (PDF)' : 'Unggah juknis (PDF)', value: 'juknis' },
+    { text: 'Tambah bidang lomba', value: 'bidang+' },
+    ...(l.data.status !== 'selesai' ? [{ text: 'Umumkan hasil penilaian', value: 'umumkan' }] : []),
+    ...(l.data.bidang.length ? [{ text: 'Hapus bidang lomba', value: 'bidang-', danger: true }] : []),
+  ]);
+  if (p === 'data') ubahDataLomba(l);
+  else if (p === 'status') ubahStatusLomba(l);
+  else if (p === 'juknis') pilihJuknis(l.id);
+  else if (p === 'bidang+') tambahBidang(l);
+  else if (p === 'bidang-') hapusBidang(l);
+  else if (p === 'umumkan') umumkan(l);
+}
+
+async function umumkan(l: KartuLomba) {
+  const pr = await jalankan('Memeriksa progres penilaian...', () => ambilProgresPenilaian(l.id));
+  if (!pr) return;
+  if (!pr.hasilDraf) {
+    return info(
+      'Belum Bisa Diumumkan',
+      `${pr.karyaSelesai} dari ${pr.karyaValid} karya valid sudah memiliki nilai akhir. Nilai akhir muncul setelah semua juri di bidangnya mengunci nilai.`,
+    );
+  }
+  const belum = pr.karyaValid - pr.karyaSelesai;
+  const ok = await konfirmasi(
+    'Umumkan hasil lomba?',
+    `${pr.hasilDraf} hasil akan tampil ke siswa & guru, dan status lomba menjadi "Selesai".` +
+      (belum > 0 ? ` Perhatian: ${belum} karya valid belum selesai dinilai semua juri.` : ''),
+    'Umumkan',
+    belum > 0,
+  );
+  if (!ok) return;
+  const r = await jalankan('Mengumumkan hasil...', () => umumkanHasil(l.id));
+  if (!r) return;
+  toast(`${r.jumlah} hasil lomba diumumkan.`, 'success');
+  await muat();
+}
+
+async function ubahDataLomba(l: KartuLomba) {
+  const d = await formAlert(
+    'Ubah Lomba',
+    [
+      { name: 'judul', type: 'text', placeholder: 'Nama lomba', value: l.data.judul },
+      { name: 'kuota', type: 'number', placeholder: 'Kuota (kosongkan jika tanpa batas)', value: l.data.kuota ?? '', min: 1 },
+      { name: 'batas', type: 'date', value: keTanggal(l.data.batas) },
+    ],
+    'Simpan',
+    (v) => {
+      if ((v.judul ?? '').trim().length < 5) return 'Nama lomba minimal 5 karakter.';
+      if (v.kuota && Number(v.kuota) < l.data.terisi) return `Kuota tidak boleh kurang dari yang sudah terisi (${l.data.terisi}).`;
+      if (!v.batas) return 'Tanggal batas pengumpulan wajib diisi.';
       return '';
     },
   );
   if (!d) return;
-
-  const data = { judul: d.judul.trim(), jenjang: tingkat, kuota: Number(d.kuota), batas: d.batas };
-  const r = await jalankan('Membuat lomba...', () => buatLomba(data), 'Lomba baru berhasil dibuat.');
-  if (!r) return;
-
-  const tgl = new Date(data.batas).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-  lombas.value.unshift({
-    id: r.id,
-    level: tingkat, levelTone: toneJenjang[tingkat] ?? 'tone-gray',
-    status: 'Pendaftaran Buka', statusTone: 'tone-green',
-    title: data.judul, meta: `Tingkat Kota Manado • Batas pendaftaran ${tgl}`,
-    quota: { label: 'Kuota Terisi:', value: `0 / ${data.kuota} Peserta`, pct: 0, tone: 'pri', terisi: 0, total: data.kuota, satuan: 'Peserta' },
-    foot: { icon: documentTextOutline, text: 'Juknis belum diunggah', tone: 'file', btn: 'Detail Kuota' },
-  });
-  active.value = jenjang[0];
-}
-
-async function editLomba(l: any) {
-  const inputs: any[] = [{ name: 'judul', type: 'text', placeholder: 'Nama lomba', value: l.title }];
-  if (l.quota) inputs.push({ name: 'kuota', type: 'number', placeholder: 'Total kuota', value: l.quota.total, min: 1 });
-
-  const d = await formAlert('Ubah Lomba', inputs, 'Simpan', (v) => {
-    if ((v.judul ?? '').trim().length < 5) return 'Nama lomba minimal 5 karakter.';
-    if (l.quota && !(Number(v.kuota) >= l.quota.terisi)) return `Kuota tidak boleh kurang dari yang sudah terisi (${l.quota.terisi}).`;
-    return '';
-  });
-  if (!d) return;
-
-  const data: any = { judul: d.judul.trim() };
-  if (l.quota) data.kuota = Number(d.kuota);
+  const data = { judul: d.judul.trim(), kuota: d.kuota ? Number(d.kuota) : null, batas: d.batas };
   const r = await jalankan('Menyimpan perubahan...', () => ubahLomba(l.id, data), 'Data lomba diperbarui.');
-  if (!r) return;
-
-  l.title = data.judul;
-  if (l.quota) {
-    l.quota.total = data.kuota;
-    l.quota.pct = Math.round((l.quota.terisi / data.kuota) * 100);
-    l.quota.value = `${l.quota.terisi} / ${data.kuota} ${l.quota.satuan}`;
-  }
+  if (r) await muat();
 }
 
-async function hapus(l: any) {
+async function ubahStatusLomba(l: KartuLomba) {
+  const st = await pilihRadio(
+    'Status Lomba',
+    (Object.keys(STATUS) as StatusLomba[])
+      .sort((a, b) => (a === l.data.status ? -1 : b === l.data.status ? 1 : 0))
+      .map((k) => ({ label: STATUS[k].label + (k === 'dibuka' ? ' (siswa bisa mendaftar)' : ''), value: k })),
+    'Simpan',
+  );
+  if (!st || st === l.data.status) return;
+  const r = await jalankan('Menyimpan status...', () => ubahLomba(l.id, { status: st as StatusLomba }), 'Status lomba diperbarui.');
+  if (r) await muat();
+}
+
+async function tambahBidang(l: KartuLomba) {
+  const d = await formAlert(
+    'Tambah Bidang Lomba',
+    [{ name: 'nama', type: 'text', placeholder: 'Nama bidang, mis. Tari Kreasi' }],
+    'Tambah',
+    (v) => ((v.nama ?? '').trim().length < 3 ? 'Nama bidang minimal 3 karakter.' : ''),
+  );
+  if (!d) return;
+  const r = await jalankan('Menambah bidang...', () => tambahBidangLomba(l.id, d.nama), 'Bidang lomba ditambahkan.');
+  if (r) await muat();
+}
+
+async function hapusBidang(l: KartuLomba) {
+  const id = await pilihRadio(
+    'Hapus Bidang',
+    l.data.bidang.map((b) => ({ label: `${b.nama} (${b.peserta} peserta)`, value: String(b.id) })),
+    'Hapus',
+  );
+  if (!id) return;
+  const r = await jalankan('Menghapus bidang...', () => hapusBidangLomba(Number(id)), 'Bidang lomba dihapus.');
+  if (r) await muat();
+}
+
+async function hapus(l: KartuLomba) {
   const ok = await konfirmasi(
     'Hapus lomba?',
-    `"${l.title}" beserta data pendaftarannya akan dihapus. Tindakan ini tidak bisa dibatalkan.`,
+    `"${l.title}" beserta bidang, kriteria, dan penugasan jurinya akan dihapus. Lomba yang sudah memiliki peserta tidak bisa dihapus.`,
     'Hapus',
     true,
   );
   if (!ok) return;
   const r = await jalankan('Menghapus lomba...', () => hapusLomba(l.id), 'Lomba dihapus.');
-  if (r) lombas.value = lombas.value.filter((x) => x.id !== l.id);
+  if (r) await muat();
 }
 
-function aksiFoot(l: any) {
-  if (l.foot?.btn === 'Lihat Portofolio') {
-    buka(ADMIN_ROUTES.peserta, 'Halaman Portofolio Peserta');
-    return;
-  }
-  kelolaKuota(l);
+function aksiFoot(l: KartuLomba) {
+  editLomba(l);
 }
 
-function kelolaKuota(l: any) {
-  if (l.quota) {
-    info(
-      'Detail Kuota',
-      `${l.title}. ${l.quota.label} ${l.quota.value} (${l.quota.pct}% terisi). ` +
-        `Sisa kuota: ${l.quota.total - l.quota.terisi} ${l.quota.satuan}.`,
-    );
-  } else {
-    buka(ADMIN_ROUTES.lomba, 'Halaman pengelolaan kuota kecamatan');
-  }
+function kelolaKuota(l: KartuLomba) {
+  const rincian = l.data.bidang.map((b) => `${b.nama}: ${b.peserta}`).join(', ') || 'belum ada bidang';
+  const kuota = l.data.kuota ? ` dari kuota ${l.data.kuota}` : ' (tanpa batas kuota)';
+  info('Peserta per Bidang', `${l.title}. Total ${l.data.terisi} peserta${kuota}. ${rincian}.`);
 }
 
-async function bukaFileLomba(l: any) {
-  if (l.foot?.tone !== 'file') return;
-  const url = await jalankan('Membuka juknis...', () => ambilUrlDokumenAdmin('juknis', l.id));
-  if (url) unduhUrl(url, l.foot.text);
+function bukaFileLomba(l: KartuLomba) {
+  if (l.data.juknis) bukaUrl(urlJuknis(l.data.juknis));
+  else pilihJuknis(l.id);
 }
 
 async function bukaDok(jenis: string, pesan: string) {
@@ -438,25 +662,26 @@ async function rilis() {
   );
   if (!d) return;
 
-  const ok = await konfirmasi(
-    'Terbitkan sekarang?',
-    `"${d.judul.trim()}" akan langsung tampil di portal siswa & guru.`,
-    'Terbitkan',
-  );
-  if (!ok) return;
+  const cara = await pilihMenu(`"${d.judul.trim()}"`, [
+    { text: 'Terbitkan sekarang (tampil di portal siswa & guru)', value: 'terbit' },
+    { text: 'Simpan sebagai draf', value: 'draf' },
+  ]);
+  if (!cara) return;
 
   const r = await jalankan(
-    'Menerbitkan pengumuman...',
-    () => rilisPengumuman({ judul: d.judul.trim(), ringkasan: (d.ringkasan ?? '').trim() }),
-    'Pengumuman berhasil diterbitkan.',
+    cara === 'terbit' ? 'Menerbitkan pengumuman...' : 'Menyimpan draf...',
+    () => rilisPengumuman({ judul: d.judul.trim(), ringkasan: (d.ringkasan ?? '').trim(), draf: cara === 'draf' }),
+    cara === 'terbit' ? 'Pengumuman berhasil diterbitkan.' : 'Draf pengumuman disimpan.',
   );
-  if (!r) return;
+  if (r) pengumumanDb.value = await ambilPengumumanAdmin();
+}
 
-  const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-  pengumuman.value.unshift({
-    title: d.judul.trim(), sub: `Diterbitkan • ${tgl}`, badge: 'Diterbitkan',
-    icon: megaphoneOutline, box: 'ann--solid', tone: 'tone-green',
-  });
+async function aksiPengumuman(p: (typeof pengumuman.value)[number]) {
+  if (p.status !== 'draf') return;
+  const ok = await konfirmasi('Terbitkan pengumuman?', `"${p.title}" akan langsung tampil di portal siswa & guru.`, 'Terbitkan');
+  if (!ok) return;
+  const r = await jalankan('Menerbitkan pengumuman...', () => terbitkanPengumuman(p.id), 'Pengumuman diterbitkan.');
+  if (r) pengumumanDb.value = await ambilPengumumanAdmin();
 }
 </script>
 
@@ -1058,6 +1283,20 @@ h1, h2, h3, p {
   background: #003178;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
   transition: transform 0.15s;
+}
+
+.create--verif {
+  background: rgba(255, 221, 179, 0.35);
+  border-color: rgba(133, 83, 0, 0.25);
+}
+
+.create--verif .create__ico,
+.create--verif .create__btn {
+  background: #855300;
+}
+
+.ann {
+  cursor: pointer;
 }
 
 .create__btn:active {

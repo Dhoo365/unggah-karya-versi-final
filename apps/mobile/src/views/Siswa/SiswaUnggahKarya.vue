@@ -85,16 +85,18 @@
                     <b class="file__name">{{ b.name }}</b>
                     <span class="file__badge">{{ b.badge }}</span>
                   </div>
-                  <p class="file__meta">Terunggah ({{ b.fileName }} • {{ b.size }}) • {{ b.info }}</p>
+                  <p v-if="b.fileName" class="file__meta">{{ b.fileName }} • {{ b.size }} • {{ b.info }}</p>
+                  <p v-else class="file__meta">Belum ada berkas dipilih</p>
                 </div>
-                <button class="file__change" type="button" @click="pilihFile(i)">Ganti File</button>
+                <button class="file__change" type="button" @click="pilihFile(i)">{{ b.fileName ? 'Ganti File' : 'Pilih File' }}</button>
               </div>
             </div>
             <input ref="fileInput" class="hidden" type="file" accept="application/pdf" @change="gantiFile" />
 
             <div class="notice">
               <ion-icon :icon="shieldCheckmarkOutline" />
-              <p>Seluruh berkas administrasi telah memenuhi format sah Dikda Sulut.</p>
+              <p v-if="berkasLengkap">Seluruh berkas administrasi sudah dipilih dan siap dikirim.</p>
+              <p v-else>Lengkapi seluruh berkas PDF sesuai format sah Dikda Sulut.</p>
             </div>
           </section>
 
@@ -163,6 +165,7 @@
         </div>
       </div>
     </ion-content>
+    <SiswaTabbar />
   </ion-page>
 </template>
 
@@ -191,10 +194,11 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { kirimKarya, simpanDrafKarya } from '../../services/siswaService';
+import { kirimKarya, simpanDrafKarya, ambilDaftarLomba, ambilLomba, ambilAkunSiswa } from '../../services/siswaService';
+import SiswaTabbar from './SiswaTabbar.vue';
 
 const route = useRoute();
-const { bukaMenu, bukaNotifikasi, ganti, jalankan, toast, konfirmasi, formAlert } = useSiswaAksi();
+const { bukaMenu, bukaNotifikasi, ganti, jalankan, toast, konfirmasi, formAlert, pilihRadio } = useSiswaAksi();
 
 type FormKey = 'namaTim' | 'sekolah' | 'guru' | 'nip' | 'videoUrl' | 'sinopsis' | 'judulKarya';
 
@@ -204,30 +208,81 @@ const maxKata = 200;
 const KUNCI_DRAF = 'sikarya_draf_karya';
 
 const lomba = reactive({
-  tag: 'FLS2N SMA Tingkat Provinsi',
-  title: 'Lomba Film Pendek & Dokumenter Budaya Sulawesi Utara',
-  deadline: '28 Oktober 2025 • 23:59 WITA',
+  id: 0,
+  idBidang: 0,
+  tag: '',
+  title: 'Memuat data lomba...',
+  deadline: '-',
 });
 
 const form = reactive<Record<FormKey, string>>({
-  namaTim: 'CineMapalus SMAN 1',
-  sekolah: 'SMAN 1 Manado (Kota Manado)',
-  guru: 'Dra. Vonny Pangemanan, M.Pd',
-  nip: '19780412 200501 2 008',
-  videoUrl: 'https://youtu.be/wP7_sulut_karya_2025',
-  sinopsis:
-    'Dokumenter ini merekam kearifan tradisi Mapalus di pedalaman Minahasa Tenggara sebagai cerminan gotong royong luhur yang kini bertransformasi di kalangan generasi muda digital.',
-  judulKarya: 'Kain Penghubung Zaman: Mapalus Masa Kini',
+  namaTim: '',
+  sekolah: '',
+  guru: '',
+  nip: '',
+  videoUrl: '',
+  sinopsis: '',
+  judulKarya: 'Judul karya (ketuk untuk mengubah)',
 });
 
-// Dari Beranda: /unggahkarya?lomba=<judul lomba>. Draf tersimpan dimuat ulang jika ada.
-onIonViewWillEnter(() => {
+const formatBatas = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA'
+    : 'Belum ditentukan';
+
+/** Pilih lomba (dari ?id= atau dari daftar) lalu bidangnya. */
+async function muatLomba(): Promise<boolean> {
+  let id = Number(route.query.id ?? 0);
+  if (!id) {
+    const daftar = await jalankan('Memuat daftar lomba...', ambilDaftarLomba);
+    if (!daftar) return false;
+    if (!daftar.length) {
+      toast('Belum ada lomba yang dibuka.', 'warning');
+      return false;
+    }
+    if (daftar.length === 1) id = daftar[0].id;
+    else {
+      const p = await pilihRadio('Pilih Lomba', daftar.map((l) => ({ label: l.nama, value: String(l.id) })), 'Lanjut');
+      if (!p) return false;
+      id = Number(p);
+    }
+  }
+  const l = await jalankan('Memuat data lomba...', () => ambilLomba(id));
+  if (!l) {
+    toast('Lomba tidak ditemukan.', 'danger');
+    return false;
+  }
+  if (!l.bidang.length) {
+    toast('Lomba ini belum memiliki bidang lomba. Hubungi admin.', 'warning');
+    return false;
+  }
+  let bidang = l.bidang[0];
+  if (l.bidang.length > 1) {
+    const p = await pilihRadio('Pilih Bidang Lomba', l.bidang.map((b) => ({ label: b.nama, value: String(b.id) })), 'Lanjut');
+    if (!p) return false;
+    bidang = l.bidang.find((b) => String(b.id) === p) ?? bidang;
+  }
+  Object.assign(lomba, {
+    id: l.id,
+    idBidang: bidang.id,
+    tag: [l.kategori, bidang.nama].filter(Boolean).join(' • '),
+    title: l.nama,
+    deadline: formatBatas(l.batas),
+  });
+  return true;
+}
+
+// Dari Beranda: /unggahkarya?id=<id lomba>. Draf tersimpan dimuat ulang jika ada.
+onIonViewWillEnter(async () => {
   currentStep.value = 2;
-  const l = String(route.query.lomba ?? '');
-  if (l) lomba.title = l;
+  const akun = await jalankan('Memuat data akun...', ambilAkunSiswa);
+  if (!akun) return ganti(SISWA_ROUTES.beranda);
+  form.sekolah = akun.sekolah;
+  if (!(await muatLomba())) return ganti(SISWA_ROUTES.beranda);
+  if (akun.status !== 'aktif') toast('Akun Anda belum diverifikasi. Karya belum dapat dikirim.', 'warning');
   try {
     const d = JSON.parse(localStorage.getItem(KUNCI_DRAF) ?? 'null');
-    if (d && (!l || d.lomba === l)) Object.assign(form, d.form);
+    if (d && d.idBidang === lomba.idBidang) Object.assign(form, { ...d.form, sekolah: form.sekolah });
   } catch {
     /* abaikan */
   }
@@ -244,12 +299,13 @@ const identitas: { key: FormKey; label: string; icon?: string; hint?: string; re
 ];
 
 const berkas = ref([
-  { name: 'Kartu Pelajar Tim (Kolektif)', badge: 'Lengkap', fileName: 'kartu-pelajar.pdf', size: '1.4 MB', info: '24 Okt 2025' },
-  { name: 'Surat Pengantar Cabang Dinas', badge: 'Terverifikasi', fileName: 'surat-pengantar.pdf', size: '1.4 MB', info: 'No: 421/CADIS-MDO/89' },
-  { name: 'Surat Orisinalitas Bermaterai', badge: 'Materai 10K', fileName: 'orisinalitas.pdf', size: '1.4 MB', info: 'Telah ditandatangani' },
+  { name: 'Kartu Pelajar Tim (Kolektif)', badge: 'Wajib', fileName: '', size: '', info: '' },
+  { name: 'Surat Pengantar Cabang Dinas', badge: 'Wajib', fileName: '', size: '', info: '' },
+  { name: 'Surat Orisinalitas Bermaterai', badge: 'Materai 10K', fileName: '', size: '', info: '' },
 ]);
-// Berkas asli yang dipilih siswa (null = memakai berkas yang sudah terunggah sebelumnya)
+// Berkas asli yang dipilih siswa (null = belum dipilih)
 const berkasFile = ref<(File | null)[]>(berkas.value.map(() => null));
+const berkasLengkap = computed(() => berkasFile.value.every(Boolean));
 const posterFile = ref<File | null>(null);
 
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -277,9 +333,9 @@ const gantiFile = (e: Event) => {
   const item = berkas.value[fileIndex.value];
   item.fileName = file.name;
   item.size = formatSize(file.size);
-  item.info = 'Baru diunggah';
+  item.info = 'Siap dikirim';
   berkasFile.value[fileIndex.value] = file;
-  toast(`${item.name} diganti.`, 'success');
+  toast(`${item.name} dipilih.`, 'success');
 };
 
 const gantiPoster = (e: Event) => {
@@ -311,6 +367,7 @@ async function ubahJudul() {
 /* ---------- Validasi & kirim ---------- */
 
 function cekForm(): string {
+  if (!lomba.idBidang) return 'Data lomba belum dimuat.';
   if (form.namaTim.trim().length < 3) return 'Nama tim / delegasi wajib diisi.';
   if (form.guru.trim().length < 3) return 'Nama guru pembimbing wajib diisi.';
   if (form.nip.replace(/\D/g, '').length < 16) return 'NIP / NUPTK pembimbing minimal 16 digit.';
@@ -318,18 +375,21 @@ function cekForm(): string {
     return 'Tautan video harus dari YouTube atau Google Drive (https://).';
   if (jumlahKata.value < 20) return 'Sinopsis minimal 20 kata.';
   if (jumlahKata.value > maxKata) return `Sinopsis maksimal ${maxKata} kata.`;
+  if (form.judulKarya.trim().length < 5 || form.judulKarya.startsWith('Judul karya (')) return 'Ketuk judul pada pratinjau untuk mengisi judul karya.';
+  const kurang = berkas.value.find((_, i) => !berkasFile.value[i]);
+  if (kurang) return `Pilih berkas "${kurang.name}" terlebih dahulu.`;
   return '';
 }
 
 function dataDraf() {
-  return { lomba: lomba.title, ...form };
+  return { idBidang: lomba.idBidang, ...form };
 }
 
 async function simpanDraf() {
   const r = await jalankan('Menyimpan draf...', () => simpanDrafKarya(dataDraf()), 'Draf formulir tersimpan.');
   if (!r) return;
   try {
-    localStorage.setItem(KUNCI_DRAF, JSON.stringify({ lomba: lomba.title, form: { ...form } }));
+    localStorage.setItem(KUNCI_DRAF, JSON.stringify({ idBidang: lomba.idBidang, form: { ...form } }));
   } catch {
     /* abaikan */
   }
@@ -350,7 +410,18 @@ async function kirim() {
   try {
     const r = await jalankan(
       'Mengunggah karya...',
-      () => kirimKarya({ ...dataDraf(), berkas: berkasFile.value, poster: posterFile.value }),
+      () =>
+        kirimKarya({
+          idBidang: lomba.idBidang,
+          namaTim: form.namaTim.trim(),
+          guru: form.guru.trim(),
+          nip: form.nip.trim(),
+          videoUrl: form.videoUrl.trim(),
+          sinopsis: form.sinopsis.trim(),
+          judulKarya: form.judulKarya.trim(),
+          berkas: berkas.value.map((b, i) => ({ nama: b.name, file: berkasFile.value[i] as File })),
+          poster: posterFile.value,
+        }),
       'Karya berhasil dikirim ke penjurian.',
     );
     if (!r) {

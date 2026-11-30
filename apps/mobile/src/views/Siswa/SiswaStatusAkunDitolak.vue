@@ -114,7 +114,9 @@
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { reactive, computed } from 'vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
+import { ambilAkunSiswa } from '../../services/siswaService';
 import {
   bulbOutline,
   chatboxEllipsesOutline,
@@ -131,25 +133,45 @@ import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
 
 const { kembali, ganti, hubungiGuru, konfirmasi } = useSiswaAksi();
 
-// Data contoh; ganti dengan data dari API / store
-const data = {
-  tiket: '#REG-SISWA-4920',
-  guru: 'Dra. Meiske Lumintang, M.Pd',
-  sekolahSingkat: 'SMAN 1 Manado',
-  waktu: '24 Okt 2025 • 11:45 WITA',
-  alasan:
-    'Data NISN (0078 4920 11) dan berkas Kartu Pelajar yang diunggah tidak terdaftar dalam pangkalan data siswa aktif semester berjalan di SMAN 1 Manado. Ditemukan ketidaksesuaian identitas dengan arsip buku induk sekolah.',
-  nama: 'Kevin Pangkey',
-  nisn: '0078 4920 11',
-  kelas: 'XII IPA 1',
-  berkas: 'Kartu_Pelajar_Scan.pdf',
-};
+const data = reactive({
+  tiket: '-',
+  guru: 'Guru pembimbing',
+  sekolahSingkat: 'sekolah Anda',
+  waktu: '-',
+  alasan: 'Memuat alasan penolakan...',
+  nama: '',
+  nisn: '',
+  kelas: '-',
+  berkas: '-',
+});
 
-const steps = [
+onIonViewWillEnter(async () => {
+  try {
+    const a = await ambilAkunSiswa();
+    Object.assign(data, {
+      tiket: a.tiket,
+      guru: a.verifikator ?? 'Guru pembimbing',
+      sekolahSingkat: a.sekolah || 'sekolah Anda',
+      waktu: a.diverifikasiPada
+        ? new Date(a.diverifikasiPada).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA'
+        : '-',
+      alasan: a.catatan || 'Tidak ada catatan dari verifikator. Hubungi guru pembimbing untuk informasi lebih lanjut.',
+      nama: a.nama,
+      nisn: a.nisn,
+      kelas: a.kelas || '-',
+      berkas: a.kartuPelajar || '-',
+    });
+  } catch (e) {
+    console.error(e);
+    data.alasan = 'Gagal memuat data akun. Silakan masuk kembali.';
+  }
+});
+
+const steps = computed(() => [
   {
     n: 1,
     bold: 'Konfirmasi ke Bagian Tata Usaha (TU)',
-    text: 'SMAN 1 Manado untuk memeriksa status keaktifan NISN pada sistem Dapodik sekolah.',
+    text: `${data.sekolahSingkat} untuk memeriksa status keaktifan NISN pada sistem Dapodik sekolah.`,
   },
   {
     n: 2,
@@ -161,7 +183,7 @@ const steps = [
     bold: 'Lakukan Pendaftaran Ulang',
     text: 'dengan memasukkan NISN yang valid serta scan kartu pelajar asli setelah data diperbaiki oleh pihak sekolah.',
   },
-];
+]);
 
 async function register() {
   const ok = await konfirmasi(

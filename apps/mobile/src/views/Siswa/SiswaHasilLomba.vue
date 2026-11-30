@@ -42,14 +42,14 @@
               <div class="stat-box">
                 <span class="stat-box__label">Total Capaian</span>
                 <div class="stat-box__val">
-                  <strong>3</strong> <small>Prestasi Sah</small>
+                  <strong>{{ jumlahJuara }}</strong> <small>Prestasi Sah</small>
                 </div>
               </div>
 
               <div class="stat-box">
-                <span class="stat-box__label">Sebaran Wilayah</span>
+                <span class="stat-box__label">Karya Terkirim</span>
                 <div class="stat-box__val">
-                  <strong>1 Nas.</strong> <small>• 2 Prov.</small>
+                  <strong>{{ karya.length }}</strong> <small>• {{ jumlahPenjurian }} penjurian</small>
                 </div>
               </div>
             </div>
@@ -85,7 +85,7 @@
               :aria-selected="filterAktif === 'diumumkan'"
               @click="filterAktif = 'diumumkan'"
             >
-              Diumumkan <span class="filter-badge">2</span>
+              Diumumkan <span v-if="jumlahDiumumkan" class="filter-badge">{{ jumlahDiumumkan }}</span>
             </button>
 
             <button
@@ -102,97 +102,74 @@
 
           <!-- Daftar Kartu Hasil Lomba -->
           <div class="achievement-list">
+            <p v-if="memuat" class="ach-card__desc">Memuat karya Anda...</p>
+            <p v-else-if="!karyaTampil.length" class="ach-card__desc">
+              {{ karya.length ? 'Tidak ada karya pada filter ini.' : 'Belum ada karya yang dikirim. Unggah karya pertama Anda dari menu Unggah Karya.' }}
+            </p>
 
-            <!-- Lomba 1: Juara 1 (Highlight Border Gold) -->
-            <article v-if="tampil('diumumkan')" class="ach-card ach-card--gold">
+            <article
+              v-for="k in karyaTampil"
+              :key="k.idKaryaLomba"
+              class="ach-card"
+              :class="{ 'ach-card--gold': k.status === 'diumumkan' && juara(k) }"
+            >
               <div class="ach-card__top">
-                <span class="status status-amber">
-                  <ion-icon :icon="ribbonOutline" />
-                  Juara 1 Tingkat Provinsi
+                <span v-if="k.status === 'diumumkan'" class="status" :class="juara(k) ? 'status-amber' : 'status-blue'">
+                  <ion-icon :icon="juara(k) ? ribbonOutline : medalOutline" />
+                  {{ labelHasil(k) }}
                 </span>
-                <small class="ach-card__meta-top">FLS2N • 2024</small>
-              </div>
-
-              <h3>FLS2N 2024 – Cipta Lagu &amp; Musikalisasi Puisi</h3>
-              <p class="ach-card__desc">Bidang Seni Pertunjukan Vokasi &amp; SMA Sulawesi Utara</p>
-
-              <div class="score-box">
-                <span class="score-box__label">Nilai Akhir Dewan Juri</span>
-                <strong class="score-box__val">94.8 <small>/ 100</small></strong>
-              </div>
-
-              <blockquote class="quote-box">
-                <ion-icon :icon="chatboxEllipsesOutline" />
-                <p>"Komposisi harmoni vokal dan penghayatan syair sangat luar biasa."</p>
-              </blockquote>
-
-              <div class="ach-card__actions">
-                <button type="button" class="btn-outline" @click="lihatSk('fls2n')">
-                  <ion-icon :icon="documentTextOutline" />
-                  Lihat SK
-                </button>
-                <button type="button" class="btn-primary-sm" @click="unduhSertifikat('fls2n')">
-                  <ion-icon :icon="cloudDownloadOutline" />
-                  Unduh E-Sertifikat
-                </button>
-              </div>
-            </article>
-
-            <!-- Lomba 2: Finalis Top 10 -->
-            <article v-if="tampil('diumumkan')" class="ach-card">
-              <div class="ach-card__top">
-                <span class="status status-blue">
-                  <ion-icon :icon="medalOutline" />
-                  Finalis Top 10 Provinsi
-                </span>
-                <small class="ach-card__meta-top">LKS SMK • 2024</small>
-              </div>
-
-              <h3>Lomba Desain Aplikasi Mobile Vokasi Sulut 2024</h3>
-              <p class="ach-card__desc">Dinas Pendidikan Daerah Prov. Sulawesi Utara</p>
-
-              <div class="score-box">
-                <span class="score-box__label">Nilai Sidang Panelis</span>
-                <strong class="score-box__val">86.5 <small>/ 100</small></strong>
-              </div>
-
-              <div class="ach-card__actions ach-card__actions--single">
-                <button type="button" class="btn-light-blue" @click="unduhPartisipasi('lks')">
-                  <ion-icon :icon="documentAttachOutline" />
-                  Unduh Sertifikat Partisipasi (PDF)
-                </button>
-              </div>
-            </article>
-
-            <!-- Lomba 3: Penjurian Tahap 2 -->
-            <article v-if="tampil('penjurian')" class="ach-card">
-              <div class="ach-card__top">
-                <span class="status status-amber-light">
+                <span v-else class="status status-amber-light">
                   <ion-icon :icon="timeOutline" />
-                  Penjurian Tahap 2
+                  Dalam Penjurian
                 </span>
-                <small class="ach-card__meta-top">OSN-R • 2025</small>
+                <small class="ach-card__meta-top">{{ [k.kategori, k.tahun].filter(Boolean).join(' • ') }}</small>
               </div>
+              <h3>{{ k.lomba }}</h3>
+              <p class="ach-card__desc">{{ k.bidang }} • Karya: "{{ k.judulKarya }}"</p>
 
-              <h3>Olimpiade Sains &amp; Riset Maritim Sulut 2025</h3>
-              <p class="ach-card__desc">Kategori: Biologi &amp; Biosfer Kelautan</p>
-
-              <div class="schedule-box">
-                <div class="schedule-box__icon">
-                  <ion-icon :icon="calendarOutline" />
+              <template v-if="k.status === 'diumumkan'">
+                <div v-if="k.nilai !== null" class="score-box">
+                  <span class="score-box__label">Nilai Akhir Dewan Juri</span>
+                  <strong class="score-box__val">{{ k.nilai }} <small>/ 100</small></strong>
                 </div>
-                <div class="schedule-box__text">
-                  <strong>Pengumuman Dijadwalkan:</strong>
-                  <span>28 Februari 2025 (Pukul 14.00 WITA)</span>
+                <blockquote v-if="k.catatanJuri" class="quote-box">
+                  <ion-icon :icon="chatboxEllipsesOutline" />
+                  <p>"{{ k.catatanJuri }}"</p>
+                </blockquote>
+                <div v-if="juara(k)" class="ach-card__actions">
+                  <button v-if="k.adaSk" type="button" class="btn-outline" @click="lihatSk(String(k.idLomba))">
+                    <ion-icon :icon="documentTextOutline" />
+                    Lihat SK
+                  </button>
+                  <button v-if="k.idSertifikat" type="button" class="btn-primary-sm" @click="unduhSertifikat(String(k.idSertifikat))">
+                    <ion-icon :icon="cloudDownloadOutline" />
+                    Unduh E-Sertifikat
+                  </button>
                 </div>
-              </div>
+                <div v-else-if="k.idSertifikat" class="ach-card__actions ach-card__actions--single">
+                  <button type="button" class="btn-light-blue" @click="unduhPartisipasi(String(k.idSertifikat))">
+                    <ion-icon :icon="documentAttachOutline" />
+                    Unduh Sertifikat Partisipasi (PDF)
+                  </button>
+                </div>
+              </template>
 
-              <div class="pending-notice" role="button" @click="ingatkanPengumuman">
-                <ion-icon :icon="hourglassOutline" />
-                <span>{{ pengingatAktif ? 'Pengingat pengumuman aktif' : 'Hasil dan sertifikat belum dirilis dewan juri' }}</span>
-              </div>
+              <template v-else>
+                <div class="schedule-box">
+                  <div class="schedule-box__icon">
+                    <ion-icon :icon="calendarOutline" />
+                  </div>
+                  <div class="schedule-box__text">
+                    <strong>Pengumuman Dijadwalkan:</strong>
+                    <span>{{ formatPengumuman(k.tanggalPengumuman) }}</span>
+                  </div>
+                </div>
+                <div class="pending-notice" role="button" @click="ingatkanPengumuman(k)">
+                  <ion-icon :icon="hourglassOutline" />
+                  <span>{{ pengingat.has(k.idKaryaLomba) ? 'Pengingat pengumuman aktif' : 'Hasil dan sertifikat belum dirilis dewan juri' }}</span>
+                </div>
+              </template>
             </article>
-
           </div>
 
           <!-- Banner SNBP & Beasiswa -->
@@ -219,36 +196,16 @@
         </main>
       </div>
     </ion-content>
-
-    <!-- Bottom Tab Navigation -->
-    <nav class="bottom-nav" aria-label="Navigasi Utama">
-      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.unggah)">
-        <span class="bottom-nav__pill">
-          <ion-icon :icon="cloudUploadOutline" />
-        </span>
-        <small>Unggah Karya</small>
-      </button>
-
-      <button type="button" class="bottom-nav__item bottom-nav__item--active" aria-current="page">
-        <span class="bottom-nav__pill">
-          <ion-icon :icon="folder" />
-        </span>
-        <small>Karya Saya</small>
-      </button>
-
-      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.profil)">
-        <span class="bottom-nav__pill">
-          <ion-icon :icon="personOutline" />
-        </span>
-        <small>Profil</small>
-      </button>
-    </nav>
+    <SiswaTabbar />
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { ref, reactive, computed } from 'vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
+import { ambilAkunSiswa, ambilKaryaSaya } from '../../services/siswaService';
+import type { KaryaSaya } from '../../services/siswaService';
+import { PesanError } from '../../lib/supabase';
 import {
   arrowBack,
   documentTextOutline,
@@ -271,18 +228,48 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import SiswaTabbar from './SiswaTabbar.vue';
 
 const { kembali, ganti, buka, bukaNotifikasi, bukaDokumen, pilihMenu, konfirmasi, toast } = useSiswaAksi();
 
 const filterAktif = ref<'semua' | 'diumumkan' | 'penjurian'>('semua');
-const tampil = (status: 'diumumkan' | 'penjurian') => filterAktif.value === 'semua' || filterAktif.value === status;
 
-// TODO: ganti dengan data siswa dari server
-const siswa = {
-  nama: 'Kevin Pangkey',
-  nisn: '0064821901',
-  sekolah: 'SMA Negeri 1 Manado'
-};
+const siswa = reactive({ nama: '', nisn: '', sekolah: '' });
+const karya = ref<KaryaSaya[]>([]);
+const memuat = ref(true);
+
+const karyaTampil = computed(() =>
+  filterAktif.value === 'semua' ? karya.value : karya.value.filter((k) => k.status === filterAktif.value),
+);
+const juara = (k: KaryaSaya) => k.peringkat !== null && k.peringkat >= 1 && k.peringkat <= 3;
+const jumlahJuara = computed(() => karya.value.filter((k) => k.status === 'diumumkan' && juara(k)).length);
+const jumlahDiumumkan = computed(() => karya.value.filter((k) => k.status === 'diumumkan').length);
+const jumlahPenjurian = computed(() => karya.value.filter((k) => k.status === 'penjurian').length);
+
+function labelHasil(k: KaryaSaya) {
+  if (juara(k)) return `Juara ${k.peringkat}`;
+  if (k.peringkat) return `Peringkat ${k.peringkat}`;
+  return 'Peserta';
+}
+
+const formatPengumuman = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA'
+    : 'Belum dijadwalkan';
+
+onIonViewWillEnter(async () => {
+  memuat.value = true;
+  try {
+    const [akun, daftar] = await Promise.all([ambilAkunSiswa(), ambilKaryaSaya()]);
+    Object.assign(siswa, { nama: akun.nama, nisn: akun.nisn, sekolah: akun.sekolah });
+    karya.value = daftar;
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat karya Anda.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+});
 
 function inisial(nama: string) {
   return nama
@@ -318,17 +305,17 @@ async function menuDokumen() {
   else if (p === 'validasi') buka(SISWA_ROUTES.validasi, 'Validasi sertifikat');
 }
 
-const pengingatAktif = ref(false);
-async function ingatkanPengumuman() {
-  if (pengingatAktif.value) return toast('Pengingat sudah aktif.');
+const pengingat = reactive(new Set<number>());
+async function ingatkanPengumuman(k: KaryaSaya) {
+  if (pengingat.has(k.idKaryaLomba)) return toast('Pengingat sudah aktif.');
   const ok = await konfirmasi(
     'Aktifkan pengingat?',
-    'Anda akan mendapat notifikasi saat hasil Olimpiade Sains & Riset Maritim diumumkan.',
+    `Anda akan mendapat notifikasi saat hasil ${k.lomba} diumumkan.`,
     'Aktifkan',
   );
   if (!ok) return;
-  // TODO: simpan pengingat ke server
-  pengingatAktif.value = true;
+  // TODO: simpan pengingat ke server (belum ada tabel notifikasi)
+  pengingat.add(k.idKaryaLomba);
   toast('Pengingat pengumuman diaktifkan.', 'success');
 }
 </script>
@@ -923,56 +910,6 @@ small {
 }
 
 /* ---------- Bottom Navigation Bar ---------- */
-
-.bottom-nav {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
-  background: #fff;
-  border-top: 1px solid #dfe2e8;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.bottom-nav__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  color: #50545d;
-}
-
-.bottom-nav__pill {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 30px;
-  border-radius: 999px;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.bottom-nav__pill ion-icon {
-  font-size: 20px;
-}
-
-.bottom-nav__item small {
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.bottom-nav__item--active {
-  color: #003178;
-}
-
-.bottom-nav__item--active .bottom-nav__pill {
-  background: #38a3f1;
-  color: #fff;
-}
-
-.bottom-nav__item--active small {
-  font-weight: 800;
-}
 
 .pending-notice,
 .badge-dapodik {

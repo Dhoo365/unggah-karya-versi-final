@@ -27,37 +27,37 @@
           <!-- Kartu Profil Pengguna -->
           <section class="profile-hero">
             <div class="profile-hero__avatar-wrap">
-              <div class="profile-hero__avatar">KP</div>
+              <div class="profile-hero__avatar">{{ inisialNama(akun.nama) }}</div>
               <span class="profile-hero__status-dot"></span>
             </div>
 
             <div class="badge-dapodik">
               <ion-icon :icon="checkmarkCircle" />
-              Siswa Terdaftar Dapodik
+              {{ LABEL_STATUS[akun.status] }}
             </div>
 
-            <h2>Kevin Pangkey</h2>
+            <h2>{{ akun.nama || 'Memuat...' }}</h2>
             <p class="profile-hero__school">
               <ion-icon :icon="schoolOutline" />
-              SMP Negeri 1 Manado
+              {{ akun.sekolah || '-' }}
             </p>
             <p class="profile-hero__nisn">
-              NISN: <strong>0064821901</strong> • NIK: 717104******0002
+              NISN: <strong>{{ akun.nisn }}</strong><template v-if="akun.jenjang"> • {{ akun.jenjang }}</template>
             </p>
-            <span class="profile-hero__chip">Kelas IX-A • Jalur Prestasi</span>
+            <span v-if="akun.kelas || akun.cabdin" class="profile-hero__chip">{{ [akun.kelas && `Kelas ${akun.kelas}`, akun.cabdin].filter(Boolean).join(' • ') }}</span>
 
             <!-- Statistik Singkat -->
             <div class="profile-stats">
               <div class="stat-box" role="button" @click="buka(SISWA_ROUTES.validasi)">
-                <strong>3</strong>
-                <small>Prestasi Kota Terverifikasi</small>
+                <strong>{{ prestasiValid.length }}</strong>
+                <small>Prestasi Terverifikasi</small>
               </div>
               <div class="stat-box" role="button" @click="ganti(SISWA_ROUTES.hasil)">
-                <strong>2</strong>
+                <strong>{{ karya.length }}</strong>
                 <small>Karya Diajukan</small>
               </div>
               <div class="stat-box" role="button" @click="ganti(SISWA_ROUTES.hasil)">
-                <strong>1</strong>
+                <strong>{{ karya.filter((k) => k.status === 'penjurian').length }}</strong>
                 <small>Lomba Sedang Diikuti</small>
               </div>
             </div>
@@ -87,14 +87,16 @@
                     <strong>Biodata Dapodik Siswa</strong>
                     <span class="status-pill status-pill--blue">Terkunci</span>
                   </div>
-                  <small>Nama, NISN, Tempat/Tgl Lahir, Nama Ibu Kandung</small>
+                  <small>Nama, NISN, Tanggal Lahir, Kontak</small>
                 </div>
                 <ion-icon :icon="chevronForwardOutline" class="chevron" :class="{ 'chevron--open': biodataTerbuka }" />
               </div>
 
               <div v-if="biodataTerbuka" class="card-detail__body">
-                <p><strong>Tempat, Tgl Lahir:</strong> Manado, 14 Mei 2009</p>
-                <p><strong>Ibu Kandung:</strong> Maria Sumampouw</p>
+                <p><strong>Tanggal Lahir:</strong> {{ formatTglLahir(akun.tanggalLahir) }}</p>
+                <p v-if="akun.jenisKelamin"><strong>Jenis Kelamin:</strong> {{ akun.jenisKelamin }}</p>
+                <p><strong>Email:</strong> {{ akun.email || '-' }}</p>
+                <p><strong>WhatsApp:</strong> {{ akun.wa || '-' }}</p>
                 <div class="verified-badge">
                   <ion-icon :icon="lockClosedOutline" />
                   Data resmi terverifikasi Pusdatin Kemendikbudristek
@@ -111,10 +113,11 @@
                 <div class="card-detail__text">
                   <div class="title-row">
                     <strong>Guru Pembimbing Terhubung</strong>
-                    <span class="status-pill status-pill--green">Aktif</span>
+                    <span v-if="pembimbing" class="status-pill status-pill--green">Aktif</span>
                   </div>
-                  <p class="teacher-name">Dra. Johanis Runtuwene, M.Pd</p>
-                  <small>NIP. 197405121999031004 • Pembimbing Prestasi SMPN 1</small>
+                  <p class="teacher-name">{{ pembimbing?.nama ?? 'Belum ada guru pembimbing' }}</p>
+                  <small v-if="pembimbing">{{ pembimbing.nip ? `NIP. ${pembimbing.nip} • ` : '' }}Pembimbing {{ akun.sekolah }}</small>
+                  <small v-else>Terisi otomatis dari karya yang Anda kirim</small>
                 </div>
                 <button type="button" class="chat-btn" aria-label="Chat guru" @click="hubungiGuru">
                   <ion-icon :icon="chatbubbleEllipsesOutline" />
@@ -141,9 +144,9 @@
               <div class="card-action__text">
                 <div class="title-row">
                   <strong>Sertifikat &amp; Prestasi Terkumpul</strong>
-                  <span class="count-badge">3 Piagam</span>
+                  <span class="count-badge">{{ prestasiValid.length }} Piagam</span>
                 </div>
-                <small>Juara 1 FLS2N Seni Lukis • O2SN Renang • KSN IPA</small>
+                <small>{{ prestasiValid.length ? prestasiValid.slice(0, 3).map((p) => p.judul).join(' • ') : 'Belum ada sertifikat terverifikasi' }}</small>
               </div>
               <ion-icon :icon="chevronForwardOutline" class="chevron" />
             </div>
@@ -202,7 +205,7 @@
                 <span class="menu-item__icon"><ion-icon :icon="headsetOutline" /></span>
                 <div class="menu-item__text">
                   <strong>Hubungi Admin / Operator Sekolah</strong>
-                  <small>Layanan bantuan data Dapodik SMPN 1 Manado</small>
+                  <small>Layanan bantuan data Dapodik {{ akun.sekolah }}</small>
                 </div>
                 <ion-icon :icon="chevronForwardOutline" class="chevron" />
               </button>
@@ -222,36 +225,14 @@
         </main>
       </div>
     </ion-content>
-
-    <!-- Bottom Tab Navigation -->
-    <nav class="bottom-nav" aria-label="Navigasi Utama">
-      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.unggah)">
-        <span class="bottom-nav__pill">
-          <ion-icon :icon="cloudUploadOutline" />
-        </span>
-        <small>Unggah Karya</small>
-      </button>
-
-      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.hasil)">
-        <span class="bottom-nav__pill">
-          <ion-icon :icon="folder" />
-        </span>
-        <small>Karya Saya</small>
-      </button>
-
-      <button type="button" class="bottom-nav__item bottom-nav__item--active" aria-current="page">
-        <span class="bottom-nav__pill">
-          <ion-icon :icon="person" />
-        </span>
-        <small>Profil</small>
-      </button>
-    </nav>
+    <SiswaTabbar />
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { ref, reactive, computed } from 'vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
+import { PesanError } from '../../lib/supabase';
 import {
   menuOutline,
   ribbonOutline,
@@ -279,16 +260,56 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { cekNisnDapodik } from '../../services/siswaService';
+import {
+  cekNisnDapodik, ambilAkunSiswa, ambilKaryaSaya, ambilSertifikatPrestasi, inisialNama,
+} from '../../services/siswaService';
+import type { AkunSiswa, KaryaSaya, SertifikatPrestasi, StatusAkunSiswa } from '../../services/siswaService';
+import SiswaTabbar from './SiswaTabbar.vue';
 
 const {
-  bukaMenu, bukaNotifikasi, buka, ganti, bukaDokumen, keluar, hubungiGuru, hubungiOperator, bukaBantuan, pilihMenu, jalankan,
+  bukaMenu, bukaNotifikasi, buka, ganti, bukaDokumen, keluar, hubungiGuru, hubungiOperator, bukaBantuan, pilihMenu, jalankan, toast,
 } = useSiswaAksi();
 
 const biodataTerbuka = ref(true);
 
+const LABEL_STATUS: Record<StatusAkunSiswa, string> = {
+  aktif: 'Akun Terverifikasi',
+  menunggu: 'Menunggu Verifikasi',
+  perbaikan: 'Perlu Perbaikan Data',
+  ditolak: 'Akun Tidak Disetujui',
+};
+
+const akun = reactive<Pick<AkunSiswa, 'nama' | 'nisn' | 'sekolah' | 'jenjang' | 'kelas' | 'cabdin' | 'tanggalLahir' | 'jenisKelamin' | 'email' | 'wa' | 'status'>>({
+  nama: '', nisn: '', sekolah: '', jenjang: '', kelas: '', cabdin: '', tanggalLahir: null, jenisKelamin: '', email: '', wa: '', status: 'menunggu',
+});
+const karya = ref<KaryaSaya[]>([]);
+const sertifikat = ref<SertifikatPrestasi[]>([]);
+const prestasiValid = computed(() => sertifikat.value.filter((s) => s.status === 'valid'));
+
+/** Guru pembimbing diambil dari karya terbaru yang dikirim siswa. */
+const pembimbing = computed(() => {
+  const k = karya.value.find((x) => x.namaGuru);
+  return k ? { nama: k.namaGuru, nip: k.nipGuru } : null;
+});
+
+const formatTglLahir = (tgl: string | null) =>
+  tgl ? new Date(tgl + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
+
+onIonViewWillEnter(async () => {
+  try {
+    const [a, k, s] = await Promise.all([ambilAkunSiswa(), ambilKaryaSaya(), ambilSertifikatPrestasi()]);
+    Object.assign(akun, a);
+    karya.value = k;
+    sertifikat.value = s;
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat profil.', 'danger');
+  }
+});
+
 async function sinkronDapodik() {
-  await jalankan('Menyinkronkan data Dapodik...', () => cekNisnDapodik('0064821901'), 'Data Dapodik sudah terbaru.');
+  if (!akun.nisn) return;
+  await jalankan('Menyinkronkan data Dapodik...', () => cekNisnDapodik(akun.nisn), 'Data Dapodik sudah terbaru.');
 }
 
 function bukaSertifikat() {
@@ -932,56 +953,6 @@ small {
 }
 
 /* ---------- Bottom Navigation Bar ---------- */
-
-.bottom-nav {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
-  background: #fff;
-  border-top: 1px solid #dfe2e8;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.bottom-nav__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  color: #50545d;
-}
-
-.bottom-nav__pill {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 30px;
-  border-radius: 999px;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.bottom-nav__pill ion-icon {
-  font-size: 20px;
-}
-
-.bottom-nav__item small {
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.bottom-nav__item--active {
-  color: #003178;
-}
-
-.bottom-nav__item--active .bottom-nav__pill {
-  background: #38a3f1;
-  color: #fff;
-}
-
-.bottom-nav__item--active small {
-  font-weight: 800;
-}
 
 .stat-box,
 .sync-status,

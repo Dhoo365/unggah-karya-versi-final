@@ -16,7 +16,7 @@
               <ion-icon :icon="notificationsOutline" />
               <i class="topbar__dot"></i>
             </button>
-            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">FS</div>
+            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</div>
           </div>
         </header>
 
@@ -25,38 +25,37 @@
           <section class="welcome">
             <i class="welcome__circle"></i>
             <div class="welcome__top">
-              <span class="welcome__sync" role="button" @click="sinkron"><ion-icon :icon="syncOutline" :class="{ spin: menyinkron }" /> Sinkronisasi Dapodik &amp; BSrE Aktif</span>
+              <span class="welcome__sync" role="button" @click="sinkron"><ion-icon :icon="syncOutline" :class="{ spin: menyinkron }" /> Muat Ulang Data SIKARYA</span>
               <span class="welcome__live"><i></i> Live</span>
             </div>
             <p class="welcome__hello">{{ salam }}, Yth.</p>
             <h2 class="welcome__name">{{ pimpinan.name }}</h2>
             <p class="welcome__role">{{ pimpinan.role }}</p>
             <div class="welcome__foot">
-              <span class="welcome__year"><i><ion-icon :icon="calendarNumberOutline" /></i> T.A. 2025/2026</span>
+              <span class="welcome__year"><i><ion-icon :icon="calendarNumberOutline" /></i> T.A. {{ tahunAjaran }}</span>
               <small class="welcome__update">Update: Pk {{ waktuUpdate }} WITA</small>
             </div>
           </section>
 
           <!-- Prioritas TTE -->
-          <section class="priority" :class="{ 'priority--done': skTertanda }">
-            <div class="priority__icon"><ion-icon :icon="createOutline" /></div>
+          <section class="priority" :class="{ 'priority--done': !pengumuman.siap.length }">
+            <div class="priority__icon"><ion-icon :icon="megaphoneOutline" /></div>
             <div class="priority__body">
               <div class="priority__tags">
-                <span class="priority__tag">{{ skTertanda ? 'Selesai' : 'Prioritas 1' }}</span>
-                <small class="priority__sub">Tanda Tangan Elektronik</small>
+                <span class="priority__tag">{{ pengumuman.siap.length ? 'Siap Diumumkan' : 'Pemantauan' }}</span>
+                <small class="priority__sub">Status Pengumuman Hasil</small>
               </div>
-              <h3 class="priority__title">{{ skTertanda ? 'SK Pemenang Telah Ditandatangani' : '1 Draf SK Pemenang Menunggu TTE' }}</h3>
+              <h3 class="priority__title">
+                {{ pengumuman.siap.length ? `${pengumuman.siap.length} Lomba Selesai Dinilai` : `${pengumuman.selesai.length} Lomba Sudah Diumumkan` }}
+              </h3>
               <p class="priority__text">
-                Pengesahan juara Lomba O2SN Tingkat Kota Manado untuk penerbitan sertifikat digital BSrE.
+                Hasil diumumkan oleh admin setelah seluruh juri mengunci nilai. Pimpinan memantau statusnya di sini.
               </p>
               <div class="priority__actions">
-                <button class="priority__btn priority__btn--dark" type="button" :disabled="skTertanda" @click="tandaTangani">
-                  <ion-icon :icon="skTertanda ? checkmarkCircleOutline : shieldCheckmarkOutline" />
-                  {{ skTertanda ? 'Sudah Ditandatangani' : 'Buka & Tanda Tangani' }}
+                <button class="priority__btn priority__btn--dark" type="button" @click="buka(PIMPINAN_ROUTES.lomba)">
+                  <ion-icon :icon="shieldCheckmarkOutline" /> Pantau Lomba
                 </button>
-                <button class="priority__btn priority__btn--light" type="button" @click="pratinjau">
-                  {{ skTertanda ? 'Lihat SK' : 'Pratinjau Draf' }}
-                </button>
+                <button class="priority__btn priority__btn--light" type="button" @click="infoPengumuman">Rincian</button>
               </div>
             </div>
           </section>
@@ -65,7 +64,7 @@
           <section>
             <div class="section-head">
               <h2 class="section-head__title">Ringkasan Kinerja Wilayah</h2>
-              <span class="section-head__note">Semester Genap</span>
+              <span class="section-head__note">Data Langsung</span>
             </div>
             <div class="kpis">
               <div v-for="k in kpis" :key="k.label" class="kpi" role="button" @click="buka(k.to)">
@@ -81,21 +80,21 @@
           </section>
 
           <!-- Perhatian segera -->
-          <section class="alert">
+          <section v-if="lombaKritis" class="alert">
             <div class="alert__head">
               <h2 class="alert__title"><ion-icon :icon="warningOutline" /> Perhatian Segera Pimpinan</h2>
-              <span class="alert__badge">2 Lomba Kritis</span>
+              <span class="alert__badge">{{ kritis.length }} Lomba Berjalan</span>
             </div>
             <div class="alert__box">
               <div class="alert__row">
-                <b class="alert__name">FLS2N Desain Poster Manado</b>
-                <span class="alert__days"><ion-icon :icon="timeOutline" /> Sisa 2 Hari</span>
+                <b class="alert__name">{{ lombaKritis.nama }}</b>
+                <span class="alert__days"><ion-icon :icon="timeOutline" /> {{ sisaHari }}</span>
               </div>
-              <p class="alert__text">Sisa 12 karya SMA/SMK belum dinilaikan oleh tim juri seni visual.</p>
+              <p class="alert__text">Sisa {{ lombaKritis.valid - lombaKritis.dinilai }} karya valid belum memiliki nilai akhir dari dewan juri.</p>
               <div class="alert__track"><div class="alert__fill" :style="{ width: alertPercent + '%' }"></div></div>
               <div class="alert__foot">
-                <small>31 dari 43 karya telah dinilai ({{ alertPercent }}%)</small>
-                <a class="alert__link" href="#" @click.prevent="ingatkanJuri('FLS2N Desain Poster Manado')">Kirim Notif Juri <ion-icon :icon="arrowForwardOutline" /></a>
+                <small>{{ lombaKritis.dinilai }} dari {{ lombaKritis.valid }} karya telah dinilai ({{ alertPercent }}%)</small>
+                <a class="alert__link" href="#" @click.prevent="pantauJuri(lombaKritis.id)">Pantau Juri <ion-icon :icon="arrowForwardOutline" /></a>
               </div>
             </div>
           </section>
@@ -105,7 +104,7 @@
             <div class="card__head">
               <div>
                 <h2 class="card__title">Peta Partisipasi Sekolah</h2>
-                <p class="card__sub">Cakupan registrasi karya per kecamatan di Manado</p>
+                <p class="card__sub">Sekolah yang sudah mengirim karya, per jenjang</p>
               </div>
               <button class="card__map" type="button" aria-label="Peta" @click="bukaPeta"><ion-icon :icon="mapOutline" /></button>
             </div>
@@ -113,14 +112,14 @@
             <div class="zones">
               <div v-for="z in zones" :key="z.name" class="zone">
                 <small class="zone__name">{{ z.name }}</small>
-                <b class="zone__value">{{ z.value }}%</b>
-                <span class="zone__state">Optimal</span>
+                <b class="zone__value">{{ z.value }}</b>
+                <span class="zone__state">Karya</span>
               </div>
             </div>
 
             <div v-for="k in kecamatan" :key="k.name" class="bar">
               <div class="bar__row">
-                <b>Kecamatan {{ k.name }}</b>
+                <b>Jenjang {{ k.name }}</b>
                 <small>{{ k.percent }}% ({{ k.done }}/{{ k.total }} Sekolah)</small>
               </div>
               <div class="bar__track"><div class="bar__fill" :style="{ width: k.percent + '%' }"></div></div>
@@ -136,11 +135,12 @@
               </div>
               <a class="card__link" href="#" @click.prevent="buka(PIMPINAN_ROUTES.prestasi)">Lihat Semua</a>
             </div>
+            <p v-if="!ranking.length" class="card__sub">Belum ada sekolah yang mengirim karya.</p>
             <div v-for="(r, i) in ranking" :key="r.name" class="rank">
               <span class="rank__no" :class="{ 'rank__no--gold': i === 0 }">{{ i + 1 }}</span>
               <div class="rank__info">
                 <b class="rank__name">{{ r.name }}</b>
-                <small class="rank__meta">{{ r.karya }} Karya Disetujui • {{ r.emas }} Medali Emas Semester</small>
+                <small class="rank__meta">{{ r.karya }} Karya Valid • {{ r.juara }} Juara ({{ r.emas }} Emas)</small>
               </div>
               <b class="rank__score">{{ r.score }}</b>
             </div>
@@ -151,15 +151,15 @@
             <h2 class="section-head__title section-head__title--solo">Aksi Cepat Pimpinan</h2>
             <button class="quick quick--main" type="button" @click="unduhRingkasan">
               <ion-icon class="quick__lead" :icon="documentsOutline" />
-              <span>Unduh Ringkasan Eksekutif (1 Lembar PDF)</span>
+              <span>Unduh Ringkasan Eksekutif (Excel/CSV)</span>
               <ion-icon class="quick__trail" :icon="downloadOutline" />
             </button>
             <div class="quick__grid">
               <button class="quick quick--soft" type="button" @click="buka(PIMPINAN_ROUTES.lomba)">
-                <ion-icon :icon="pulseOutline" /> Pantau Live Skor Juri
+                <ion-icon :icon="pulseOutline" /> Pantau Progres Juri
               </button>
               <button class="quick quick--gray" type="button" @click="buka(PIMPINAN_ROUTES.prestasi)">
-                <ion-icon :icon="trophyOutline" /> Daftar 54 Siswa Unggulan
+                <ion-icon :icon="trophyOutline" /> Daftar {{ dasbor?.talentaRekomendasi ?? 0 }} Siswa Unggulan
               </button>
             </div>
           </section>
@@ -173,7 +173,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   businessOutline,
   calendarOutline,
@@ -194,60 +194,49 @@ import {
   documentsOutline,
   downloadOutline,
   pulseOutline,
+  megaphoneOutline,
 } from 'ionicons/icons';
 
 import PimpinanTabbar from './PimpinanTabbar.vue';
 import { usePimpinanAksi, PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
 import {
-  sinkronDashboard,
-  ambilUrlDraftSk,
-  unduhRingkasanEksekutif,
-  ambilUrlPetaPartisipasi,
+  ambilAkunPimpinan, ambilDasbor, lombaBerjalan, progresLomba, fmtTanggal, buatCsv, unduhBerkas, inisialNama,
+  type Dasbor,
 } from '../../services/pimpinanService';
+import { PesanError } from '../../lib/supabase';
 
-const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, buka, bukaUrl, jalankan, tandaTanganSk, ingatkanJuri } =
-  usePimpinanAksi();
+const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, buka, info, toast, pantauJuri, inisialAkun } = usePimpinanAksi();
 
-// TODO: ganti dengan data dari server
-const pimpinan = {
-  name: 'Dr. Femmy Sulistyowati, M.Pd.',
-  role: 'Kepala Balai & Dewan Pengarah Talenta • Wilayah Kota Manado',
-};
+const pimpinan = ref({ name: '', role: 'Pimpinan', initial: '' });
+const dasbor = ref<Dasbor | null>(null);
 
-const ID_SK = 'sk-juara-o2sn-2026';
-
-const kpis = [
-  { label: 'Kompetisi Aktif', value: '8', note: 'FLS2N, O2SN, OSN, Fiksi', icon: trophyOutline, tone: 'blue', badge: '+2 Bulan', badgeTone: 'green', to: PIMPINAN_ROUTES.lomba },
-  { label: 'Karya Terunggah', value: '428', note: 'Dari 451 target sekolah', icon: folderOpenOutline, tone: 'blue', badge: '91.2%', badgeTone: 'blue', to: PIMPINAN_ROUTES.lomba },
-  { label: 'Progres Penjurian', value: '78.5%', note: 'Seleksi dinilai juri', icon: clipboardOutline, tone: 'blue', badge: '336 / 428', badgeTone: 'plain', to: PIMPINAN_ROUTES.lomba },
-  { label: 'Talenta Unggulan', value: '54', note: 'Lolos tiket Prov/Nasional', icon: radioButtonOnOutline, tone: 'amber', badge: 'Tervalidasi', badgeTone: 'amber', to: PIMPINAN_ROUTES.prestasi },
-];
-
-const alertPercent = 72;
-
-const zones = [
-  { name: 'Wenang', value: 96 },
-  { name: 'Sario', value: 94 },
-  { name: 'Malalayang', value: 92 },
-];
-
-const kecamatan = [
-  { name: 'Wanea', percent: 88, done: 44, total: 50 },
-  { name: 'Mapanget', percent: 85, done: 51, total: 60 },
-  { name: 'Tikala', percent: 80, done: 32, total: 40 },
-];
-
-const ranking = [
-  { name: 'SMAN 1 Manado', karya: 18, emas: 6, score: '94.8' },
-  { name: 'SMKN 1 Manado', karya: 15, emas: 4, score: '91.2' },
-  { name: 'SMAS MIS (Manado Independent)', karya: 12, emas: 3, score: '89.6' },
-];
-
-/* ---------- Salam & sinkronisasi ---------- */
+const tahunAjaran = (() => {
+  const d = new Date();
+  const awal = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${awal}/${awal + 1}`;
+})();
 
 const jam = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' });
-const waktuUpdate = ref('08:15');
+const waktuUpdate = ref('-');
 const menyinkron = ref(false);
+
+async function muat(paksa = false) {
+  try {
+    const [a, d] = await Promise.all([ambilAkunPimpinan(), ambilDasbor(paksa)]);
+    pimpinan.value = {
+      name: a.nama,
+      role: [a.jabatan || 'Pimpinan', a.unit].filter(Boolean).join(' • '),
+      initial: inisialNama(a.nama),
+    };
+    dasbor.value = d;
+    waktuUpdate.value = jam();
+  } catch (e) {
+    console.error(e);
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat dashboard.', 'danger');
+  }
+}
+
+onIonViewWillEnter(() => muat());
 
 const salam = computed(() => {
   const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Makassar' }));
@@ -257,37 +246,134 @@ const salam = computed(() => {
 async function sinkron() {
   if (menyinkron.value) return;
   menyinkron.value = true;
-  const r = await jalankan('Menyinkronkan Dapodik & BSrE...', sinkronDashboard, 'Data terbaru berhasil dimuat.');
+  await muat(true);
   menyinkron.value = false;
-  if (r) waktuUpdate.value = jam();
+  toast('Data terbaru dimuat.', 'success');
 }
 
-/* ---------- SK & TTE ---------- */
+/* ---------- KPI ---------- */
 
-const skTertanda = ref(false);
+const kpis = computed(() => {
+  const d = dasbor.value;
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '0%');
+  const berjalan = d ? lombaBerjalan(d) : [];
+  return [
+    {
+      label: 'Kompetisi Aktif', value: String(d?.lombaAktif ?? 0),
+      note: berjalan.slice(0, 3).map((l) => l.nama).join(', ') || 'Belum ada lomba berjalan',
+      icon: trophyOutline, tone: 'blue', badge: `${d?.lombaTotal ?? 0} Total`, badgeTone: 'green', to: PIMPINAN_ROUTES.lomba,
+    },
+    {
+      label: 'Karya Terunggah', value: String(d?.karyaTotal ?? 0), note: `${d?.karyaValid ?? 0} lolos validasi berkas`,
+      icon: folderOpenOutline, tone: 'blue', badge: pct(d?.karyaValid ?? 0, d?.karyaTotal ?? 0), badgeTone: 'blue', to: PIMPINAN_ROUTES.lomba,
+    },
+    {
+      label: 'Progres Penjurian', value: pct(d?.karyaDinilai ?? 0, d?.karyaValid ?? 0), note: 'Karya valid bernilai akhir',
+      icon: clipboardOutline, tone: 'blue', badge: `${d?.karyaDinilai ?? 0} / ${d?.karyaValid ?? 0}`, badgeTone: 'plain', to: PIMPINAN_ROUTES.lomba,
+    },
+    {
+      label: 'Talenta Unggulan', value: String(d?.talentaRekomendasi ?? 0), note: 'Direkomendasikan ke Provinsi',
+      icon: radioButtonOnOutline, tone: 'amber', badge: 'Kurasi Admin', badgeTone: 'amber', to: PIMPINAN_ROUTES.prestasi,
+    },
+  ];
+});
 
-async function tandaTangani() {
-  if (skTertanda.value) return;
-  const ok = await tandaTanganSk(ID_SK, 'SK Pemenang Lomba O2SN Tingkat Kota Manado');
-  if (ok) skTertanda.value = true;
+/* ---------- Status pengumuman hasil (pengganti panel TTE) ---------- */
+
+const pengumuman = computed(() => {
+  const l = dasbor.value?.lomba ?? [];
+  const siap = l.filter((x) => x.status !== 'selesai' && x.valid > 0 && x.dinilai >= x.valid);
+  const selesai = l.filter((x) => x.status === 'selesai' && x.diumumkan > 0);
+  return { siap, selesai };
+});
+
+function infoPengumuman() {
+  const { siap, selesai } = pengumuman.value;
+  const bagian = [
+    siap.length ? `Siap diumumkan admin: ${siap.map((l) => l.nama).join(', ')}.` : 'Belum ada lomba yang penilaiannya tuntas.',
+    selesai.length ? `Sudah diumumkan: ${selesai.map((l) => l.nama).join(', ')}.` : '',
+  ];
+  info('Status Pengumuman Hasil', bagian.filter(Boolean).join(' '));
 }
 
-async function pratinjau() {
-  const url = await jalankan('Membuka dokumen...', () => ambilUrlDraftSk(ID_SK));
-  if (url) bukaUrl(url);
+/* ---------- Perhatian segera: lomba berjalan dengan progres terendah ---------- */
+
+const kritis = computed(() => {
+  const d = dasbor.value;
+  if (!d) return [];
+  return lombaBerjalan(d)
+    .filter((l) => l.valid > l.dinilai)
+    .sort((a, b) => progresLomba(a) - progresLomba(b));
+});
+const lombaKritis = computed(() => kritis.value[0] ?? null);
+const alertPercent = computed(() => (lombaKritis.value ? progresLomba(lombaKritis.value) : 0));
+const sisaHari = computed(() => {
+  const t = lombaKritis.value?.pengumuman;
+  if (!t) return 'Tanpa jadwal';
+  const h = Math.ceil((Date.parse(t) - Date.now()) / 86400000);
+  return h < 0 ? 'Lewat jadwal' : h === 0 ? 'Hari ini' : `Sisa ${h} Hari`;
+});
+
+/* ---------- Partisipasi sekolah per jenjang ---------- */
+
+const JENJANG = ['SMA', 'SMK', 'SLB'];
+const kecamatan = computed(() => {
+  const s = dasbor.value?.sekolah ?? [];
+  return JENJANG.map((j) => {
+    const milik = s.filter((x) => x.jenjang === j);
+    const ikut = milik.filter((x) => x.karya > 0).length;
+    return { name: j, percent: milik.length ? Math.round((ikut / milik.length) * 100) : 0, done: ikut, total: milik.length };
+  }).filter((k) => k.total > 0);
+});
+const zones = computed(() =>
+  (dasbor.value?.sekolah ?? [])
+    .filter((x) => x.karya > 0)
+    .sort((a, b) => b.karya - a.karya)
+    .slice(0, 3)
+    .map((x) => ({ name: x.nama, value: x.karya })),
+);
+
+function bukaPeta() {
+  const s = dasbor.value?.sekolah ?? [];
+  const belum = s.filter((x) => x.karya === 0).map((x) => x.nama);
+  info(
+    'Partisipasi Sekolah',
+    `${s.length - belum.length} dari ${s.length} sekolah sudah mengirim karya.` +
+      (belum.length ? ` Belum berpartisipasi: ${belum.slice(0, 15).join(', ')}${belum.length > 15 ? ', …' : ''}.` : ''),
+  );
 }
 
-/* ---------- Lainnya ---------- */
+/* ---------- Peringkat satuan pendidikan ---------- */
 
-async function bukaPeta() {
-  const url = await jalankan('Membuka peta...', ambilUrlPetaPartisipasi);
-  if (url) bukaUrl(url);
+const ranking = computed(() =>
+  (dasbor.value?.sekolah ?? [])
+    .filter((x) => x.karya > 0)
+    .sort((a, b) => b.juara - a.juara || (b.rata ?? 0) - (a.rata ?? 0) || b.karyaValid - a.karyaValid)
+    .slice(0, 3)
+    .map((x) => ({ name: x.nama, karya: x.karyaValid, emas: x.emas, juara: x.juara, score: x.rata !== null ? x.rata.toFixed(1) : '-' })),
+);
+
+/* ---------- Ekspor ---------- */
+
+function unduhRingkasan() {
+  const d = dasbor.value;
+  if (!d) return;
+  const baris: (string | number | null)[][] = [
+    ['RINGKASAN EKSEKUTIF SIKARYA', `Diunduh ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })}`],
+    [],
+    ['Lomba aktif', d.lombaAktif], ['Karya terunggah', d.karyaTotal], ['Karya valid', d.karyaValid],
+    ['Karya bernilai akhir', d.karyaDinilai], ['Talenta direkomendasikan', d.talentaRekomendasi],
+    ['Sertifikat prestasi valid', d.sertifikatValid],
+    [],
+    ['Lomba', 'Status', 'Peserta', 'Karya', 'Valid', 'Dinilai', 'Diumumkan', 'Rata-rata', 'Sekolah'],
+    ...d.lomba.map((l) => [l.nama, l.status, l.peserta, l.karya, l.valid, l.dinilai, l.diumumkan, l.rata ?? '', l.sekolah]),
+    [],
+    ['Sekolah', 'Jenjang', 'Karya', 'Karya Valid', 'Juara 1-3', 'Rata-rata'],
+    ...d.sekolah.map((s) => [s.nama, s.jenjang, s.karya, s.karyaValid, s.juara, s.rata ?? '']),
+  ];
+  unduhBerkas(buatCsv(baris), `Ringkasan-Eksekutif-${new Date().toISOString().slice(0, 10)}.csv`);
 }
 
-async function unduhRingkasan() {
-  const url = await jalankan('Menyiapkan ringkasan eksekutif...', unduhRingkasanEksekutif, 'Ringkasan siap diunduh.');
-  if (url) bukaUrl(url);
-}
 </script>
 
 <style scoped>

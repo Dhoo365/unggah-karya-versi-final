@@ -252,6 +252,8 @@
               <small>{{ daftarPengajuan.length }} Berkas Tercatat</small>
             </div>
 
+            <p v-if="!daftarPengajuan.length" class="sub-card__meta">Belum ada pengajuan sertifikat.</p>
+
             <article
               v-for="item in daftarPengajuan"
               :key="item.id"
@@ -293,16 +295,16 @@
               </div>
 
               <!-- Kondisi 3: Perlu Perbaikan -->
-              <template v-else-if="item.status === 'revision'">
+              <template v-else-if="item.status === 'revision' || item.status === 'rejected'">
                 <div class="revision-box">
                   <div class="revision-box__head">
                     <ion-icon :icon="chatboxEllipsesOutline" />
                     <strong>Catatan Validator Dikbud Manado:</strong>
                   </div>
-                  <p>"{{ item.catatan }}"</p>
+                  <p>"{{ item.catatan || 'Tidak ada catatan.' }}"</p>
                 </div>
 
-                <div class="revision-actions">
+                <div v-if="item.status === 'revision'" class="revision-actions">
                   <button type="button" class="btn-ghost" @click="detailCatatan(item)">
                     Detail Catatan
                   </button>
@@ -318,36 +320,13 @@
         </main>
       </div>
     </ion-content>
-
-    <!-- Bottom Tab Navigation -->
-    <nav class="bottom-nav" aria-label="Navigasi Utama">
-      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.unggah)">
-        <span class="bottom-nav__pill">
-          <ion-icon :icon="cloudUploadOutline" />
-        </span>
-        <small>Unggah Karya</small>
-      </button>
-
-      <button type="button" class="bottom-nav__item bottom-nav__item--active" aria-current="page">
-        <span class="bottom-nav__pill">
-          <ion-icon :icon="folder" />
-        </span>
-        <small>Karya Saya</small>
-      </button>
-
-      <button type="button" class="bottom-nav__item" @click="ganti(SISWA_ROUTES.profil)">
-        <span class="bottom-nav__pill">
-          <ion-icon :icon="personOutline" />
-        </span>
-        <small>Profil</small>
-      </button>
-    </nav>
+    <SiswaTabbar />
   </ion-page>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   arrowBack,
   helpCircleOutline,
@@ -375,9 +354,11 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { kirimSertifikat, unggahUlangSkSertifikat } from '../../services/siswaService';
+import { kirimSertifikat, unggahUlangSkSertifikat, ambilSertifikatPrestasi } from '../../services/siswaService';
+import type { SertifikatPrestasi } from '../../services/siswaService';
+import SiswaTabbar from './SiswaTabbar.vue';
 
-const { kembali, ganti, jalankan, info, pilihBerkas, bukaDokumen, hubungiOperator } = useSiswaAksi();
+const { kembali, ganti, jalankan, info, pilihBerkas, bukaDokumen, hubungiOperator, toast } = useSiswaAksi();
 const tabAktif = ref<'unggah' | 'riwayat'>('unggah');
 const riwayatSection = ref<HTMLElement | null>(null);
 
@@ -410,7 +391,7 @@ const form = reactive({
   namaPrestasi: '',
   tingkat: 'kota',
   tahun: '2024',
-  penyelenggara: 'Dinas Pendidikan dan Kebud',
+  penyelenggara: '',
   pernyataan: true
 });
 
@@ -424,13 +405,9 @@ const MB = 1024 * 1024;
 const pesanBerkas = ref('');
 const sertifikatInput = ref<HTMLInputElement | null>(null);
 
-// Mock file awal agar tampilan sesuai gambar (ganti dengan null jika kosong)
-const berkasSertifikat = ref<File | null>(
-  new File(['dummy'], 'Sertifikat_Juara2_Debat_2024.pdf', { type: 'application/pdf' })
-);
+const berkasSertifikat = ref<File | null>(null);
 
 function ukuran(file: File) {
-  if (file.name === 'Sertifikat_Juara2_Debat_2024.pdf' && file.size < 100) return '1.8 MB';
   const mb = file.size / MB;
   return mb >= 1 ? mb.toFixed(1) + ' MB' : Math.ceil(file.size / 1024) + ' KB';
 }
@@ -481,7 +458,7 @@ const valid = computed(() => Object.values(errors.value).every((e) => !e));
 
 interface PengajuanItem {
   id: string;
-  status: 'approved' | 'review' | 'revision';
+  status: 'approved' | 'review' | 'revision' | 'rejected';
   statusLabel: string;
   badgeColor: 'green' | 'amber' | 'red';
   badgeIcon?: string;
@@ -495,55 +472,62 @@ interface PengajuanItem {
   catatan?: string;
 }
 
-const daftarPengajuan = ref<PengajuanItem[]>([
-  {
-    id: '1',
-    status: 'approved',
-    statusLabel: 'Disetujui Kota Manado',
-    badgeColor: 'green',
-    tanggal: '14 Jan 2025',
-    judul: 'Juara 1 Lomba Cipta Puisi FLS2N Tingkat Kota Manado 2024',
-    tingkat: 'Tingkat Kota Manado',
-    penyelenggara: 'Disdikbud Kota Manado',
-    nomorBsre: 'MND-CERT-88102'
-  },
-  {
-    id: '2',
-    status: 'review',
-    statusLabel: 'Sedang Ditinjau Admin Kota',
-    badgeColor: 'amber',
-    badgeIcon: hourglassOutline,
-    tanggal: 'Kemarin',
-    judul: 'Juara 2 Olimpiade Sains Siswa Kota Manado 2024',
-    tingkat: 'Tingkat Kota Manado',
-    penyelenggara: 'MKKS Kota Manado',
-    estimasi: 'Estimasi: 2–3 hari kerja verifikasi',
-    namaFile: 'OSN_Manado_2024.pdf'
-  },
-  {
-    id: '3',
-    status: 'revision',
-    statusLabel: 'Perlu Perbaikan Berkas',
-    badgeColor: 'red',
-    badgeIcon: alertCircleOutline,
-    tanggal: '10 Jan 2025',
-    judul: 'Juara 3 Robotik Kreatif Pelajar Manado 2023',
-    tingkat: 'Tingkat Kota Manado',
-    penyelenggara: 'Balai Pemuda Kota Manado',
-    catatan:
-      'Lampirkan SK Penetapan Pemenang dari Disdikbud Kota Manado atau legalisir Kepala Sekolah untuk pengesahan poin.'
-  }
-]);
-
-/* ---------- Aksi ---------- */
+const daftarPengajuan = ref<PengajuanItem[]>([]);
 
 const NAMA_TINGKAT: Record<string, string> = Object.fromEntries(daftarTingkat.map((t) => [t.value, t.label]));
+
+function formatTanggal(iso: string | null) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const selisihHari = Math.floor((Date.now() - d.getTime()) / 86400000);
+  if (selisihHari < 1) return 'Hari ini';
+  if (selisihHari < 2) return 'Kemarin';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function keItem(s: SertifikatPrestasi): PengajuanItem {
+  const dasar = {
+    id: s.id,
+    tanggal: formatTanggal(s.diunggahPada),
+    judul: s.judul,
+    tingkat: NAMA_TINGKAT[s.tingkat] ?? s.tingkat,
+    penyelenggara: s.penyelenggara,
+    namaFile: s.namaFile,
+    catatan: s.catatan ?? undefined,
+  };
+  switch (s.status) {
+    case 'valid':
+      return { ...dasar, status: 'approved', statusLabel: 'Disetujui', badgeColor: 'green', nomorBsre: `SP-${s.id.padStart(5, '0')}` };
+    case 'perbaikan':
+      return { ...dasar, status: 'revision', statusLabel: 'Perlu Perbaikan Berkas', badgeColor: 'red', badgeIcon: alertCircleOutline };
+    case 'ditolak':
+      return { ...dasar, status: 'rejected', statusLabel: 'Tidak Disetujui', badgeColor: 'red', badgeIcon: alertCircleOutline };
+    default:
+      return {
+        ...dasar, status: 'review', statusLabel: 'Sedang Ditinjau', badgeColor: 'amber', badgeIcon: hourglassOutline,
+        estimasi: 'Estimasi: 1–3 hari kerja verifikasi',
+      };
+  }
+}
+
+async function muatRiwayat() {
+  const data = await ambilSertifikatPrestasi().catch((e) => {
+    console.error(e);
+    toast('Gagal memuat riwayat sertifikat.', 'danger');
+    return null;
+  });
+  if (data) daftarPengajuan.value = data.map(keItem);
+}
+
+onIonViewWillEnter(muatRiwayat);
+
+/* ---------- Aksi ---------- */
 
 function resetForm() {
   form.namaPrestasi = '';
   form.tingkat = 'kota';
   form.tahun = '2024';
-  form.penyelenggara = 'Dinas Pendidikan dan Kebud';
+  form.penyelenggara = '';
   form.pernyataan = true;
   berkasSertifikat.value = null;
   pesanBerkas.value = '';
@@ -581,20 +565,8 @@ async function kirim() {
       'Sertifikat terkirim untuk divalidasi.',
     );
     if (!r) return;
-    daftarPengajuan.value.unshift({
-      id: r.id,
-      status: 'review',
-      statusLabel: 'Sedang Ditinjau Admin Kota',
-      badgeColor: 'amber',
-      badgeIcon: hourglassOutline,
-      tanggal: 'Baru saja',
-      judul: form.namaPrestasi.trim(),
-      tingkat: NAMA_TINGKAT[form.tingkat] ?? form.tingkat,
-      penyelenggara: form.penyelenggara.trim(),
-      estimasi: 'Estimasi: 1–3 hari kerja verifikasi',
-      namaFile: berkas.name,
-    });
     resetForm();
+    await muatRiwayat();
     await nextTick();
     scrollKeRiwayat();
   } finally {
@@ -603,7 +575,7 @@ async function kirim() {
 }
 
 function lihatSertifikat(item: PengajuanItem) {
-  bukaDokumen('e-sertifikat', item.nomorBsre ?? item.id);
+  bukaDokumen('sertifikat-prestasi', item.id);
 }
 
 function detailCatatan(item: PengajuanItem) {
@@ -617,10 +589,10 @@ async function unggahUlangSk(item: PengajuanItem) {
   if (!r) return;
   Object.assign(item, {
     status: 'review',
-    statusLabel: 'Sedang Ditinjau Admin Kota',
+    statusLabel: 'Sedang Ditinjau',
     badgeColor: 'amber',
     badgeIcon: hourglassOutline,
-    tanggal: 'Baru saja',
+    tanggal: 'Hari ini',
     estimasi: 'Estimasi: 1–3 hari kerja verifikasi',
     namaFile: file.name,
     catatan: undefined,
@@ -1438,56 +1410,6 @@ b {
 }
 
 /* ---------- Bottom Navigation Bar ---------- */
-
-.bottom-nav {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
-  background: #fff;
-  border-top: 1px solid #dfe2e8;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.bottom-nav__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  color: #50545d;
-}
-
-.bottom-nav__pill {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 30px;
-  border-radius: 999px;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.bottom-nav__pill ion-icon {
-  font-size: 20px;
-}
-
-.bottom-nav__item small {
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.bottom-nav__item--active {
-  color: #003178;
-}
-
-.bottom-nav__item--active .bottom-nav__pill {
-  background: #38a3f1;
-  color: #fff;
-}
-
-.bottom-nav__item--active small {
-  font-weight: 800;
-}
 
 /* === Perbaikan ukuran tombol (otomatis) === */
 .btn-mini { min-height: 34px; }

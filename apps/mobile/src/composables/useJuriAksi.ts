@@ -7,6 +7,8 @@ import {
   ambilKriteria,
   simpanNilai,
   ambilUrlDokumenJuri,
+  ambilAkunJuri,
+  setujuiPakta,
 } from '../services/juriService';
 import type { JenisDokumenJuri } from '../services/juriService';
 
@@ -24,7 +26,8 @@ export const JURI_ROUTES = {
 
 /** Hasil penilaian dari alur `nilaiKarya`. */
 export interface HasilNilai {
-  nilai: Record<string, number | null>;
+  nilai: Record<string, number | null>; // kunci = id kriteria
+  catatan: string;
   terisi: number;
   total: number;
   skor: number; // skor tertimbang 0–100 dari kriteria yang sudah diisi
@@ -81,42 +84,68 @@ export function useJuriAksi() {
     if (r) ionRouter.navigate(JURI_ROUTES.login, 'root', 'replace');
   }
 
+  /** Teks pakta integritas yang disetujui juri sebelum menilai. */
+  const TEKS_PAKTA =
+    'Saya menyatakan akan menilai secara jujur, objektif, dan netral sesuai rubrik; tidak memiliki konflik ' +
+    'kepentingan dengan peserta; serta menjaga kerahasiaan karya dan nilai sampai hasil diumumkan resmi.';
+
+  /** Pastikan pakta integritas sudah disetujui. Mengembalikan true jika boleh lanjut menilai. */
+  async function pastikanPakta(): Promise<boolean> {
+    const akun = await g.jalankan('Memeriksa akun juri...', ambilAkunJuri);
+    if (!akun) return false;
+    if (akun.paktaDisetujui) return true;
+    const ok = await g.konfirmasi('Pakta Integritas Penjurian', TEKS_PAKTA, 'Saya Setuju');
+    if (!ok) return false;
+    const r = await g.jalankan('Menyimpan persetujuan...', setujuiPakta, 'Pakta integritas disetujui.');
+    return !!r;
+  }
+
   /**
    * Alur menilai satu karya:
-   * isi skor 0–100 per kriteria → pilih "Simpan Draf" atau "Kunci Nilai Final" → simpan.
-   * `awal` berisi nilai draf sebelumnya (jika ada). Mengembalikan null jika dibatalkan.
+   * isi skor 0–100 per kriteria (+ catatan) → pilih "Simpan Draf" atau "Kunci Nilai Final" → simpan.
+   * Mengembalikan null jika dibatalkan.
    */
-  async function nilaiKarya(
-    noAntrean: string,
-    judul: string,
-    kategori: string,
-    awal: Record<string, number | null> = {},
-  ): Promise<HasilNilai | null> {
-    const kriteria = await g.jalankan('Membuka lembar penilaian...', () => ambilKriteria(kategori));
+  async function nilaiKarya(karya: {
+    id: number;
+    idBidang: number;
+    judul: string;
+    nilai?: Record<string, number | null>;
+    catatan?: string;
+  }): Promise<HasilNilai | null> {
+    if (!(await pastikanPakta())) return null;
+    const kriteria = await g.jalankan('Membuka lembar penilaian...', () => ambilKriteria(karya.idBidang, true));
     if (!kriteria) return null;
+    if (!kriteria.length) {
+      g.toast('Rubrik bidang ini belum disusun admin.', 'warning');
+      return null;
+    }
+    const awal = karya.nilai ?? {};
 
     const isian = await g.formAlert(
-      `Antrean #${noAntrean}`,
-      kriteria.map((k) => ({
-        name: k.nama,
-        type: 'number',
-        min: 0,
-        max: 100,
-        label: k.nama,
-        placeholder: `${k.nama} (bobot ${k.bobot}%) — 0 s.d. 100`,
-        value: awal[k.nama] ?? '',
-      })),
+      karya.judul,
+      [
+        ...kriteria.map((k) => ({
+          name: `k${k.id}`,
+          type: 'number' as const,
+          min: 0,
+          max: 100,
+          label: k.nama,
+          placeholder: `${k.singkat} (bobot ${k.bobot}%${k.min ? `, min. ${k.min}` : ''}) — 0 s.d. 100`,
+          value: awal[String(k.id)] ?? '',
+        })),
+        { name: 'catatan', type: 'textarea' as const, placeholder: 'Catatan / umpan balik untuk peserta (opsional)', value: karya.catatan ?? '' },
+      ],
       'Lanjut',
       (d) => {
         for (const k of kriteria) {
-          const v = (d[k.nama] ?? '').toString().trim();
+          const v = (d[`k${k.id}`] ?? '').toString().trim();
           if (v === '') continue;
           const n = Number(v);
-          if (Number.isNaN(n) || n < 0 || n > 100) return `Skor ${k.nama} harus 0 sampai 100.`;
+          if (Number.isNaN(n) || n < 0 || n > 100) return `Skor ${k.singkat} harus 0 sampai 100.`;
         }
         return '';
       },
-      `${judul}. Isi berurutan: ${kriteria.map((k) => `${k.nama} (${k.bobot}%)`).join(', ')}. Boleh dikosongkan untuk disimpan sebagai draf.`,
+      `Isi berurutan: ${kriteria.map((k) => `${k.singkat} (${k.bobot}%)`).join(', ')}. Boleh dikosongkan untuk disimpan sebagai draf.`,
     );
     if (!isian) return null;
 
@@ -125,11 +154,11 @@ export function useJuriAksi() {
     let skor = 0;
     let bobotTerisi = 0;
     for (const k of kriteria) {
-      const v = (isian[k.nama] ?? '').toString().trim();
-      nilai[k.nama] = v === '' ? null : Number(v);
+      const v = (isian[`k${k.id}`] ?? '').toString().trim();
+      nilai[String(k.id)] = v === '' ? null : Number(v);
       if (v !== '') {
         terisi++;
-        skor += (Number(v) * k.bobot) / 100;
+        skor += Number(v) * k.bobot;
         bobotTerisi += k.bobot;
       }
     }
@@ -137,8 +166,10 @@ export function useJuriAksi() {
       g.toast('Isi minimal satu kriteria.', 'warning');
       return null;
     }
+    const catatan = (isian.catatan ?? '').trim();
     const lengkap = terisi === kriteria.length;
-    const skorAkhir = Math.round((bobotTerisi ? (skor * 100) / bobotTerisi : 0) * 100) / 100;
+    const skorAkhir = Math.round((bobotTerisi ? skor / bobotTerisi : 0) * 100) / 100;
+    const dibawahMin = kriteria.filter((k) => k.min && (nilai[String(k.id)] ?? 101) < k.min).map((k) => k.singkat);
 
     const opsi = [{ text: `Simpan sebagai Draf (skor sementara ${skorAkhir.toFixed(2)})`, value: 'draf' }];
     if (lengkap) opsi.push({ text: `Kunci Nilai Final (${skorAkhir.toFixed(2)})`, value: 'final' });
@@ -152,7 +183,8 @@ export function useJuriAksi() {
     if (final) {
       const ok = await g.konfirmasi(
         'Kunci nilai final?',
-        `Skor ${skorAkhir.toFixed(2)} akan dikunci dan tidak dapat diubah lagi.`,
+        `Skor ${skorAkhir.toFixed(2)} akan dikunci dan tidak dapat diubah lagi.` +
+          (dibawahMin.length ? ` Catatan: ${dibawahMin.join(', ')} di bawah nilai minimum.` : ''),
         'Kunci Nilai',
       );
       if (!ok) return null;
@@ -160,12 +192,12 @@ export function useJuriAksi() {
 
     const r = await g.jalankan(
       final ? 'Mengunci nilai...' : 'Menyimpan draf...',
-      () => simpanNilai(noAntrean, nilai, final),
+      () => simpanNilai(karya.id, nilai, catatan, final),
       final ? 'Nilai final terkunci.' : 'Draf penilaian tersimpan.',
     );
     if (!r) return null;
-    return { nilai, terisi, total: kriteria.length, skor: skorAkhir, final };
+    return { nilai, catatan, terisi, total: kriteria.length, skor: r.skor || skorAkhir, final };
   }
 
-  return { ...g, kembali, bukaNotifikasi, bukaJadwal, bukaDokumen, keluar, nilaiKarya };
+  return { ...g, kembali, bukaNotifikasi, bukaJadwal, bukaDokumen, keluar, nilaiKarya, pastikanPakta, TEKS_PAKTA };
 }

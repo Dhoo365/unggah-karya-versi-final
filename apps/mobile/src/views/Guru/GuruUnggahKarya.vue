@@ -11,7 +11,7 @@
 
             <div class="brand__text">
               <strong>Unggah Karya Siswa</strong>
-              <span>SMP Negeri 1 Manado <i class="sep"></i> Wilayah Cabdin Manado</span>
+              <span>{{ akun?.sekolah || 'Sekolah Anda' }} <i class="sep"></i> {{ akun?.cabdin || 'Cabdin Kota Manado' }}</span>
             </div>
           </div>
 
@@ -94,10 +94,13 @@
             <div class="box box--white">
               <div class="contest__top">
                 <small class="box__label">Cabang Lomba</small>
-                <span class="status status-gold">Buka s.d {{ cabang.batas }}</span>
+                <span v-if="cabang.idBidang" class="status status-gold">Buka s.d {{ cabang.batas }}</span>
               </div>
 
               <h3>{{ cabang.nama }}</h3>
+              <button type="button" class="student__change" @click="pilihCabang">
+                {{ cabang.idBidang ? 'Ganti Cabang' : 'Pilih Cabang Lomba' }} <ion-icon :icon="chevronDownOutline" />
+              </button>
 
               <p class="contest__rule">
                 <ion-icon :icon="folderOutline" />
@@ -156,7 +159,7 @@
           <section class="panel">
             <div class="panel__head">
               <h2><ion-icon :icon="documentAttachOutline" /> 3. Berkas &amp; Dokumen Juknis</h2>
-              <small class="tag">FLS2N 2025</small>
+              <small class="tag">{{ cabang.lomba || 'Lomba' }}</small>
             </div>
 
             <div class="field">
@@ -282,7 +285,7 @@
               <span class="check__text">
                 Saya telah meninjau orisinalitas karya dan memastikan karya ini murni hasil
                 ciptaan siswa, tidak melanggar hak cipta, serta memenuhi petunjuk teknis FLS2N
-                Dikda Sulut 2025.
+                Dikda Sulut {{ new Date().getFullYear() }}.
               </span>
             </label>
             <p v-if="show('orisinal')" class="error" role="alert">{{ show('orisinal') }}</p>
@@ -378,25 +381,23 @@ import {
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { kirimKaryaLengkap } from '../../services/guruService';
+import { kirimKaryaLengkap, ambilSiswaAktif, ambilBidangDibuka, type SiswaRingkas, type BidangDibuka } from '../../services/guruService';
+import { useAkunGuru } from '../../composables/useAkunGuru';
 
 const route = useRoute();
-const { kembali, buka, bukaBantuan, konfirmasi, jalankan, toast } = useGuruAksi();
+const { kembali, buka, bukaBantuan, konfirmasi, jalankan, toast, pilihRadio } = useGuruAksi();
+const { akun } = useAkunGuru();
 
-/* ---------- Data pokok (TODO: ganti dengan data dari API) ---------- */
+/* ---------- Data pokok dari database ---------- */
 
-const daftarSiswa = [
-  { nama: 'Evelyn Pangemanan', nisn: '0072918239', kelas: 'IX-A' },
-  { nama: 'Andi Pratama', nisn: '123456', kelas: 'IX-A' },
-  { nama: 'Budi Santoso', nisn: '123457', kelas: 'IX-B' },
-  { nama: 'Citra Wenas', nisn: '123458', kelas: 'VIII-C' }
-];
+const daftarSiswa = ref<SiswaRingkas[]>([]);
+const KOSONG: SiswaRingkas = { id: 0, nama: 'Belum ada siswa aktif', nisn: '-', kelas: '-' };
 
-// Siswa awal bisa dikirim dari halaman lain: /guru/karya/unggah?nisn=123456
-const siswa = ref(daftarSiswa.find((s) => s.nisn === route.query.nisn) ?? daftarSiswa[0]);
+// Siswa awal bisa dikirim dari halaman lain: /guruunggahkarya?nisn=...
+const siswa = ref<SiswaRingkas>(KOSONG);
 const pilihSiswaTerbuka = ref(false);
 
-function pilihSiswa(s: (typeof daftarSiswa)[number]) {
+function pilihSiswa(s: SiswaRingkas) {
   siswa.value = s;
   pilihSiswaTerbuka.value = false;
 }
@@ -410,16 +411,57 @@ function inisial(nama: string) {
     .toUpperCase();
 }
 
-const cabang = {
-  nama: 'FLS2N 2025 – Desain Poster Digital Kreatif',
-  batas: '15 Nov 2025'
-};
+const daftarBidang = ref<BidangDibuka[]>([]);
+const cabang = reactive({
+  idBidang: 0,
+  lomba: '',
+  nama: 'Belum ada cabang lomba dipilih',
+  batas: '-'
+});
 
-const guru = {
-  nama: 'Dra. Meike Rondonuwu, M.Pd',
-  nuptk: '197405121999032004',
-  bidang: 'Pembimbing Seni'
-};
+function setCabang(b: BidangDibuka) {
+  Object.assign(cabang, {
+    idBidang: b.idBidang,
+    lomba: b.lomba,
+    nama: `${b.lomba} – ${b.bidang}`,
+    batas: b.batas
+      ? new Date(b.batas).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+      : 'ditentukan panitia'
+  });
+}
+
+async function pilihCabang() {
+  if (!daftarBidang.value.length) return toast('Belum ada lomba yang sedang dibuka.', 'warning');
+  const p = await pilihRadio(
+    'Pilih Cabang Lomba',
+    daftarBidang.value.map((b) => ({ label: `${b.lomba} • ${b.bidang}`, value: String(b.idBidang) })),
+    'Pilih'
+  );
+  const b = daftarBidang.value.find((x) => String(x.idBidang) === p);
+  if (b) setCabang(b);
+}
+
+const guru = computed(() => ({
+  nama: akun.value?.nama ?? '-',
+  nuptk: akun.value?.nuptk ?? '-',
+  bidang: akun.value?.mapel ? `Pembimbing ${akun.value.mapel}` : 'Guru Pembimbing'
+}));
+
+/** Muat siswa aktif & lomba dibuka. Dipanggil saat halaman dibuka. */
+async function muatDataPokok() {
+  try {
+    const [s, b] = await Promise.all([ambilSiswaAktif().catch(() => [] as SiswaRingkas[]), ambilBidangDibuka()]);
+    daftarSiswa.value = s;
+    daftarBidang.value = b;
+    const nisnAwal = String(route.query.nisn ?? '');
+    siswa.value = s.find((x) => x.nisn === nisnAwal) ?? (siswa.value.id ? siswa.value : s[0] ?? KOSONG);
+    if (!cabang.idBidang && b.length === 1) setCabang(b[0]);
+    if (!s.length) toast('Belum ada siswa aktif di sekolah Anda.', 'warning');
+  } catch (e) {
+    console.error(e);
+    toast('Gagal memuat data siswa / lomba.', 'danger');
+  }
+}
 
 /* ---------- Form ---------- */
 
@@ -532,6 +574,8 @@ function pilihAdmin(e: Event) {
 /* ---------- Validasi ---------- */
 
 const errors = computed<Record<string, string>>(() => ({
+  siswa: siswa.value.id ? '' : 'Pilih siswa peserta.',
+  cabang: cabang.idBidang ? '' : 'Pilih cabang lomba.',
   judul: form.judul.trim().length >= 5 ? '' : 'Judul karya wajib diisi (minimal 5 karakter).',
   deskripsi:
     jumlahKata.value === 0
@@ -570,6 +614,10 @@ async function kirim() {
   dicoba.value = true;
 
   if (!valid.value) {
+    if (errors.value.siswa || errors.value.cabang) {
+      toast(errors.value.siswa || errors.value.cabang, 'warning');
+      return;
+    }
     await nextTick();
     const salah = document.querySelector<HTMLElement>(
       '.input--error input, .textarea--error, .upload--error, .admin--error, .check--error'
@@ -593,6 +641,7 @@ async function kirim() {
     () =>
       kirimKaryaLengkap({
         nisn: siswa.value.nisn,
+        idBidang: cabang.idBidang,
         cabang: cabang.nama,
         judul: form.judul.trim(),
         deskripsi: form.deskripsi.trim(),
@@ -640,12 +689,13 @@ function hapusDraf() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await muatDataPokok();
   try {
     const raw = localStorage.getItem(KUNCI_DRAF);
     if (!raw) return;
     const d = JSON.parse(raw);
-    if (!route.query.nisn) siswa.value = daftarSiswa.find((s) => s.nisn === d.nisn) ?? siswa.value;
+    if (!route.query.nisn) siswa.value = daftarSiswa.value.find((s) => s.nisn === d.nisn) ?? siswa.value;
     form.judul = d.judul ?? '';
     form.deskripsi = d.deskripsi ?? '';
     form.tautan = d.tautan ?? '';

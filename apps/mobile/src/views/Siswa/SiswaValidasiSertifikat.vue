@@ -25,17 +25,17 @@
 
         <main class="main">
 
-          <!-- Banner Integrasi Dapodik -->
-          <section class="info-banner" aria-label="Informasi Integrasi Dapodik">
+          <!-- Banner informasi verifikasi -->
+          <section class="info-banner" aria-label="Informasi Verifikasi Sertifikat">
             <span class="info-banner__icon">
               <ion-icon :icon="shieldCheckmark" />
             </span>
 
             <div class="info-banner__text">
-              <strong>Integrasi Resmi Dapodik</strong>
+              <strong>Verifikasi Resmi Dinas</strong>
               <p>
                 Sertifikat prestasi lomba tingkat Kota Manado dapat diunggah untuk diverifikasi
-                Admin Dikbud Kota Manado agar masuk ke portofolio resmi Dapodik.
+                Admin Dikda Sulut agar tercatat di portofolio prestasi SIKARYA Anda.
               </p>
             </div>
           </section>
@@ -218,7 +218,7 @@
               <span class="check__box"><ion-icon :icon="checkmark" /></span>
               <span class="check__text">
                 Saya menyatakan bahwa sertifikat ini sah dan asli. Pemalsuan dokumen dapat
-                dikenakan sanksi diskualifikasi prestasi Dapodik.
+                dikenakan sanksi diskualifikasi prestasi.
               </span>
             </label>
             <p v-if="show('pernyataan')" class="error" role="alert">{{ show('pernyataan') }}</p>
@@ -278,7 +278,7 @@
 
                 <div class="bsre-box__text">
                   <strong>No. BSrE: {{ item.nomorBsre }}</strong>
-                  <small>Tervalidasi TTE Disdikbud Manado • Sinkron Dapodik</small>
+                  <small>Tervalidasi Admin Dikda Sulut</small>
                 </div>
 
                 <button type="button" class="btn-mini" @click="lihatSertifikat(item)">
@@ -299,7 +299,7 @@
                 <div class="revision-box">
                   <div class="revision-box__head">
                     <ion-icon :icon="chatboxEllipsesOutline" />
-                    <strong>Catatan Validator Dikbud Manado:</strong>
+                    <strong>Catatan Validator Dikda Sulut:</strong>
                   </div>
                   <p>"{{ item.catatan || 'Tidak ada catatan.' }}"</p>
                 </div>
@@ -383,14 +383,15 @@ const daftarTingkat = [
   { value: 'pekan', label: 'Pekan Prestasi Manado', icon: trophyOutline }
 ];
 
-const daftarTahun = ['2025', '2024', '2023', '2022'];
+const tahunIni = new Date().getFullYear();
+const daftarTahun = [0, 1, 2, 3].map((i) => String(tahunIni - i));
 
 /* ---------- Form State ---------- */
 
 const form = reactive({
   namaPrestasi: '',
   tingkat: 'kota',
-  tahun: '2024',
+  tahun: daftarTahun[0],
   penyelenggara: '',
   pernyataan: true
 });
@@ -526,7 +527,7 @@ onIonViewWillEnter(muatRiwayat);
 function resetForm() {
   form.namaPrestasi = '';
   form.tingkat = 'kota';
-  form.tahun = '2024';
+  form.tahun = daftarTahun[0];
   form.penyelenggara = '';
   form.pernyataan = true;
   berkasSertifikat.value = null;
@@ -579,7 +580,7 @@ function lihatSertifikat(item: PengajuanItem) {
 }
 
 function detailCatatan(item: PengajuanItem) {
-  info('Catatan Validator Dikbud Manado', `${item.judul}. ${item.catatan ?? ''}`);
+  info('Catatan Validator Dikda Sulut', `${item.judul}. ${item.catatan ?? ''}`);
 }
 
 async function unggahUlangSk(item: PengajuanItem) {

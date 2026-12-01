@@ -10,9 +10,9 @@ import { PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
 defineOptions({ inheritAttrs: false });
 
 const tabs: TabItem[] = [
-  { label: 'Eksekutif', to: PIMPINAN_ROUTES.eksekutif, icon: gridOutline, iconActive: grid },
-  { label: 'Pantau Lomba', to: PIMPINAN_ROUTES.lomba, icon: barChartOutline, iconActive: barChart },
-  { label: 'Prestasi', to: PIMPINAN_ROUTES.prestasi, icon: ribbonOutline, iconActive: ribbon },
-  { label: 'Profil', to: PIMPINAN_ROUTES.profil, icon: personCircleOutline, iconActive: personCircle },
+  { label: 'Eksekutif', svg: 'dasbor', to: PIMPINAN_ROUTES.eksekutif, icon: gridOutline, iconActive: grid },
+  { label: 'Pantau Lomba', svg: 'grafik', to: PIMPINAN_ROUTES.lomba, icon: barChartOutline, iconActive: barChart },
+  { label: 'Prestasi', svg: 'medali', to: PIMPINAN_ROUTES.prestasi, icon: ribbonOutline, iconActive: ribbon },
+  { label: 'Profil', svg: 'profil', to: PIMPINAN_ROUTES.profil, icon: personCircleOutline, iconActive: personCircle },
 ];
 </script>

@@ -2,23 +2,10 @@
   <ion-page>
     <ion-content :fullscreen="true" class="pantau-content">
       <div class="pantau">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <div class="topbar__logo"><ion-icon :icon="businessOutline" /></div>
-            <div class="topbar__text">
-              <span class="topbar__eyebrow">SIKARYA Dikda Sulut</span>
-              <h1 class="topbar__title">Executive Portal • Kepala Dinas</h1>
-            </div>
-          </div>
-          <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Kalender" @click="bukaAgenda"><ion-icon :icon="calendarOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-              <i class="topbar__dot"></i>
-            </button>
-            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</div>
-          </div>
-        </header>
+        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Pimpinan • Kota Manado">
+          <button class="app-topbar__btn" type="button" aria-label="Agenda" @click="bukaAgenda"><ion-icon :icon="calendarOutline" /></button>
+          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Menu akun" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
+        </AppTopbar>
 
         <div class="body">
           <!-- Hero -->
@@ -223,6 +210,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
@@ -421,12 +409,12 @@ async function bukaBeritaAcara() {
 
 <style scoped>
 .pantau-content {
-  --background: #f4f7fb;
+  --background: #f7f9fb;
 }
 
 .pantau {
   min-height: 100%;
-  background: #f4f7fb;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #191c1e;
 }
@@ -1286,4 +1274,4 @@ async function bukaBeritaAcara() {
   font-size: 13px;
   color: #64748b;
 }
-</style>
+</style>

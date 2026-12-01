@@ -29,7 +29,6 @@ end $$;
 
 revoke execute on function public.cek_jadwal_pendaftaran() from public, anon, authenticated;
 
-drop trigger if exists cek_jadwal_pendaftaran on public."Keikutsertaan";
 create trigger cek_jadwal_pendaftaran
   before insert on public."Keikutsertaan"
   for each row execute function public.cek_jadwal_pendaftaran();

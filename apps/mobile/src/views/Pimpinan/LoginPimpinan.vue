@@ -12,12 +12,7 @@
 
         <header class="hero">
           <div class="hero__logo">
-            <svg viewBox="0 0 40 40" aria-hidden="true">
-              <path d="M6 36 L20 8 L26 20 L18 36 Z" fill="#1d4f9c" />
-              <path d="M18 36 L26 20 L34 36 Z" fill="#2f7be0" />
-              <path d="M22 6 L32 4 L28 14 Z" fill="#f5b800" />
-              <circle cx="30" cy="22" r="3" fill="#f5b800" />
-            </svg>
+            <LogoSikarya />
             <span class="hero__role"><ion-icon :icon="businessOutline" /></span>
           </div>
 
@@ -122,6 +117,7 @@ import {
 import { usePimpinanAksi, PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
 import { loginPimpinan, kirimResetSandiPimpinan, aturSandiPimpinan, ambilAkunPimpinan } from '../../services/pimpinanService';
 import { perluAturSandi, selesaiPemulihanSandi, supabase } from '../../lib/supabase';
+import LogoSikarya from '../../components/LogoSikarya.vue';
 
 const ionRouter = useIonRouter();
 const { kembali, bukaBantuan, toast, formAlert, jalankan } = usePimpinanAksi();

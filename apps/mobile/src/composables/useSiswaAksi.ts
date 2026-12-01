@@ -2,11 +2,11 @@ import { useIonRouter } from '@ionic/vue';
 import { useGuruAksi } from './useGuruAksi';
 import {
   keluarSiswa,
-  ambilNotifikasiSiswa,
   kirimResetSandi,
   ambilUrlDokumenSiswa,
-  KONTAK_SEKOLAH,
+  ambilKontakGuru,
 } from '../services/siswaService';
+import { urlWa } from '../lib/kontak';
 import type { JenisDokumenSiswa, StatusAkunSiswa } from '../services/siswaService';
 
 /**
@@ -68,12 +68,8 @@ export function useSiswaAksi() {
     g.buka(p);
   }
 
-  async function bukaNotifikasi() {
-    const daftar = await g.jalankan('Memuat notifikasi...', ambilNotifikasiSiswa);
-    if (!daftar) return;
-    if (!daftar.length) return g.toast('Belum ada notifikasi baru.');
-    const p = await g.pilihMenu('Notifikasi', daftar.map((n) => ({ text: n.judul, value: n.tujuan })));
-    if (p) g.buka(p);
+  function bukaNotifikasi() {
+    g.buka('/notifikasi', 'Halaman notifikasi');
   }
 
   async function bukaDokumen(jenis: JenisDokumenSiswa, id = '') {
@@ -88,18 +84,32 @@ export function useSiswaAksi() {
     if (r) ionRouter.navigate(SISWA_ROUTES.login, 'root', 'replace');
   }
 
-  function hubungiGuru() {
-    g.bukaUrl(KONTAK_SEKOLAH.guruWa);
+  /** Chat WhatsApp guru pembimbing aktif di sekolah siswa (nomor diambil dari database). */
+  async function hubungiGuru() {
+    const daftar = await g.jalankan('Mencari guru pembimbing...', ambilKontakGuru);
+    if (!daftar) return;
+    if (!daftar.length) {
+      return g.info(
+        'Guru Pembimbing',
+        'Belum ada guru pembimbing aktif dengan nomor WhatsApp di sekolah Anda. Silakan temui guru pembimbing secara langsung.',
+      );
+    }
+    const pesan = 'Halo Bapak/Ibu, saya siswa peserta lomba SIKARYA. Mohon bantuannya.';
+    if (daftar.length === 1) return g.bukaUrl(urlWa(daftar[0]!.wa, pesan));
+    const p = await g.pilihMenu(
+      'Pilih Guru Pembimbing',
+      daftar.map((x) => ({ text: x.mapel ? `${x.nama} (${x.mapel})` : x.nama, value: urlWa(x.wa, pesan) })),
+    );
+    if (p) g.bukaUrl(p);
   }
 
   async function hubungiOperator() {
-    const p = await g.pilihMenu('Operator / Admin Sekolah', [
-      { text: 'Chat WhatsApp Operator Dapodik', value: KONTAK_SEKOLAH.operatorWa },
-      { text: 'Telepon Tata Usaha Sekolah', value: KONTAK_SEKOLAH.operatorTelp },
+    const p = await g.pilihMenu('Bantuan Data Siswa', [
+      { text: 'Chat WhatsApp Guru Pembimbing', value: 'guru' },
       { text: 'Helpdesk Dikda Sulut', value: 'helpdesk' },
     ]);
     if (p === 'helpdesk') g.bukaBantuan();
-    else if (p) g.bukaUrl(p);
+    else if (p === 'guru') hubungiGuru();
   }
 
   /** Alur "Lupa kata sandi": minta NISN lalu kirim tautan atur ulang. */

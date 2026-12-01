@@ -2,31 +2,18 @@
   <ion-page>
     <ion-content :fullscreen="true" class="talenta-content">
       <div class="talenta">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <div class="topbar__logo"><ion-icon :icon="ribbonOutline" /></div>
-            <div class="topbar__text">
-              <h1 class="topbar__title">Kurasi Talenta Daerah</h1>
-              <p class="topbar__subtitle">Pusat Prestasi Disdikbud Kota Manado</p>
-            </div>
-          </div>
-          <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Unduh" @click="ekspor"><ion-icon :icon="downloadOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-              <i class="topbar__dot"></i>
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Kurasi Talenta" subjudul="Admin SIKARYA • Kota Manado">
+          <button class="app-topbar__btn" type="button" aria-label="Unduh" @click="ekspor"><ion-icon :icon="downloadOutline" /></button>
+        </AppTopbar>
 
         <div class="body">
           <section class="hero">
             <ion-icon class="hero__mark" :icon="trophy" />
             <span class="hero__pill"><ion-icon :icon="starOutline" /> Program Pembinaan {{ tahun }}</span>
             <h2 class="hero__title">Database Talenta Emas {{ tahun }}</h2>
-            <p class="hero__text">Pembinaan Menuju FLS2N &amp; O2SN Tingkat Provinsi Sulut dan Nasional Puspresnas.</p>
+            <p class="hero__text">Pembinaan talenta pelajar Kota Manado untuk diusulkan ke seleksi jenjang berikutnya.</p>
             <div class="hero__foot">
-              <span class="hero__org"><ion-icon :icon="schoolOutline" /> Dikda Sulut &amp; Disdikbud Manado</span>
+              <span class="hero__org"><ion-icon :icon="schoolOutline" /> Dikda Sulut • Kota Manado</span>
               <a class="hero__link" href="#" @click.prevent="finalisasi">
                 {{ final ? 'Kurasi Final' : 'Tahap Finalisasi' }} <ion-icon :icon="final ? lockClosedOutline : arrowForwardOutline" />
               </a>
@@ -109,8 +96,8 @@
           <p v-else-if="!tampil.length" class="empty">Tidak ada talenta yang cocok dengan pencarian / filter.</p>
 
           <section class="exec">
-            <h2 class="exec__title"><ion-icon :icon="shieldCheckmarkOutline" /> Aksi Eksekutif Disdikbud Manado</h2>
-            <p class="exec__text">Proses sinkronisasi langsung ke sistem Dinas Pendidikan Daerah Provinsi Sulawesi Utara.</p>
+            <h2 class="exec__title"><ion-icon :icon="shieldCheckmarkOutline" /> Aksi Eksekutif Dikda Sulut</h2>
+            <p class="exec__text">Keputusan final tersimpan di SIKARYA dan dapat diekspor untuk laporan Dikda Sulut.</p>
             <button class="exec__btn exec__btn--primary" type="button" @click="ekspor">
               <ion-icon :icon="shareOutline" /> Ekspor Kurasi Talenta ke Dinas Provinsi (PDF/Excel)
             </button>
@@ -127,6 +114,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { ribbonOutline, downloadOutline, notificationsOutline, trophy, trophyOutline, starOutline, schoolOutline, arrowForwardOutline, peopleOutline, checkmarkCircleOutline, checkmarkDoneOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, medalOutline, flaskOutline, musicalNotesOutline, colorPaletteOutline, brushOutline,

@@ -3,23 +3,9 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Menu" @click="bukaMenuGuru">
-              <ion-icon :icon="menuOutline" />
-            </button>
-
-            <div class="brand__text">
-              <strong>SIKARYA Dikda Sulut</strong>
-              <span>{{ akun?.sekolah || 'Sekolah Anda' }}</span>
-            </div>
-          </div>
-
-          <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-            <ion-icon :icon="notificationsOutline" />
-            <i class="notification-dot"></i>
-          </button>
-        </header>
+        <AppTopbar judul="SIKARYA Dikda Sulut" :subjudul="akun?.sekolah || 'Portal Guru Pembimbing'">
+          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenuGuru"><ion-icon :icon="menuOutline" /></button></template>
+        </AppTopbar>
 
         <main class="main">
 
@@ -49,7 +35,7 @@
 
               <span class="status status-green">
                 <i class="dot"></i>
-                Pendidik Aktif Dapodik<br />{{ tahunAjaran }}
+                Guru Pembimbing Terverifikasi<br />{{ tahunAjaran }}
               </span>
 
               <div class="school-row">
@@ -95,7 +81,7 @@
           <section class="panel">
             <div class="panel__head">
               <h2><ion-icon :icon="shieldCheckmarkOutline" /> SK &amp; Legalitas Pembimbing</h2>
-              <span class="status status-green">Sah Cabdin</span>
+              <span class="status status-green">Sah Admin</span>
             </div>
 
             <div class="doc">
@@ -178,7 +164,7 @@
                 <button type="button" class="menu__item" @click="editKontak">
                   <ion-icon :icon="idCardOutline" class="menu__icon" />
                   <span class="menu__text">
-                    <strong>Informasi Kontak Dapodik <em>Edit</em></strong>
+                    <strong>Informasi Kontak <em>Edit</em></strong>
                     <small>{{ guru.email }}</small>
                     <small>{{ guru.telepon }} (WhatsApp Aktif)</small>
                   </span>
@@ -224,7 +210,7 @@
                 <button type="button" class="menu__item" @click="bukaBantuan">
                   <ion-icon :icon="headsetOutline" class="menu__icon" />
                   <span class="menu__text">
-                    <strong>Pusat Bantuan &amp; Hotline Cabdin</strong>
+                    <strong>Pusat Bantuan &amp; Hotline Dikda Sulut</strong>
                     <small>Helpdesk Teknis Dinas Pendidikan Sulut</small>
                   </span>
                   <ion-icon :icon="chevronForward" class="menu__go" />
@@ -260,8 +246,8 @@
           </button>
 
           <footer class="foot">
-            <span>SIKARYA Dikda Sulut Mobile v2.4.1</span>
-            <small>Pemerintah Provinsi Sulawesi Utara © 2026</small>
+            <span>SIKARYA Dikda Sulut v1.0.0</span>
+            <small>Dinas Pendidikan Daerah Provinsi Sulawesi Utara © {{ new Date().getFullYear() }}</small>
           </footer>
 
         </main>
@@ -274,6 +260,7 @@
 
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -370,7 +357,7 @@ watch(
     Object.assign(guru, {
       nama: a.nama,
       peran: a.mapel ? `Guru Pembimbing • ${a.mapel}` : 'Guru Pembimbing',
-      sekolah: [a.sekolah, a.cabdin].filter(Boolean).join(' • '),
+      sekolah: a.sekolah,
       nuptk: a.nuptk,
       nip: a.nip || '-',
       email: a.email,

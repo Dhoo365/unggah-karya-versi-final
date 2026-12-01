@@ -135,7 +135,7 @@
             </button>
             <p class="hint">
               <ion-icon :icon="informationCircleOutline" />
-              Daftar ini dipakai siswa &amp; guru saat mendaftar. Cabang Dinas: {{ CABDIN_DEFAULT }}.
+              Daftar ini dipakai siswa &amp; guru saat mendaftar (wilayah Kota Manado).
             </p>
             <p v-if="memuat && !sekolah.length" class="empty">Memuat daftar sekolah...</p>
             <p v-else-if="!sekolahTampil.length" class="empty">
@@ -174,7 +174,6 @@ import {
   ambilSekolahAdmin, simpanSekolah, hapusSekolah,
   type GuruMenunggu, type KaryaMenunggu, type SekolahAdmin, type KeputusanGuru, type KeputusanKarya,
 } from '../../services/adminService';
-import { CABDIN_DEFAULT } from '../../services/sekolahService';
 import { PesanError } from '../../lib/supabase';
 
 const route = useRoute();
@@ -377,7 +376,7 @@ async function menuSekolah(s: SekolahAdmin) {
 
 <style scoped>
 .verif-content {
-  --background: #f8f9ff;
+  --background: #f7f9fb;
 }
 
 .verif {
@@ -446,7 +445,7 @@ async function menuSekolah(s: SekolahAdmin) {
   display: flex;
   gap: 6px;
   padding: 10px 16px;
-  background: #f8f9ff;
+  background: #f7f9fb;
   border-bottom: 1px solid #e2e8f0;
 }
 
@@ -676,7 +675,7 @@ async function menuSekolah(s: SekolahAdmin) {
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px dashed #93a3c4;
-  background: #f8faff;
+  background: #f7f9fb;
   color: #003178;
   font-size: 12px;
   font-weight: 700;

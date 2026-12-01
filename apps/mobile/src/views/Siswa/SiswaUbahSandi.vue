@@ -34,7 +34,7 @@
                 <small>NISN: {{ pengguna.nisn }}</small>
               </div>
               <span class="status-badge">
-                Dapodik Aktif
+                Siswa Aktif
               </span>
             </div>
 
@@ -150,7 +150,7 @@
             <div class="warning-box">
               <ion-icon :icon="informationCircleOutline" />
               <p>
-                Jika lupa kata sandi lama, segera temui <strong>Operator Dapodik di SMP Negeri 1 Manado</strong> untuk reset token dinas.
+                Jika lupa kata sandi lama, keluar lalu gunakan menu <strong>Lupa Kata Sandi</strong> di halaman masuk, atau hubungi guru pembimbing Anda.
               </p>
             </div>
 
@@ -667,7 +667,7 @@ b {
   color: #10b981;
 }
 
-/* ---------- Warning Box (Operator Dapodik) ---------- */
+/* ---------- Warning Box (bantuan) ---------- */
 
 .warning-box {
   display: flex;

@@ -10,12 +10,7 @@
         <!-- Header -->
         <header class="bar rise" style="--i: 0">
           <div class="brand">
-            <svg class="brand__logo" viewBox="0 0 40 40" aria-hidden="true">
-              <path d="M6 36 L20 8 L26 20 L18 36 Z" fill="#1d4f9c" />
-              <path d="M18 36 L26 20 L34 36 Z" fill="#2f7be0" />
-              <path d="M22 6 L32 4 L28 14 Z" fill="#f5b800" />
-              <circle cx="30" cy="22" r="3" fill="#f5b800" />
-            </svg>
+            <LogoSikarya class="brand__logo" />
             <div class="brand__text">
               <strong>SIKARYA</strong>
               <span>Dikda Sulut</span>
@@ -27,41 +22,41 @@
         <!-- Pratinjau piagam -->
         <section class="preview rise" style="--i: 1">
           <div class="preview__top">
-            <span class="preview__cert"><ion-icon :icon="shieldCheckmark" /> BSrE • BSSN Tersertifikasi</span>
-            <span class="preview__sk">SK No. 420/Dikda/IX/24</span>
+            <span class="preview__cert"><ion-icon :icon="shieldCheckmark" /> Rubrik Berbobot</span>
+            <span class="preview__sk">Hasil Resmi Dikda Sulut</span>
           </div>
 
           <div class="award">
             <div class="award__head">
               <div class="award__medal"><ion-icon :icon="ribbonOutline" /></div>
               <div class="award__text">
-                <span class="award__eyebrow">Piagam Penghargaan Resmi</span>
-                <b class="award__title">Juara 1 FLS2N Tingkat Provinsi</b>
+                <span class="award__eyebrow">Hasil Lomba Diumumkan</span>
+                <b class="award__title">Juara 1 FLS3N Kota Manado</b>
               </div>
-              <span class="award__seal"><ion-icon :icon="qrCodeOutline" /></span>
+              <span class="award__seal"><ion-icon :icon="trophyOutline" /></span>
             </div>
 
             <div class="score">
               <div class="score__icon"><ion-icon :icon="clipboardOutline" /></div>
               <div class="score__text">
-                <b class="score__value">Skor Juri: {{ scoreText }} <span>/100</span></b>
-                <small class="score__note">3 Kurator Independen Disahkan</small>
+                <b class="score__value">Nilai Akhir: {{ scoreText }} <span>/100</span></b>
+                <small class="score__note">Rata-rata dewan juri • 3 kriteria</small>
               </div>
-              <span class="score__badge">Lolos Validasi</span>
+              <span class="score__badge">Terbaik</span>
             </div>
           </div>
         </section>
 
         <!-- Teks -->
         <section class="copy rise" style="--i: 2">
-          <span class="step"><i class="step__dot"></i> Langkah {{ current }} dari {{ total }} • Prestasi &amp; Pengakuan</span>
+          <span class="step"><i class="step__dot"></i> Langkah {{ current }} dari {{ total }} • Penilaian &amp; Prestasi</span>
           <h1 class="copy__title">
-            Penilaian Adil &amp;
-            <span>Sertifikat Resmi Ber-Barcode</span>
+            Dinilai Adil oleh Juri &amp;
+            <span>Prestasi Tercatat Resmi</span>
           </h1>
           <p class="copy__desc">
-            Dapatkan evaluasi langsung dari dewan juri kurator kredibel serta e-sertifikat bertanda tangan elektronik sah
-            untuk portofolio dan seleksi prestasi.
+            Dewan juri menilai setiap karya dengan rubrik kriteria berbobot. Hasil dan peringkat diumumkan di aplikasi,
+            dan prestasimu tersimpan sebagai portofolio talenta Kota Manado.
           </p>
         </section>
 
@@ -104,9 +99,6 @@
             Sudah Punya Akun? Masuk Portal
           </button>
 
-          <button class="guest rise" style="--i: 7" type="button" @click="guest">
-            Masuk sebagai Tamu / Cek Juknis Lomba
-          </button>
         </div>
       </div>
     </ion-footer>
@@ -124,24 +116,24 @@ import {
   arrowForwardOutline,
   logInOutline,
   listOutline,
-  qrCodeOutline,
+  trophyOutline,
 } from 'ionicons/icons';
+import LogoSikarya from '../components/LogoSikarya.vue';
 
 const { total, current, goTo, finish, onTouchStart, onTouchEnd } = useOnboarding(3);
 
 const features = [
-  { title: 'Rubrik Skor Terbuka', desc: 'Ulasan poin juri obyektif & dapat diaudit.', icon: listOutline, tone: 'blue' },
-  { title: 'Sah TTE Kedinasan', desc: 'Barcode QR resmi pengakuan Dikda Sulut.', icon: qrCodeOutline, tone: 'amber' },
+  { title: 'Rubrik Penilaian', desc: 'Kriteria & bobot ditetapkan admin sebelum juri menilai.', icon: listOutline, tone: 'blue' },
+  { title: 'Bank Talenta Manado', desc: 'Prestasi tervalidasi masuk kurasi talenta Kota Manado.', icon: ribbonOutline, tone: 'amber' },
 ];
 
-// Daftar & Tamu tetap menyimpan riwayat, jadi tombol kembali bisa balik ke slide ini.
+// Daftar tetap menyimpan riwayat, jadi tombol kembali bisa balik ke slide ini.
 // Masuk Portal membersihkan riwayat (login jadi halaman root).
 const register = () => finish(ROUTES.register, true);
 const login = () => finish(ROUTES.login);
-const guest = () => finish(ROUTES.guest, true);
 
 /* ---------- Animasi ---------- */
-const SCORE = 94.5;
+const SCORE = 93.0;
 const score = ref(SCORE);
 const scoreText = computed(() => score.value.toFixed(1));
 let raf = 0;
@@ -365,7 +357,7 @@ onBeforeUnmount(() => {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #f5f8fc;
+  background: #f7f9fb;
 }
 .score__icon {
   display: grid;
@@ -560,24 +552,9 @@ onBeforeUnmount(() => {
 .cta--outline:active {
   background: #eef4fc;
 }
-.guest {
-  padding: 6px 10px;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: #334155;
-}
 
 .cta,
-.guest {
-  cursor: pointer;
-}
 .cta:focus-visible,
-.guest:focus-visible,
 .dots__item:focus-visible {
   outline: 2px solid #2f7be0;
   outline-offset: 2px;

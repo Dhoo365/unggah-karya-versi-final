@@ -2,29 +2,16 @@
   <ion-page>
     <ion-content :fullscreen="true" class="antrean-content">
       <div class="antrean">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <div class="topbar__logo"><ion-icon :icon="hammerOutline" /></div>
-            <div class="topbar__text">
-              <h1 class="topbar__title">SIKARYA Juri Manado</h1>
-              <p class="topbar__subtitle">Disdikbud Kota Manado</p>
-            </div>
-          </div>
-          <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Jadwal" @click="bukaJadwal"><ion-icon :icon="calendarOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-              <i class="topbar__dot"></i>
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Juri • Kota Manado">
+          <button class="app-topbar__btn" type="button" aria-label="Jadwal" @click="bukaJadwal"><ion-icon :icon="calendarOutline" /></button>
+        </AppTopbar>
 
         <div class="body">
           <!-- Judul -->
           <section class="heading">
             <div>
               <h2 class="heading__title">Antrean Penilaian</h2>
-              <p class="heading__subtitle">Penjurian Tahap Final Tingkat Kota 2026</p>
+              <p class="heading__subtitle">{{ subjudul }}</p>
             </div>
             <span class="heading__badge" role="button" @click="buka(JURI_ROUTES.profil, 'Profil juri')"><ion-icon :icon="shieldCheckmarkOutline" /> Juri Resmi</span>
           </section>
@@ -75,50 +62,55 @@
           <!-- Antrean -->
           <p v-if="!tampil.length" class="empty">
             <ion-icon :icon="checkmarkDoneOutline" />
-            {{ memuat ? 'Memuat antrean...' : antrean.length ? 'Tidak ada karya yang cocok dengan pencarian.' : 'Tidak ada karya yang menunggu penilaian Anda.' }}
+            {{ memuat ? 'Memuat antrean...' : pesanKosong }}
           </p>
 
-          <article v-for="a in tampil" :key="a.no" class="item" :class="{ 'item--active': a.status === 'draft' }">
-            <div class="item__top">
-              <span class="item__tag"><ion-icon :icon="a.tagIcon" /> Antrean #{{ a.no }} • {{ a.lomba }}</span>
-              <span class="item__status" :class="'item__status--' + a.status">{{ a.statusLabel }}</span>
-            </div>
-
-            <h3 class="item__title">{{ a.title }}</h3>
-            <p class="item__peserta">
-              <ion-icon :icon="schoolOutline" />
-              <b>{{ a.name }}</b>
-              <i class="item__sep"></i>
-              <span>{{ a.school }}</span>
-            </p>
-
-            <div v-if="a.files" class="item__files">
-              <span v-for="f in a.files" :key="f.label" class="file" role="button" @click="bukaBerkas(a, f.label)"><ion-icon :icon="f.icon" /> {{ f.label }}</span>
-            </div>
-            <p v-if="a.time" class="item__time"><ion-icon :icon="timeOutline" /> {{ a.time }}</p>
-
-            <!-- Progres draf -->
-            <div v-if="a.progress" class="draft">
-              <div class="draft__head">
-                <span class="draft__count"><ion-icon :icon="checkboxOutline" /> {{ a.progress.filled }} dari {{ a.progress.total }} Kriteria Terisi</span>
-                <b class="draft__score">Skor Sementara: {{ a.progress.score }}</b>
+          <template v-for="(a, i) in tampil" :key="a.no">
+            <h3 v-if="active === 'semua' && (i === 0 || tampil[i - 1].kategori !== a.kategori)" class="grup-lomba">
+              <ion-icon :icon="trophyOutline" /> {{ a.data.lomba }}
+            </h3>
+            <article class="item" :class="{ 'item--active': a.status === 'draft' }">
+              <div class="item__top">
+                <span class="item__tag"><ion-icon :icon="a.tagIcon" /> Antrean #{{ a.no }} • {{ a.lomba }}</span>
+                <span class="item__status" :class="'item__status--' + a.status">{{ a.statusLabel }}</span>
               </div>
-              <div class="draft__track"><div class="draft__fill" :style="{ width: (a.progress.filled / a.progress.total) * 100 + '%' }"></div></div>
-              <div class="draft__criteria">
-                <span v-for="c in a.progress.criteria" :key="c.name" class="draft__item" :class="{ 'draft__item--empty': !c.done }">
-                  {{ c.name }}<br />({{ c.done ? 'Done' : 'Kosong' }})
-                </span>
+
+              <h3 class="item__title">{{ a.title }}</h3>
+              <p class="item__peserta">
+                <ion-icon :icon="schoolOutline" />
+                <b>{{ a.name }}</b>
+                <i class="item__sep"></i>
+                <span>{{ a.school }}</span>
+              </p>
+
+              <div v-if="a.files" class="item__files">
+                <span v-for="f in a.files" :key="f.label" class="file" role="button" @click="bukaBerkas(a, f.label)"><ion-icon :icon="f.icon" /> {{ f.label }}</span>
               </div>
-            </div>
+              <p v-if="a.time" class="item__time"><ion-icon :icon="timeOutline" /> {{ a.time }}</p>
 
-            <div v-if="a.status === 'wait'" class="item__divider"></div>
-            <div v-if="a.status === 'idle'" class="item__divider"></div>
+              <!-- Progres draf -->
+              <div v-if="a.progress" class="draft">
+                <div class="draft__head">
+                  <span class="draft__count"><ion-icon :icon="checkboxOutline" /> {{ a.progress.filled }} dari {{ a.progress.total }} Kriteria Terisi</span>
+                  <b class="draft__score">Skor Sementara: {{ a.progress.score }}</b>
+                </div>
+                <div class="draft__track"><div class="draft__fill" :style="{ width: (a.progress.filled / a.progress.total) * 100 + '%' }"></div></div>
+                <div class="draft__criteria">
+                  <span v-for="c in a.progress.criteria" :key="c.name" class="draft__item" :class="{ 'draft__item--empty': !c.done }">
+                    {{ c.name }}<br />({{ c.done ? 'Done' : 'Kosong' }})
+                  </span>
+                </div>
+              </div>
 
-            <button class="cta" :class="'cta--' + a.status" type="button" @click="nilai(a)">
-              {{ a.cta }}
-              <ion-icon :icon="a.ctaIcon" />
-            </button>
-          </article>
+              <div v-if="a.status === 'wait'" class="item__divider"></div>
+              <div v-if="a.status === 'idle'" class="item__divider"></div>
+
+              <button class="cta" :class="'cta--' + a.status" type="button" @click="nilai(a)">
+                {{ a.cta }}
+                <ion-icon :icon="a.ctaIcon" />
+              </button>
+            </article>
+          </template>
 
           <!-- Petunjuk -->
           <section class="note">
@@ -126,7 +118,7 @@
             <div>
               <b class="note__title">Petunjuk Dewan Juri</b>
               <p class="note__text">
-                Sesuai regulasi Disdikbud Sulut, seluruh rubrik penilaian wajib disimpan sebagai draf sebelum batas waktu 28
+                Sesuai regulasi Dikda Sulut, seluruh rubrik penilaian wajib disimpan sebagai draf sebelum batas waktu 28
                 Februari 2026 pukul 23:59 WITA untuk rekonsiliasi sidang pleno.
               </p>
             </div>
@@ -140,6 +132,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { ref, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
@@ -167,11 +160,12 @@ import {
   informationCircleOutline,
   closeCircle,
   checkmarkDoneOutline,
+  trophyOutline,
 } from 'ionicons/icons';
 
 import JuriTabbar from './JuriTabbar.vue';
 import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
-import { ambilUrlBerkasKarya, ambilAntrean, ambilKriteria, type KaryaJuri, type Kriteria } from '../../services/juriService';
+import { ambilUrlBerkasKarya, ambilAntrean, ambilKriteria, ambilTugasJuri, type KaryaJuri, type Kriteria } from '../../services/juriService';
 import { PesanError } from '../../lib/supabase';
 
 const route = useRoute();
@@ -197,14 +191,24 @@ interface Karya {
 }
 
 const dataAntrean = ref<KaryaJuri[]>([]);
+/** Lomba yang ditugaskan kepada juri ini (dari Penugasan_Juri), termasuk yang belum punya karya. */
+const tugas = ref<{ idLomba: number; lomba: string; bidang: string[] }[]>([]);
 const kriteriaBidang = ref<Record<number, Kriteria[]>>({});
 const memuat = ref(true);
 
 async function muat() {
   memuat.value = true;
   try {
-    const semua = await ambilAntrean();
+    const [semua, penugasan] = await Promise.all([ambilAntrean(), ambilTugasJuri().catch(() => [])]);
     dataAntrean.value = semua.filter((k) => !k.final);
+    const peta = new Map<number, { idLomba: number; lomba: string; bidang: string[] }>();
+    for (const t of penugasan) {
+      if (t.status === 'selesai') continue;
+      const x = peta.get(t.idLomba) ?? { idLomba: t.idLomba, lomba: t.lomba, bidang: [] };
+      x.bidang.push(t.bidang);
+      peta.set(t.idLomba, x);
+    }
+    tugas.value = [...peta.values()];
     const ids = [...new Set(dataAntrean.value.map((k) => k.idBidang))];
     const daftar = await Promise.all(ids.map((id) => ambilKriteria(id, true)));
     kriteriaBidang.value = Object.fromEntries(ids.map((id, i) => [id, daftar[i]]));
@@ -288,7 +292,9 @@ const urutan = ref<'no' | 'status' | 'judul'>('no');
 
 const jumlahDraf = computed(() => antrean.value.filter((a) => a.status === 'draft').length);
 const filters = computed(() => {
+  // Semua lomba yang ditugaskan (walau belum ada karya), lalu hitung karya di antrean.
   const lomba = new Map<string, { nama: string; n: number }>();
+  for (const t of tugas.value) lomba.set(`l${t.idLomba}`, { nama: t.lomba, n: 0 });
   for (const a of antrean.value) {
     const x = lomba.get(a.kategori) ?? { nama: a.data.lomba, n: 0 };
     x.n++;
@@ -308,17 +314,38 @@ const beban = computed(() => [
 ]);
 
 const URUT_STATUS: Record<Status, number> = { draft: 0, wait: 1, idle: 2 };
+
+/** Subjudul mengikuti lomba yang sedang dipilih. */
+const subjudul = computed(() => {
+  if (active.value === 'draft') return 'Draf penilaian yang belum dikunci';
+  if (active.value.startsWith('l')) {
+    const t = tugas.value.find((x) => `l${x.idLomba}` === active.value);
+    const nama = t?.lomba ?? antrean.value.find((a) => a.kategori === active.value)?.data.lomba ?? 'Lomba';
+    return t?.bidang.length ? `${nama} • ${t.bidang.join(', ')}` : nama;
+  }
+  const n = tugas.value.length;
+  return n ? `${n} lomba ditugaskan kepada Anda` : 'Karya yang ditugaskan kepada Anda';
+});
+
+const pesanKosong = computed(() => {
+  if (!tugas.value.length && !antrean.value.length) return 'Anda belum ditugaskan di lomba mana pun. Hubungi admin SIKARYA.';
+  if (query.value.trim()) return 'Tidak ada karya yang cocok dengan pencarian.';
+  if (active.value.startsWith('l')) return 'Belum ada karya valid yang perlu Anda nilai di lomba ini.';
+  return 'Tidak ada karya yang menunggu penilaian Anda.';
+});
 const tampil = computed(() => {
   const q = query.value.trim().toLowerCase();
   return antrean.value
     .filter((a) => (active.value === 'semua' ? true : active.value === 'draft' ? a.status === 'draft' : a.kategori === active.value))
     .filter((a) => !q || [a.no, `#${a.no}`, a.name, a.title, a.school].some((t) => t.toLowerCase().includes(q)))
     .sort((x, y) =>
-      urutan.value === 'status'
+      // Saat menampilkan semua: kelompokkan per lomba lebih dulu.
+      (active.value === 'semua' && x.kategori !== y.kategori ? x.kategori.localeCompare(y.kategori) : 0) ||
+      (urutan.value === 'status'
         ? URUT_STATUS[x.status] - URUT_STATUS[y.status]
         : urutan.value === 'judul'
           ? x.title.localeCompare(y.title)
-          : x.no.localeCompare(y.no),
+          : x.no.localeCompare(y.no)),
     );
 });
 
@@ -341,7 +368,7 @@ onIonViewWillEnter(async () => {
   await muat();
   const l = String(route.query.lomba ?? '');
   if (l === 'draft') active.value = 'draft';
-  else if (l && antrean.value.some((a) => a.kategori === `l${l}`)) active.value = `l${l}`;
+  else if (l && (antrean.value.some((a) => a.kategori === `l${l}`) || tugas.value.some((t) => String(t.idLomba) === l))) active.value = `l${l}`;
 });
 
 /* ---------- Aksi kartu ---------- */
@@ -1018,4 +1045,29 @@ void JURI_ROUTES;
   color: #434652;
 }
 
-</style>
+/* Judul pemisah per lomba */
+.grup-lomba {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 2px -2px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #003178;
+}
+
+.grup-lomba ion-icon {
+  font-size: 16px;
+  color: #b45309;
+}
+
+.grup-lomba small {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e6efff;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0b57d0;
+}
+</style>

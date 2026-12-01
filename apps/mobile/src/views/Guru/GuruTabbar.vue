@@ -13,13 +13,13 @@ import { GURU_ROUTES } from '../../composables/useGuruAksi';
 defineOptions({ inheritAttrs: false });
 
 const tabs: TabItem[] = [
-  { label: 'Beranda', to: GURU_ROUTES.beranda, icon: homeOutline, iconActive: home, juga: [GURU_ROUTES.pengumuman] },
+  { label: 'Beranda', svg: 'beranda', to: GURU_ROUTES.beranda, icon: homeOutline, iconActive: home, juga: [GURU_ROUTES.pengumuman] },
   {
-    label: 'Siswa', to: GURU_ROUTES.siswa, icon: peopleOutline, iconActive: people,
+    label: 'Siswa', svg: 'grup', to: GURU_ROUTES.siswa, icon: peopleOutline, iconActive: people,
     juga: [GURU_ROUTES.verifikasiSiswa, '/gurukelolastatus', '/gururiwayatsiswa'],
   },
-  { label: 'Karya', to: GURU_ROUTES.karya, icon: folderOpenOutline, iconActive: folderOpen, juga: [GURU_ROUTES.unggahKarya] },
-  { label: 'Lomba', to: GURU_ROUTES.lomba, icon: trophyOutline, iconActive: trophy },
-  { label: 'Profil', to: GURU_ROUTES.profil, icon: personCircleOutline, iconActive: personCircle, juga: [GURU_ROUTES.keamanan, GURU_ROUTES.kontak, GURU_ROUTES.panduan] },
+  { label: 'Karya', svg: 'folder', to: GURU_ROUTES.karya, icon: folderOpenOutline, iconActive: folderOpen, juga: [GURU_ROUTES.unggahKarya] },
+  { label: 'Lomba', svg: 'piala', to: GURU_ROUTES.lomba, icon: trophyOutline, iconActive: trophy },
+  { label: 'Profil', svg: 'profil', to: GURU_ROUTES.profil, icon: personCircleOutline, iconActive: personCircle, juga: [GURU_ROUTES.keamanan, GURU_ROUTES.kontak, GURU_ROUTES.panduan] },
 ];
 </script>

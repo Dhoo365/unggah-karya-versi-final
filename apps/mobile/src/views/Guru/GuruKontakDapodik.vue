@@ -10,7 +10,7 @@
             </button>
 
             <div class="brand__text">
-              <strong>Informasi Kontak Dapodik</strong>
+              <strong>Kontak &amp; Data Diri</strong>
               <span>SIKARYA Dikda Sulut • Akun Pendidik</span>
             </div>
           </div>
@@ -18,22 +18,22 @@
 
         <main class="main">
 
-          <!-- Status sinkronisasi -->
+          <!-- Status verifikasi akun -->
           <section class="sync-card">
             <div class="sync-card__icon">
               <ion-icon :icon="shieldCheckmarkOutline" />
             </div>
 
             <div>
-              <strong>Tersinkronisasi Dapodik Kemendikbudristek</strong>
+              <strong>{{ guru.status === 'disetujui' ? 'Akun Terverifikasi Admin Dikda Sulut' : 'Akun Menunggu Verifikasi Admin' }}</strong>
 
               <span class="status status-info">
                 <ion-icon :icon="checkmarkCircleOutline" />
-                Aktif 2024/2025 Genap
+                {{ guru.mapel || 'Guru Pembimbing' }}
               </span>
 
               <p>
-                Pembaruan data sinkronisasi terakhir: {{ terakhirSinkron }}.
+                Data pokok dikunci setelah diperiksa Admin Dikda Sulut berdasarkan SK Penugasan Anda.
               </p>
             </div>
           </section>
@@ -60,10 +60,10 @@
 
             <div class="field">
               <label for="nip">
-                NIP / NUPTK <ion-icon :icon="lockClosedOutline" class="lock" />
+                NUPTK / PegID <ion-icon :icon="lockClosedOutline" class="lock" />
               </label>
               <div class="input input--locked">
-                <input id="nip" :value="guru.nip" readonly aria-readonly="true" />
+                <input id="nip" :value="guru.nuptk" readonly aria-readonly="true" />
                 <ion-icon :icon="keypadOutline" class="input__trail" />
               </div>
             </div>
@@ -82,8 +82,8 @@
             <div class="note">
               <ion-icon :icon="informationCircleOutline" />
               <p>
-                Perubahan Nama, NIP, atau Instansi Induk hanya dapat diproses melalui Operator
-                Dapodik Sekolah resmi Dinas Pendidikan Daerah Sulut.
+                Perubahan Nama, NUPTK, atau Sekolah Induk hanya dapat dilakukan oleh Admin
+                Dikda Sulut. Hubungi admin jika ada data yang keliru.
               </p>
             </div>
           </section>
@@ -123,7 +123,6 @@
             <div class="field">
               <div class="label-row">
                 <label for="wa">Nomor WhatsApp / Seluler Aktif</label>
-                <span class="tag tag--verified">Terverifikasi SMS/WA</span>
               </div>
 
               <div class="input" :class="{ 'input--error': teleponSalah }">
@@ -135,26 +134,11 @@
                   autocomplete="tel"
                   inputmode="tel"
                 />
-                <button type="button" class="btn-chip" :disabled="mengirimSms || teleponSalah || !form.telepon" @click="ujiSms">
-                  {{ mengirimSms ? 'Mengirim...' : 'Uji SMS' }}
-                </button>
               </div>
               <p v-if="teleponSalah" class="error" role="alert">
                 Masukkan nomor seluler Indonesia yang valid (contoh: +62 812-3456-7890).
               </p>
-              <p v-if="smsTerkirim" class="ok" role="status">Permintaan uji SMS dikirim.</p>
               <p class="help">Diperlukan untuk koordinasi teknis penganugerahan karya guru.</p>
-            </div>
-
-            <div class="field">
-              <label for="alamat">Alamat Domisili Guru di Manado</label>
-
-              <div class="input input--area" :class="{ 'input--error': alamatKosong }">
-                <ion-icon :icon="locationOutline" class="input__lead input__lead--top" />
-                <textarea id="alamat" v-model="form.alamat" rows="3" autocomplete="street-address" />
-              </div>
-              <p v-if="alamatKosong" class="error" role="alert">Alamat domisili wajib diisi.</p>
-              <p class="help">Alamat pengiriman sertifikat cetak &amp; plakat penghargaan lomba.</p>
             </div>
           </section>
 
@@ -162,11 +146,6 @@
             <button type="button" class="btn-validate" :disabled="!bisaSimpan || menyimpan" :aria-busy="menyimpan" @click="simpan">
               <ion-icon :icon="saveOutline" />
               {{ menyimpan ? 'Menyimpan...' : 'Simpan Perubahan Kontak' }}
-            </button>
-
-            <button type="button" class="btn-outline" :disabled="sinkron" @click="sinkronUlang">
-              <ion-icon :icon="syncOutline" :class="{ spin: sinkron }" />
-              {{ sinkron ? 'Menyinkronkan...' : 'Sinkronisasi Ulang Dapodik' }}
             </button>
           </div>
 
@@ -176,7 +155,7 @@
           </p>
 
           <footer class="foot">
-            Dikelola secara resmi oleh Balai Penjaminan Mutu Pendidikan • Provinsi Sulawesi Utara
+            Dinas Pendidikan Daerah Provinsi Sulawesi Utara • Kota Manado
           </footer>
 
         </main>
@@ -188,7 +167,7 @@
 
 <script setup lang="ts">
 
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import {
   IonPage,
@@ -209,47 +188,43 @@ import {
   personCircleOutline,
   mailOutline,
   callOutline,
-  locationOutline,
-  saveOutline,
-  syncOutline
+  saveOutline
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { simpanKontak, kirimUjiSms, sinkronUlangDapodik } from '../../services/guruService';
+import { simpanKontak, ambilAkunGuru } from '../../services/guruService';
+import { PesanError } from '../../lib/supabase';
 
 const { kembali, konfirmasi, jalankan, toast } = useGuruAksi();
 
-// Data pokok dari Dapodik (hanya-baca)
-const guru = {
-  nama: 'Ahmad Fauzi, S.Pd.',
-  nip: '198204152008011009',
-  sekolah: 'SMP Negeri 1 Manado',
-  kota: 'Kota Manado'
-};
+// Data pokok akun (hanya-baca, diverifikasi admin Dinas)
+const guru = reactive({
+  nama: '',
+  nuptk: '',
+  sekolah: '',
+  kota: 'Kota Manado',
+  mapel: '',
+  status: 'menunggu' as string,
+});
 
 // Data kontak yang bisa diubah
-const awal = reactive({
-  email: 'ahmad.fauzi@guru.smp.belajar.id',
-  telepon: '+62 812-3456-7890',
-  alamat: 'Jl. Sam Ratulangi No. 45, Wenang Utara, Kec. Wenang, Kota Manado, Sulawesi Utara 95111'
-});
+const awal = reactive({ email: '', telepon: '' });
 
 const form = reactive({ ...awal });
 
-const smsTerkirim = ref(false);
 const tersimpan = ref(false);
 const menyimpan = ref(false);
-const mengirimSms = ref(false);
-const sinkron = ref(false);
 
-// TODO: ambil dari database
-const terakhirSinkron = ref('14 Mei 2024, 08:32 WITA oleh Admin Dapodik Sekolah');
-
-function formatWaktu(d: Date) {
-  const tgl = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-  const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-  return `${tgl}, ${jam} WITA`;
-}
+onMounted(async () => {
+  try {
+    const a = await ambilAkunGuru();
+    Object.assign(guru, { nama: a.nama, nuptk: a.nuptk, sekolah: a.sekolah || '-', mapel: a.mapel, status: a.status });
+    Object.assign(awal, { email: a.email, telepon: a.wa });
+    Object.assign(form, awal);
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat data akun.', 'danger');
+  }
+});
 
 const emailSalah = computed(
   () => form.email.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)
@@ -261,13 +236,10 @@ const teleponSalah = computed(() => {
   return !/^(\+62|62|0)8\d{8,11}$/.test(angka);
 });
 
-const alamatKosong = computed(() => form.alamat.trim().length === 0);
-
 const berubah = computed(
   () =>
     form.email !== awal.email ||
-    form.telepon !== awal.telepon ||
-    form.alamat !== awal.alamat
+    form.telepon !== awal.telepon
 );
 
 const bisaSimpan = computed(
@@ -276,8 +248,7 @@ const bisaSimpan = computed(
     form.email.length > 0 &&
     form.telepon.length > 0 &&
     !emailSalah.value &&
-    !teleponSalah.value &&
-    !alamatKosong.value
+    !teleponSalah.value
 );
 
 // Sembunyikan pesan "tersimpan" saat isian diubah lagi
@@ -285,41 +256,15 @@ watch(form, () => {
   if (berubah.value) tersimpan.value = false;
 });
 
-async function ujiSms() {
-  if (teleponSalah.value || !form.telepon || mengirimSms.value) return;
-  mengirimSms.value = true;
-  const r = await jalankan('Mengirim SMS uji...', () => kirimUjiSms(form.telepon));
-  mengirimSms.value = false;
-  if (r) {
-    smsTerkirim.value = true;
-    toast(`SMS uji dikirim ke ${form.telepon}.`, 'success');
-  }
-}
-
 async function simpan() {
   if (!bisaSimpan.value || menyimpan.value) return;
   menyimpan.value = true;
-  const data = { email: form.email, telepon: form.telepon, alamat: form.alamat.trim() };
+  const data = { email: form.email, telepon: form.telepon, alamat: '' };
   const r = await jalankan('Menyimpan kontak...', () => simpanKontak(data), 'Perubahan kontak berhasil disimpan.');
   menyimpan.value = false;
   if (!r) return;
   Object.assign(awal, form);
   tersimpan.value = true;
-  smsTerkirim.value = false;
-}
-
-async function sinkronUlang() {
-  if (sinkron.value) return;
-  const ok = await konfirmasi(
-    'Sinkronisasi ulang Dapodik?',
-    'Data pokok (nama, NIP, sekolah) akan ditarik ulang dari Dapodik. Proses ini bisa memakan waktu beberapa saat.',
-    'Sinkronkan'
-  );
-  if (!ok) return;
-  sinkron.value = true;
-  const r = await jalankan('Menyinkronkan data Dapodik...', sinkronUlangDapodik, 'Sinkronisasi Dapodik selesai.');
-  sinkron.value = false;
-  if (r) terakhirSinkron.value = `${formatWaktu(r.waktu)} oleh Anda`;
 }
 
 /** Tombol kembali: tanya dulu jika ada perubahan yang belum disimpan. */
@@ -456,7 +401,7 @@ p {
   font-weight: 600;
 }
 
-/* ---------- Kartu sinkronisasi ---------- */
+/* ---------- Kartu status verifikasi ---------- */
 
 .sync-card {
   display: flex;

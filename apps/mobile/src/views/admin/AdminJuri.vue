@@ -2,24 +2,9 @@
   <ion-page>
     <ion-content :fullscreen="true" class="juri-content">
       <div class="juri">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <div class="topbar__logo"><ion-icon :icon="shieldCheckmarkOutline" /></div>
-            <div class="topbar__text">
-              <h1 class="topbar__title">Kelola Dewan Juri</h1>
-              <p class="topbar__subtitle">Dinas Pendidikan &amp; Kebudayaan Kota Manado</p>
-            </div>
-          </div>
-          <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-              <i class="topbar__dot"></i>
-            </button>
-            <button class="topbar__btn" type="button" aria-label="Akun" @click="bukaMenuAkun">
-              <ion-icon :icon="personCircleOutline" />
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Kelola Dewan Juri" subjudul="Admin SIKARYA • Kota Manado">
+          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Akun" @click="bukaMenuAkun"><ion-icon :icon="personCircleOutline" /></button></template>
+        </AppTopbar>
 
         <div class="body">
           <section class="stats">
@@ -115,6 +100,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { shieldCheckmarkOutline, notificationsOutline, personCircleOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline } from 'ionicons/icons';

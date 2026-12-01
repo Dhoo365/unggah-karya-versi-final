@@ -44,7 +44,7 @@
               <blockquote class="quote">
                 <div class="quote__by">
                   <ion-icon :icon="shieldCheckmarkOutline" />
-                  Verifikator Cabdin Sulut
+                  Admin Dikda Sulut
                 </div>
                 <p>“{{ tiket.pesan }}”</p>
               </blockquote>
@@ -64,7 +64,7 @@
             <div class="panel__head">
               <h2>
                 <ion-icon :icon="idCardOutline" />
-                Data PTK Dapodik
+                Data Identitas Guru
               </h2>
 
               <span class="status status-gray">
@@ -198,7 +198,7 @@
 
             <div class="field">
               <div class="label-row">
-                <label for="catatan">Catatan untuk Verifikator Cabdin Sulut</label>
+                <label for="catatan">Catatan untuk Admin Verifikator</label>
                 <small>Opsional</small>
               </div>
 
@@ -231,7 +231,7 @@
 
             <button type="button" class="link link--center" @click="hubungiHelpdesk">
               <ion-icon :icon="headsetOutline" />
-              Hubungi Helpdesk Cabdin
+              Hubungi Helpdesk Dikda Sulut
             </button>
           </div>
 
@@ -383,7 +383,7 @@ async function kirimUlang() {
 
   const ok = await konfirmasi(
     'Kirim ulang berkas?',
-    `SK pengganti "${berkasBaru.value.name}" akan dikirim ke Verifikator Cabdin Sulut untuk diperiksa ulang.`,
+    `SK pengganti "${berkasBaru.value.name}" akan dikirim ke Admin Dikda Sulut untuk diperiksa ulang.`,
     'Kirim'
   );
   if (!ok) return;

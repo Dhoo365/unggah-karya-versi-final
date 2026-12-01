@@ -5,6 +5,7 @@ import OnboardingPage from '@/views/OnboardingPage.vue';
 import OnBoardingSlide2 from '@/views/OnBoardingSlide2.vue';
 import OnBoardingSlide3 from '../views/OnBoardingSlide3.vue';
 import PilihAkunPage from '../views/PilihAkunPage.vue';
+import PilihLoginPage from '../views/PilihLoginPage.vue';
 
 // Halaman admin
 import AdminLogin from '../views/admin/AdminLogin.vue';
@@ -64,6 +65,7 @@ import LoginPimpinan from '../views/Pimpinan/LoginPimpinan.vue';
 
 // Halaman contoh (tersambung ke backend)
 import HomePage from '@/views/HomePage.vue';
+import NotifikasiPage from '@/views/NotifikasiPage.vue';
 import LoginJuri from '../views/juri/LoginJuri.vue';
 import JuriLupaSandi from '../views/juri/JuriLupaSandi.vue';
 
@@ -87,6 +89,11 @@ const routes = [
     component: OnBoardingSlide3
   },
   {
+    path: '/pilihlogin',
+    name: 'PilihLoginPage',
+    component: PilihLoginPage
+  },
+  {
     path: '/pilihakun',
     name: 'PilihAkunPage',
     component: PilihAkunPage
@@ -97,6 +104,11 @@ const routes = [
     path: '/adminlogin',
     name: 'AdminLogin',
     component: AdminLogin
+  },
+  {
+    path: '/adminprofil',
+    name: 'AdminProfil',
+    component: () => import('../views/admin/AdminProfil.vue')
   },
   {
     path: '/adminverifikasi',
@@ -203,8 +215,8 @@ const routes = [
   component: GuruKataSandi
  },
  {
-  path: '/gurudapodik',
-  name: 'GuruDapodik',
+  path: '/gurukontak',
+  name: 'GuruKontak',
   component: GuruKontakDapodik
  },
  {
@@ -349,6 +361,8 @@ const routes = [
 
   // contoh koneksi ke backend
   { path: '/home', name: 'Home', component: HomePage },
+  // Notifikasi (semua peran)
+  { path: '/notifikasi', name: 'Notifikasi', component: NotifikasiPage },
   { path: '/about', name: 'About', component: () => import('@/views/AboutPage.vue') },
 ];
 

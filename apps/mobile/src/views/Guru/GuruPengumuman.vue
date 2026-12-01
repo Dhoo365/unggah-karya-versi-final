@@ -3,29 +3,9 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali()">
-              <ion-icon :icon="arrowBack" />
-            </button>
-
-            <div class="brand__text">
-              <strong>Pengumuman &amp; Surat Edaran</strong>
-              <span>Portal Resmi Dinas Pendidikan Sulut</span>
-            </div>
-          </div>
-
-          <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Filter" @click="pilihKategori">
-              <ion-icon :icon="optionsOutline" />
-            </button>
-
-            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-              <i class="notification-dot"></i>
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Pengumuman" subjudul="Informasi resmi Dikda Sulut" kembali @kembali="kembali()">
+          <button class="app-topbar__btn" type="button" aria-label="Filter" @click="pilihKategori"><ion-icon :icon="optionsOutline" /></button>
+        </AppTopbar>
 
         <main class="main">
 
@@ -38,10 +18,10 @@
 
             <div class="hero__text">
               <span>KHUSUS GURU PEMBIMBING</span>
-              <h1>Sinkronisasi &amp; Edaran Tahap Provinsi 2026</h1>
+              <h1>Pengumuman Lomba Tingkat Kota Manado</h1>
               <p>
-                Pastikan seluruh data portofolio siswa terbimbing telah tervalidasi
-                sebelum batas kurasi wilayah.
+                Edaran, jadwal, dan hasil lomba yang diterbitkan Admin Dikda Sulut tampil di sini
+                secara otomatis.
               </p>
             </div>
           </section>
@@ -63,104 +43,56 @@
 
           <section class="news-list">
 
+            <template v-if="memuat">
+              <div v-for="n in 3" :key="n" class="news-card sk-memuat" style="height: 120px"></div>
+            </template>
+
             <article
-              v-for="item in tampil"
+              v-for="(item, i) in tampil"
+              v-else
               :key="item.id"
               class="news-card"
-              :class="{ 'news-card--pinned': item.tersemat }"
+              :class="{ 'news-card--pinned': i === 0 && kategori === 'semua' }"
             >
-
               <div class="news-head">
-                <span class="status" :class="'status-' + item.tone">
-                  <ion-icon v-if="item.badgeIcon" :icon="item.badgeIcon" />
-                  {{ item.badge }}
+                <span class="status" :class="baru(item.waktu) ? 'status-info' : 'status-muted'">
+                  <ion-icon :icon="baru(item.waktu) ? pin : megaphoneOutline" />
+                  {{ baru(item.waktu) ? 'Terbaru' : 'Pengumuman' }}
                 </span>
-
-                <time>{{ item.tanggal }}</time>
+                <time>{{ fmtTanggal(item.waktu) }}</time>
               </div>
-
-              <p v-if="item.nomor" class="news-number">
-                <ion-icon :icon="businessOutline" />
-                {{ item.nomor }}
-              </p>
 
               <h3>{{ item.judul }}</h3>
 
-              <p v-if="item.instansi" class="news-org">
+              <p class="news-org">
                 <ion-icon :icon="businessOutline" />
-                {{ item.instansi }}
+                Admin Dikda Sulut
               </p>
 
-              <!-- Isi: kotak sorotan (edaran) -->
-              <div v-if="item.sorotan" class="highlight">
-                {{ item.sorotan.awal }}
-                <strong>{{ item.sorotan.merah }}</strong>.
-              </div>
+              <p v-if="item.isi" class="news-desc">{{ item.isi }}</p>
 
-              <!-- Isi: paragraf biasa -->
-              <p v-else class="news-desc">{{ item.isi }}</p>
-
-              <!-- Berkas -->
-              <div v-if="item.berkas" class="file">
+              <div v-if="item.lampiran" class="file">
                 <span class="file__pdf">PDF</span>
-
                 <div class="file__text">
-                  <strong>{{ item.berkas.nama }}</strong>
-                  <small>Dokumen Resmi • {{ item.berkas.ukuran }}</small>
+                  <strong>{{ item.namaLampiran || 'Lampiran pengumuman' }}</strong>
+                  <small>Lampiran resmi</small>
                 </div>
-
-                <button type="button" class="btn-validate" @click="unduh(item)">
+                <button type="button" class="btn-validate" @click="bukaUrl(item.lampiran)">
                   <ion-icon :icon="downloadOutline" />
                   Unduh
                 </button>
               </div>
 
-              <!-- Tombol -->
-              <button
-                v-if="item.tipe === 'wajib'"
-                type="button"
-                class="btn-soft"
-                @click="lihatFormat(item)"
-              >
-                <ion-icon :icon="documentTextOutline" />
-                Lihat Format &amp; Template
-              </button>
-
-              <div v-if="item.tipe === 'teknis'" class="actions">
-                <button type="button" class="btn-teal" @click="bukaZoom(item)">
+              <div v-if="item.tautanRapat" class="actions">
+                <button type="button" class="btn-teal" @click="bukaUrl(item.tautanRapat)">
                   <ion-icon :icon="videocamOutline" />
-                  Tautan Zoom
-                </button>
-
-                <button type="button" class="btn-outline" @click="notulensi(item)">
-                  <ion-icon :icon="bookOutline" />
-                  Notulensi
+                  Buka Tautan Rapat
                 </button>
               </div>
-
-              <div v-if="item.tipe === 'hasil'" class="news-foot">
-                <div class="avatars">
-                  <span
-                    v-for="(a, i) in item.avatar"
-                    :key="a.i"
-                    class="avatar"
-                    :class="'avatar-' + a.tone"
-                    :style="{ zIndex: 3 - Number(i) }"
-                  >{{ a.i }}</span>
-
-                  <small>{{ item.wilayah }}</small>
-                </div>
-
-                <button type="button" class="link" @click="bukaDaftar(item)">
-                  Buka Daftar
-                  <ion-icon :icon="chevronForward" />
-                </button>
-              </div>
-
             </article>
 
-            <p v-if="!tampil.length" class="empty">
-              Belum ada pengumuman pada kategori ini.
+            <p v-if="!memuat && !tampil.length" class="empty">
+              {{ semua.length ? 'Belum ada pengumuman pada kategori ini.' : 'Belum ada pengumuman yang diterbitkan admin.' }}
             </p>
 
           </section>
@@ -175,164 +107,71 @@
 
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 
-import { computed, ref } from 'vue';
-
+import { computed, onMounted, ref } from 'vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
-  IonPage,
-  IonContent,
-  IonIcon
-} from '@ionic/vue';
-
-import {
-  arrowBack,
   optionsOutline,
-  notificationsOutline,
   schoolOutline,
   megaphoneOutline,
   checkmark,
-  newspaperOutline,
   calendarOutline,
   businessOutline,
   pin,
-  alertCircle,
-  documentTextOutline,
   downloadOutline,
   videocamOutline,
-  bookOutline,
-  trophyOutline,
-  chevronForward,
-  constructOutline,
-  ribbonOutline
+  documentAttachOutline,
 } from 'ionicons/icons';
 
-// Sesuaikan path dengan lokasi GuruTabBar di proyek Anda
 import GuruTabbar from './GuruTabbar.vue';
-
 import { useGuruAksi } from '../../composables/useGuruAksi';
-import { ambilUrlDokumen, ambilTautanZoom } from '../../services/guruService';
+import { ambilPengumumanGuru, type PengumumanGuru } from '../../services/guruService';
+import { PesanError } from '../../lib/supabase';
+import { fmtTanggal } from '../../lib/tanggal';
 
-const { kembali, bukaNotifikasi, pilihMenu, jalankan, bukaUrl } = useGuruAksi();
+const { kembali, pilihMenu, bukaUrl, toast } = useGuruAksi();
 
 const kategori = ref('semua');
-
 const kategoriList = [
   { key: 'semua', label: 'Semua', icon: checkmark },
-  { key: 'edaran', label: 'Edaran Resmi', icon: newspaperOutline },
-  { key: 'jadwal', label: 'Jadwal Seleksi', icon: calendarOutline },
-  { key: 'teknis', label: 'Update Teknis', icon: constructOutline },
-  { key: 'hasil', label: 'Hasil Kurasi', icon: ribbonOutline }
+  { key: 'baru', label: '7 Hari Terakhir', icon: calendarOutline },
+  { key: 'lampiran', label: 'Ada Lampiran', icon: documentAttachOutline },
+  { key: 'rapat', label: 'Rapat Daring', icon: videocamOutline },
 ];
 
-const pengumuman = [
+const semua = ref<PengumumanGuru[]>([]);
+const memuat = ref(true);
 
-  {
-    id: 1,
-    tipe: 'edaran',
-    kategori: ['edaran', 'jadwal'],
-    tersemat: true,
-    tone: 'info',
-    badge: 'Tersemat',
-    badgeIcon: pin,
-    tanggal: '12 Juni 2026',
-    nomor: 'Surat Edaran No: 420/DISDIK/VI/2026',
-    judul: 'Jadwal Verifikasi & Batas Pengunggahan Karya FLS2N dan LKS Tahun 2026',
-    instansi: 'Cabang Dinas Pendidikan Manado-Tomohon',
-    sorotan: {
-      awal:
-        'Diberitahukan kepada seluruh Kepala Satuan Pendidikan dan Guru Pembimbing bahwa sinkronisasi data Dapodik untuk kepesertaan ditutup pada',
-      merah: '30 Juni 2026 pukul 23.59 WITA'
-    },
-    berkas: { nama: 'Surat_Edaran_Kadis_Sulut.pdf', ukuran: '1.2 MB' }
-  },
+const baru = (iso: string) => Date.now() - new Date(iso).getTime() < 7 * 24 * 3600 * 1000;
 
-  {
-    id: 2,
-    tipe: 'wajib',
-    kategori: ['edaran'],
-    tone: 'danger',
-    badge: 'Wajib Dibaca Pembimbing',
-    badgeIcon: alertCircle,
-    tanggal: '10 Juni 2026',
-    judul: 'Panduan Penulisan Sinopsis & Surat Pernyataan Orisinalitas Bermeterai',
-    isi:
-      'Seluruh naskah sinopsis karya wajib memuat lembar pengesahan berstempel basah sekolah asal dan meterai Rp10.000 sesuai format baku Dispen Dikda Sulut.'
-  },
-
-  {
-    id: 3,
-    tipe: 'teknis',
-    kategori: ['teknis'],
-    tone: 'muted',
-    badge: 'Update Teknis',
-    badgeIcon: videocamOutline,
-    tanggal: '8 Juni 2026',
-    judul: 'Sosialisasi Daring Pembimbingan Teknis Juri & Kurator Tingkat Provinsi',
-    isi:
-      'Penyelarasan rubrik penilaian 5 cabang lomba vokasi dan seni budaya dengan dewan kurator akademisi Sulut.'
-  },
-
-  {
-    id: 4,
-    tipe: 'hasil',
-    kategori: ['hasil'],
-    tone: 'gold',
-    badge: 'Hasil Kurasi Tahap 1',
-    badgeIcon: trophyOutline,
-    tanggal: '1 Juni 2026',
-    judul: 'Daftar Nominasi Awal Karya Unggulan SMP/SMA Se-Sulawesi Utara',
-    isi:
-      'Rangkuman 120 karya inovasi dan kriya seni terbaik yang lolos ke tahap pembimbingan intensif dewan juri daerah.',
-    avatar: [
-      { i: 'MN', tone: 'blue' },
-      { i: 'TM', tone: 'yellow' },
-      { i: 'BT', tone: 'purple' }
-    ],
-    wilayah: '15 Kab/Kota'
+const tampil = computed(() => {
+  switch (kategori.value) {
+    case 'baru': return semua.value.filter((p) => baru(p.waktu));
+    case 'lampiran': return semua.value.filter((p) => p.lampiran);
+    case 'rapat': return semua.value.filter((p) => p.tautanRapat);
+    default: return semua.value;
   }
+});
 
-] as any[];
+async function muat() {
+  try {
+    semua.value = await ambilPengumumanGuru();
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat pengumuman.', 'danger');
+  } finally {
+    memuat.value = false;
+  }
+}
 
-const tampil = computed(() =>
-  kategori.value === 'semua'
-    ? pengumuman
-    : pengumuman.filter((p) => p.kategori.includes(kategori.value))
-);
+onMounted(muat);
+// Halaman disimpan Ionic: muat ulang setiap kali dibuka agar pengumuman baru langsung tampil.
+onIonViewWillEnter(() => { if (!memuat.value) muat(); });
 
 async function pilihKategori() {
-  const p = await pilihMenu(
-    'Tampilkan Pengumuman',
-    kategoriList.map((k) => ({ text: k.label, value: k.key }))
-  );
+  const p = await pilihMenu('Tampilkan Pengumuman', kategoriList.map((k) => ({ text: k.label, value: k.key })));
   if (p) kategori.value = p;
 }
-
-/** Ambil URL dari server lalu buka. */
-async function bukaDokumen(pesan: string, ambil: () => Promise<string>) {
-  const url = await jalankan(pesan, ambil);
-  if (url) bukaUrl(url);
-}
-
-function unduh(item: any) {
-  bukaDokumen('Menyiapkan surat edaran...', () => ambilUrlDokumen('edaran', item.id));
-}
-
-function lihatFormat(item: any) {
-  bukaDokumen('Membuka format & template...', () => ambilUrlDokumen('format', item.id));
-}
-
-function bukaZoom(item: any) {
-  bukaDokumen('Membuka tautan Zoom...', () => ambilTautanZoom(item.id));
-}
-
-function notulensi(item: any) {
-  bukaDokumen('Membuka notulensi...', () => ambilUrlDokumen('notulensi', item.id));
-}
-
-function bukaDaftar(item: any) {
-  bukaDokumen('Membuka daftar nominasi...', () => ambilUrlDokumen('nominasi', item.id));
-}
-
 </script>
 
 

@@ -32,15 +32,15 @@
             <h1>Pendaftaran Akun Guru Pembimbing</h1>
 
             <p>
-              Validasi NUPTK / NIK terintegrasi langsung dengan database GTK Dapodik
-              Kemendikbudristek &amp; Cabang Dinas Pendidikan Provinsi Sulawesi Utara.
+              Data NUPTK, NIK, dan SK Penugasan Anda akan diperiksa dan disetujui oleh
+              Admin Dikda Sulut sebelum akun dapat digunakan.
             </p>
 
             <div class="note">
               <ion-icon :icon="informationCircleOutline" />
               <p>
-                Pastikan NUPTK atau PegID Anda terdaftar aktif di pangkalan data Dapodik sekolah
-                binaan.
+                Pastikan NUPTK / PegID dan SK Penugasan yang diunggah sesuai dengan data
+                resmi sekolah binaan Anda.
               </p>
             </div>
           </section>
@@ -54,7 +54,7 @@
               <div class="field">
                 <div class="label-row">
                   <label for="nuptk">NUPTK / PegID (16 Digit) <b>*</b></label>
-                  <small>Wajib Dapodik</small>
+                  <small>Wajib</small>
                 </div>
 
                 <div class="input input--action" :class="{ 'input--error': tampilError('nuptk') }">
@@ -70,16 +70,10 @@
                     @blur="touched.nuptk = true"
                   />
 
-                  <button
-                    type="button"
-                    class="btn-inline"
-                    :class="{ 'btn-inline--ok': nuptkValid }"
-                    :disabled="!/^\d{16}$/.test(form.nuptk) || memvalidasi"
-                    @click="validasiDapodik"
-                  >
+                  <span class="btn-inline" :class="{ 'btn-inline--ok': nuptkValid }" aria-live="polite">
                     <ion-icon :icon="checkmarkCircleOutline" />
-                    {{ memvalidasi ? 'Memeriksa...' : nuptkValid ? 'Tervalidasi' : 'Validasi Dapodik' }}
-                  </button>
+                    {{ nuptkValid ? 'Format OK' : `${form.nuptk.length}/16` }}
+                  </span>
                 </div>
                 <p v-if="tampilError('nuptk')" class="error" role="alert">{{ tampilError('nuptk') }}</p>
               </div>
@@ -128,28 +122,9 @@
             <section class="panel">
               <h2 class="step"><span>2</span> Data Penugasan &amp; Sekolah</h2>
 
-              <div class="field">
-                <label for="cabang">Cabang Dinas Wilayah (Sulawesi Utara) <b>*</b></label>
-
-                <div class="input" :class="{ 'input--error': tampilError('cabang') }">
-                  <ion-icon :icon="locationOutline" class="input__lead" />
-                  <select
-                    id="cabang"
-                    v-model="form.cabang"
-                    :class="{ 'is-empty': !form.cabang }"
-                    :aria-invalid="!!tampilError('cabang')"
-                    @blur="touched.cabang = true"
-                  >
-                    <option value="" disabled>Pilih Wilayah Cabang Dinas...</option>
-                    <option v-for="c in cabangList" :key="c" :value="c">{{ c }}</option>
-                  </select>
-                  <ion-icon :icon="chevronDownOutline" class="input__trail" />
-                </div>
-                <p v-if="tampilError('cabang')" class="error" role="alert">{{ tampilError('cabang') }}</p>
-              </div>
 
               <div class="field">
-                <label for="sekolah">Asal Satuan Pendidikan (SMA / SMK / SLB) <b>*</b></label>
+                <label for="sekolah">Asal Sekolah (SMA / SMK / SLB di Kota Manado) <b>*</b></label>
 
                 <div class="input" :class="{ 'input--error': tampilError('sekolah') }">
                   <ion-icon :icon="businessOutline" class="input__lead" />
@@ -332,7 +307,7 @@
 
                 <p class="privacy">
                   <ion-icon :icon="shieldCheckmarkOutline" />
-                  Dokumen hanya digunakan untuk akreditasi dewan juri tingkat provinsi.
+                  Dokumen hanya digunakan untuk verifikasi akun guru pembimbing.
                 </p>
               </div>
             </section>
@@ -421,13 +396,12 @@ import {
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { cekNuptkDapodik, daftarAkunGuru } from '../../services/guruService';
-import { ambilDaftarSekolah, CABDIN_LIST, CABDIN_DEFAULT, type SekolahBaku } from '../../services/sekolahService';
+import { daftarAkunGuru } from '../../services/guruService';
+import { ambilDaftarSekolah, CABDIN_DEFAULT, type SekolahBaku } from '../../services/sekolahService';
 
 const { kembali, buka, bukaBantuan, konfirmasi, jalankan, toast } = useGuruAksi();
 
-// Daftar Cabang Dinas dipusatkan di sekolahService (saat ini hanya Kota Manado).
-const cabangList = CABDIN_LIST;
+// Wilayah layanan hanya Kota Manado: nilai cabdin dikirim otomatis (CABDIN_DEFAULT).
 
 const form = reactive({
   nuptk: '',
@@ -457,13 +431,8 @@ const touched = reactive<Record<string, boolean>>({});
 const dicoba = ref(false);
 const terkirim = ref(false);
 const mengirim = ref(false);
-const memvalidasi = ref(false);
-const nuptkValid = ref(false);
-
-// Status "Tervalidasi" hilang jika NUPTK diubah
-watch(() => form.nuptk, () => {
-  nuptkValid.value = false;
-});
+/** Hanya cek format: aplikasi tidak terhubung ke Dapodik, keaslian data diverifikasi admin Dinas. */
+const nuptkValid = computed(() => /^\d{16}$/.test(form.nuptk));
 
 /* Hanya angka untuk NUPTK, NIK, dan WhatsApp */
 function hanyaAngka(key: 'nuptk' | 'nik' | 'wa', maks: number) {
@@ -529,7 +498,6 @@ const errors = computed<Record<string, string>>(() => ({
   nuptk: /^\d{16}$/.test(form.nuptk) ? '' : 'NUPTK / PegID harus 16 digit angka.',
   nik: /^\d{16}$/.test(form.nik) ? '' : 'NIK harus 16 digit angka.',
   nama: form.nama.length >= 3 ? '' : 'Nama lengkap & gelar wajib diisi.',
-  cabang: form.cabang ? '' : 'Pilih wilayah Cabang Dinas.',
   sekolah: form.idSekolah ? '' : 'Pilih satuan pendidikan dari daftar.',
   mapel: form.mapel.length >= 2 ? '' : 'Mata pelajaran / bidang binaan wajib diisi.',
   wa: /^8\d{8,11}$/.test(form.wa) ? '' : 'Masukkan nomor tanpa 0 di depan, contoh: 812 3456 7890.',
@@ -550,25 +518,6 @@ function tampilError(key: string) {
 const valid = computed(() => Object.values(errors.value).every((e) => !e));
 
 /* Aksi */
-async function validasiDapodik() {
-  if (memvalidasi.value) return;
-  memvalidasi.value = true;
-  const data = await jalankan('Memeriksa NUPTK di Dapodik...', () => cekNuptkDapodik(form.nuptk));
-  memvalidasi.value = false;
-
-  if (!data) {
-    nuptkValid.value = false;
-    toast('NUPTK tidak ditemukan di Dapodik. Periksa kembali atau hubungi operator sekolah.', 'danger');
-    return;
-  }
-
-  nuptkValid.value = true;
-  // Isi otomatis jika kolom masih kosong
-  if (!form.nama) form.nama = data.nama;
-  if (!form.idSekolah) form.idSekolah = sekolahList.value.find((s) => s.nama === data.sekolah)?.id ?? 0;
-  toast(data.nama ? `NUPTK terdaftar atas nama ${data.nama}.` : 'Format NUPTK valid.', 'success');
-}
-
 async function kirim() {
   dicoba.value = true;
   terkirim.value = false;
@@ -587,7 +536,7 @@ async function kirim() {
 
   const ok = await konfirmasi(
     'Kirim pendaftaran?',
-    `Data ${form.nama} akan dikirim ke Tim Verifikator Cabang Dinas untuk diperiksa (estimasi 1–2 hari kerja).`,
+    `Data ${form.nama} akan dikirim ke Admin Dikda Sulut untuk diperiksa (estimasi 1–2 hari kerja).`,
     'Kirim'
   );
   if (!ok) return;

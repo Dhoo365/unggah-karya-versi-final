@@ -10,12 +10,7 @@
         <!-- Header (logo sama dengan slide 1) -->
         <header class="bar rise" style="--i: 0">
           <div class="brand">
-            <svg class="brand__logo" viewBox="0 0 40 40" aria-hidden="true">
-              <path d="M6 36 L20 8 L26 20 L18 36 Z" fill="#1d4f9c" />
-              <path d="M18 36 L26 20 L34 36 Z" fill="#2f7be0" />
-              <path d="M22 6 L32 4 L28 14 Z" fill="#f5b800" />
-              <circle cx="30" cy="22" r="3" fill="#f5b800" />
-            </svg>
+            <LogoSikarya class="brand__logo" />
             <div class="brand__text">
               <strong>SIKARYA</strong>
               <span>Dikda Sulut</span>
@@ -39,13 +34,13 @@
             </span>
             <span class="chip chip--ssl" style="--d: 3">
               <ion-icon :icon="lockClosedOutline" />
-              <small>Enkripsi<br />SSL</small>
+              <small>Berkas<br />Privat</small>
             </span>
           </div>
 
           <div class="upload">
             <div class="upload__row">
-              <span><ion-icon :icon="cloudUploadOutline" /> Mengunggah berkas</span>
+              <span><ion-icon :icon="cloudUploadOutline" /> Karya terkirim • menunggu validasi</span>
               <b>100%</b>
             </div>
             <div class="upload__track"><i class="upload__bar"></i></div>
@@ -54,10 +49,10 @@
           <div class="teacher">
             <div class="teacher__avatar"><ion-icon :icon="bookOutline" /></div>
             <div class="teacher__info">
-              <strong>Drs. Mott Versteppen, S.T</strong>
-              <span>Guru Pembimbing • SMAIN 7</span>
+              <strong>Guru Pembimbing Sekolah</strong>
+              <span>Verifikasi akun & dampingi karya</span>
             </div>
-            <span class="teacher__badge"><i></i>NUPTK Sah</span>
+            <span class="teacher__badge"><i></i>Terverifikasi</span>
           </div>
         </section>
 
@@ -65,15 +60,15 @@
         <section class="copy rise" style="--i: 2">
           <span class="step">
             <ion-icon :icon="checkmarkCircle" />
-            Langkah {{ current }} dari {{ total }} • Kurasi &amp; Validasi
+            Langkah {{ current }} dari {{ total }} • Unggah &amp; Validasi
           </span>
           <h1 class="copy__title">
-            Unggah Karya Praktis
-            <span>Bersama Pembimbing</span>
+            Unggah Karya Mudah
+            <span>Didampingi Guru</span>
           </h1>
           <p class="copy__desc">
-            Kirim video sinopsis, naskah inovasi, dan portofolio dengan supervisi guru Anda. Berkas otomatis
-            terverifikasi sebelum masuk ke meja dewan juri Dikda Sulut.
+            Kirim karya berupa video, poster, atau berkas pendukung sebelum tenggat. Admin memeriksa kelengkapan berkas
+            sebelum karya masuk ke meja dewan juri.
           </p>
         </section>
 
@@ -82,16 +77,16 @@
           <div class="feature rise" style="--i: 3">
             <span class="feature__icon"><ion-icon :icon="shieldCheckmarkOutline" /></span>
             <div class="feature__text">
-              <strong>Validasi Otomatis Pra-Submit</strong>
-              <span>Mencegah kesalahan format berkas, kuota file, atau legalitas yang tidak lengkap.</span>
+              <strong>Status Validasi yang Jelas</strong>
+              <span>Valid, perlu revisi, atau ditolak — lengkap dengan catatan perbaikan dari admin.</span>
             </div>
           </div>
 
           <div class="feature rise" style="--i: 4">
             <span class="feature__icon"><ion-icon :icon="notificationsOutline" /></span>
             <div class="feature__text">
-              <strong>Status &amp; Catatan Revisi Real-Time</strong>
-              <span>Dapatkan arahan perbaikan langsung dari pembimbing via notifikasi sistem.</span>
+              <strong>Notifikasi Langsung</strong>
+              <span>Kabar akun, validasi karya, dan hasil lomba masuk seketika ke aplikasi.</span>
             </div>
           </div>
         </div>
@@ -145,13 +140,14 @@ import {
   arrowBackOutline,
 } from 'ionicons/icons';
 import { useOnboarding } from '../composables/useOnboarding';
+import LogoSikarya from '../components/LogoSikarya.vue';
 
 const { total, current, next, prev, skip, goTo, onTouchStart, onTouchEnd } = useOnboarding(2);
 
 const fileChips = [
-  { ext: 'MP4', label: 'Video', tone: 'blue' },
-  { ext: 'PDF', label: 'Naskah', tone: 'blue' },
-  { ext: 'ZIP', label: 'Data', tone: 'grey' },
+  { ext: 'VIDEO', label: 'Tautan', tone: 'blue' },
+  { ext: 'JPG', label: 'Poster', tone: 'blue' },
+  { ext: 'PDF', label: 'Pendukung', tone: 'grey' },
 ];
 
 const entered = ref(false);

@@ -8,7 +8,7 @@ import { keluarAdmin } from '../services/adminService';
  */
 export const ADMIN_ROUTES = {
   login: '/adminlogin',
-  portal: '/pilihakun', // portal siswa & guru
+  portal: '/pilihlogin', // pilih peran untuk masuk
   dashboard: '/beranda',
   verifikasi: '/adminverifikasi',
   lomba: '/admin/lomba',
@@ -17,8 +17,9 @@ export const ADMIN_ROUTES = {
   peserta: '/peserta',
   talenta: '/talenta',
   laporan: '/admin/laporan',
-  pengaturan: '/admin/pengaturan',
-  notifikasi: '/admin/notifikasi',
+  pengaturan: '/adminprofil',
+  profil: '/adminprofil',
+  notifikasi: '/notifikasi',
 };
 
 /**
@@ -35,7 +36,7 @@ export function useAdminAksi() {
   }
 
   function bukaNotifikasi() {
-    g.buka(ADMIN_ROUTES.notifikasi, 'Halaman notifikasi');
+    g.buka('/notifikasi', 'Halaman notifikasi');
   }
 
   async function keluar() {
@@ -53,11 +54,11 @@ export function useAdminAksi() {
   /** Menu akun di pojok kanan atas. */
   async function bukaMenuAkun() {
     const p = await g.pilihMenu('Akun Administrator', [
-      { text: 'Pengaturan Akun Dinas', value: 'pengaturan' },
+      { text: 'Profil & Keamanan Akun', value: 'pengaturan' },
       { text: 'Pusat Bantuan', value: 'bantuan' },
       { text: 'Keluar Portal Admin', value: 'keluar', danger: true },
     ]);
-    if (p === 'pengaturan') g.buka(ADMIN_ROUTES.pengaturan, 'Pengaturan akun');
+    if (p === 'pengaturan') g.buka(ADMIN_ROUTES.profil, 'Profil admin');
     else if (p === 'bantuan') g.bukaBantuan();
     else if (p === 'keluar') keluar();
   }

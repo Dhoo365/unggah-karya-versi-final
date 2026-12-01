@@ -11,7 +11,7 @@
 
             <div class="brand__text">
               <strong>Unggah Karya Siswa</strong>
-              <span>{{ akun?.sekolah || 'Sekolah Anda' }} <i class="sep"></i> {{ akun?.cabdin || 'Cabdin Kota Manado' }}</span>
+              <span>{{ akun?.sekolah || 'Sekolah Anda' }} <i class="sep"></i> Kota Manado</span>
             </div>
           </div>
 
@@ -295,7 +295,7 @@
               <span class="check__box"><ion-icon :icon="checkmark" /></span>
               <span class="check__text">
                 Data identitas siswa (Nama, NISN, Jenjang) dan kelengkapan berkas telah
-                diverifikasi sinkron dengan database resmi Dapodik Dinas Pendidikan Daerah.
+                saya periksa dan sesuai dengan data resmi sekolah.
               </span>
             </label>
             <p v-if="show('sinkron')" class="error" role="alert">{{ show('sinkron') }}</p>

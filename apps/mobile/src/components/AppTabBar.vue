@@ -31,7 +31,8 @@
         @click="pindah(t, i)"
       >
         <span class="tabbar__ikon">
-          <ion-icon :icon="i === indeks ? t.iconActive ?? t.icon : t.icon" />
+          <IkonTab v-if="t.svg" :nama="t.svg" :aktif="i === indeks" />
+          <ion-icon v-else :icon="i === indeks ? t.iconActive ?? t.icon : t.icon" />
           <i v-if="t.badge" class="tabbar__badge">{{ typeof t.badge === 'number' ? (t.badge > 99 ? '99+' : t.badge) : '' }}</i>
         </span>
         <small class="tabbar__label">{{ t.label }}</small>
@@ -51,12 +52,15 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { IonFooter, IonIcon, useIonRouter } from '@ionic/vue';
 import { transisiTab } from '../composables/transisiHalaman';
+import IkonTab, { type NamaIkonTab } from './IkonTab.vue';
 
 export interface TabItem {
   label: string;
   to: string;
   icon: string;
   iconActive?: string;
+  /** Ikon SVG duotone khusus (dipakai bila ada; `icon` jadi cadangan). */
+  svg?: NamaIkonTab;
   /** Halaman lain yang juga menandai tab ini aktif. */
   juga?: string[];
   /** Titik (true) atau angka notifikasi. */
@@ -216,7 +220,7 @@ function pindah(t: TabItem, i: number) {
   max-width: 100%;
   height: 34px;
   border-radius: 999px;
-  font-size: 21px;
+  font-size: 23px;
   transition: color 0.25s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 

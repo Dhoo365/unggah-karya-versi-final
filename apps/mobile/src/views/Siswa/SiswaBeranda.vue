@@ -2,19 +2,9 @@
   <ion-page>
     <ion-content :fullscreen="true" class="lomba-content">
       <div class="lomba">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <button class="topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button>
-            <div class="topbar__text">
-              <h1 class="topbar__title">SIKARYA Dikda Sulut</h1>
-              <p class="topbar__subtitle"><i class="topbar__dot"></i> Pemerintah Provinsi Sulawesi Utara</p>
-            </div>
-          </div>
-          <button class="topbar__btn topbar__btn--notif" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-            <ion-icon :icon="notificationsOutline" />
-            <i class="topbar__badge"></i>
-          </button>
-        </header>
+        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Siswa • Kota Manado">
+          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button></template>
+        </AppTopbar>
 
         <div class="body">
           <!-- Sapaan & ringkasan karya milik siswa -->
@@ -269,11 +259,11 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, IonModal, useIonRouter, onIonViewWillEnter } from '@ionic/vue';
 import {
   menuOutline,
-  notificationsOutline,
   ribbonOutline,
   checkmarkOutline,
   checkmarkCircleOutline,
@@ -304,7 +294,7 @@ import SiswaTabbar from './SiswaTabbar.vue';
 import { fmtTanggal, periodePendaftaran, belumDibuka } from '../../lib/tanggal';
 
 const ionRouter = useIonRouter();
-const { bukaMenu, bukaNotifikasi, bukaBantuan, bukaUrl, jalankan, pilihMenu, info } = useSiswaAksi();
+const { bukaMenu, bukaBantuan, bukaUrl, jalankan, pilihMenu, info } = useSiswaAksi();
 
 const tahun = new Date().getFullYear();
 
@@ -491,7 +481,7 @@ function jadwalLomba(l: Lomba) {
 function syaratLomba(l: Lomba): string[] {
   const d = l.data;
   return [
-    `Siswa aktif jenjang ${d.jenjang.length ? d.jenjang.join(', ') : 'SMA/SMK/SLB/MA'} di Sulawesi Utara.`,
+    `Siswa aktif jenjang ${d.jenjang.length ? d.jenjang.join(', ') : 'SMA/SMK/SLB/MA'} di Kota Manado.`,
     'Akun SIKARYA sudah diverifikasi guru (status aktif) dan NISN terdaftar di Dapodik.',
     'Didampingi guru pembimbing dari sekolah asal.',
     d.kuotaMaks ? `Maksimal ${d.kuotaMaks} peserta per sekolah untuk setiap bidang.` : 'Tidak ada batas jumlah peserta per sekolah.',
@@ -519,7 +509,7 @@ async function unduhJuknis(idLomba?: number) {
 function lihatSyarat() {
   info(
     'Syarat Peserta',
-    'Siswa aktif SMA/SMK/SLB/MA di Sulawesi Utara, NISN terdaftar di Dapodik, mendapat rekomendasi sekolah, dan didampingi guru pembimbing resmi. Persyaratan tiap lomba dapat dilihat dengan mengetuk kartu lomba.',
+    'Siswa aktif SMA/SMK/SLB/MA di Kota Manado, NISN terdaftar di Dapodik, mendapat rekomendasi sekolah, dan didampingi guru pembimbing resmi. Persyaratan tiap lomba dapat dilihat dengan mengetuk kartu lomba.',
   );
 }
 

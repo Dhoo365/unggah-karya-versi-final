@@ -8,9 +8,7 @@
             <ion-icon :icon="arrowBackOutline" />
           </button>
 
-          <div class="brand-badge" aria-hidden="true">
-            <ion-icon :icon="shieldCheckmarkOutline" />
-          </div>
+          <div class="brand-badge logo-wadah" aria-hidden="true"><LogoSikarya varian="ubin" ukuran="100%" /></div>
 
           <div class="topbar__text">
             <span>SIKARYA SULUT</span>
@@ -61,13 +59,13 @@
             </div>
             <div class="zone-banner__body">
               <div class="zone-banner__top">
-                <strong>DISDIKBUD KOTA MANADO</strong>
+                <strong>DIKDA SULUT • KOTA MANADO</strong>
                 <span class="zone-banner__dot"></span>
                 <span>Zona Resmi</span>
               </div>
               <p>
-                Khusus Tim Pengelola Lomba, Verifikator Dapodik, dan Admin Cabang Dinas Pendidikan
-                Sulawesi Utara.
+                Khusus Tim Pengelola Lomba dan Verifikator Data Peserta
+                Dikda Sulut.
               </p>
             </div>
           </section>
@@ -133,13 +131,10 @@
                 <ion-icon :icon="businessOutline" class="input-box__leading" />
                 <select id="unit" v-model="form.unit" class="select-control">
                   <option value="disdikbud-manado-pembinaan">
-                    Disdikbud Kota Manado - Seksi Pembinaa
+                    Dikda Sulut - Seksi Pembinaa
                   </option>
                   <option value="disdikbud-manado-dapodik">
-                    Disdikbud Kota Manado - Verifikator Dapodik
-                  </option>
-                  <option value="cabdin-sulut-manado">
-                    Cabang Dinas Pendidikan Sulut - Wilayah Manado
+                    Dikda Sulut - Verifikator Data Peserta
                   </option>
                   <option value="tim-lomba-sikarya">
                     Tim Pengelola Lomba SIKARYA Sulut
@@ -172,12 +167,6 @@
                 :class="{ spin: loading }"
               />
             </button>
-
-            <!-- SSO Button -->
-            <button class="sso-btn" type="button" :disabled="loading" @click="loginWithSso">
-              <ion-icon :icon="gitNetworkOutline" />
-              <span>Masuk via SSO ASN Digital Sulut</span>
-            </button>
           </form>
 
           <!-- Security Audit Alert -->
@@ -189,7 +178,7 @@
             <p class="audit-alert__text">
               Setiap aktivitas login, perubahan data peserta, dan verifikasi berkas dicatat secara
               otomatis dalam log sistem
-              <span class="audit-alert__link" @click="openAuditInfo">Disdikbud Sulut.</span>
+              <span class="audit-alert__link" @click="openAuditInfo">Dikda Sulut.</span>
             </p>
 
             <!-- Floating Toast Overlay mirip gambar -->
@@ -244,7 +233,6 @@ import {
   cloudUploadOutline,
   eyeOffOutline,
   eyeOutline,
-  gitNetworkOutline,
   hammerOutline,
   headsetOutline,
   idCardOutline,
@@ -256,8 +244,9 @@ import {
   syncOutline,
 } from 'ionicons/icons';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
-import { loginAdmin, ambilUrlSso, kirimResetSandiAdmin, aturSandiBaru, ambilAkunAdmin } from '../../services/adminService';
+import { loginAdmin, kirimResetSandiAdmin, aturSandiBaru, ambilAkunAdmin } from '../../services/adminService';
 import { PesanError, perluAturSandi, selesaiPemulihanSandi, supabase } from '../../lib/supabase';
+import LogoSikarya from '../../components/LogoSikarya.vue';
 
 const ionRouter = useIonRouter();
 const { kembali, info, formAlert, jalankan, toast } = useAdminAksi();
@@ -348,22 +337,6 @@ async function handleLogin() {
   }
 }
 
-async function loginWithSso() {
-  if (loading.value) return;
-  loading.value = true;
-  showToast('Menghubungkan ke SSO ASN Digital Sulut...');
-
-  try {
-    const url = await ambilUrlSso();
-    // Pindah ke halaman login SSO; server mengembalikan pengguna ke aplikasi setelah berhasil.
-    window.location.href = url;
-  } catch (e) {
-    showToast(e instanceof PesanError ? e.message : 'SSO ASN Digital Sulut sedang tidak dapat dihubungi. Coba lagi nanti.');
-  } finally {
-    loading.value = false;
-  }
-}
-
 async function forgotCredential() {
   const d = await formAlert(
     'Lupa Kata Sandi',
@@ -440,7 +413,7 @@ function goBack() {
 
 <style scoped>
 .adm-content {
-  --background: #f8faff;
+  --background: #f7f9fb;
 }
 
 .adm {
@@ -869,31 +842,6 @@ function goBack() {
   opacity: 0.75;
 }
 
-.sso-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 50px;
-  margin-top: 12px;
-  border: 1px solid #cfe0ff;
-  border-radius: 14px;
-  background: #dce9ff;
-  color: var(--royal-dark);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.sso-btn ion-icon {
-  font-size: 18px;
-  color: var(--royal);
-}
-.sso-btn:active:not(:disabled) {
-  background: #cde0ff;
-}
-
 .spin {
   animation: spin 0.9s linear infinite;
 }
@@ -1033,7 +981,6 @@ function goBack() {
 .avatar-btn:focus-visible,
 .link-btn:focus-visible,
 .cta:focus-visible,
-.sso-btn:focus-visible,
 .portal-switch:focus-visible,
 .toast-bar__close:focus-visible {
   outline: 2px solid var(--royal-mid);

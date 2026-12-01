@@ -47,7 +47,7 @@
 
           <!-- Strip info -->
           <section class="strip">
-            <span class="status status-info">Edisi 2025/2026</span>
+            <span class="status status-info">Edisi 2026/2027</span>
             <strong>Direktori Resmi Sulut</strong>
             <span class="verified">
               <ion-icon :icon="checkmarkCircleOutline" />
@@ -67,7 +67,7 @@
                 <span class="status status-gray">Versi 2.1</span>
               </div>
 
-              <h1>Buku Saku Guru Pembimbing Lomba Siswa 2025/2026</h1>
+              <h1>Buku Saku Guru Pembimbing Lomba Siswa 2026/2027</h1>
 
               <p class="book-desc">
                 Edisi Resmi Dinas Pendidikan Daerah Prov Sulut. Panduan teknis pendampingan
@@ -213,19 +213,19 @@ const dokumen = [
     format: 'PDF',
     fmtTone: 'red',
     fmtIcon: documentsOutline,
-    ukuran: '2.8 MB',
-    judul: 'Juknis FLS2N Jenjang Dikmen & Diksus Sulut 2025',
-    deskripsi: 'Petunjuk pelaksanaan festival dan lomba seni siswa nasional tingkat provinsi.'
+    ukuran: 'Diunggah admin',
+    judul: 'Juknis FLS3N Jenjang Dikmen & Diksus Kota Manado 2026',
+    deskripsi: 'Petunjuk pelaksanaan festival dan lomba seni siswa tingkat Kota Manado.'
   },
   {
     id: 2,
     tone: 'amber',
     icon: clipboardOutline,
     tag: 'Dokumen Wajib',
-    format: 'DOCX/PDF',
+    format: 'PDF',
     fmtTone: 'blue',
     fmtIcon: documentTextOutline,
-    ukuran: '1.1 MB',
+    ukuran: 'Diunggah admin',
     judul: 'Format Pakta Integritas Orisinalitas Karya & Bebas Plagiarisme',
     deskripsi: 'Surat pernyataan bermeterai wajib diunggah bersama berkas karya siswa.'
   },
@@ -237,8 +237,8 @@ const dokumen = [
     format: 'PDF',
     fmtTone: 'red',
     fmtIcon: documentsOutline,
-    ukuran: '3.4 MB',
-    judul: 'Pedoman Penilaian & Rubrik Skor Dewan Juri Provinsi',
+    ukuran: 'Diunggah admin',
+    judul: 'Pedoman Penilaian & Rubrik Skor Dewan Juri',
     deskripsi: 'Kriteria pembobotan teknis, kebaruan ide, dan orisinalitas karya.'
   }
 ];
@@ -281,7 +281,7 @@ async function baca() {
 
 async function unduhBuku() {
   const url = await jalankan('Menyiapkan unduhan...', () => ambilUrlDokumen('buku-saku-guru'));
-  if (url) unduhUrl(url, 'Buku-Saku-Guru-Pembimbing-2025-2026.pdf');
+  if (url) unduhUrl(url, 'Buku-Saku-Guru-Pembimbing-2026-2027.pdf');
 }
 
 async function unduh(d: { id: number; judul: string }) {

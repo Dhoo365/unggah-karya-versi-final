@@ -65,6 +65,15 @@ export const BUCKET_SISWA = 'berkas-siswa';
 /** Error yang pesannya aman & layak ditampilkan langsung ke pengguna. */
 export class PesanError extends Error {}
 
+/**
+ * Relasi hasil embed PostgREST bisa berupa daftar ATAU satu objek (jika ada constraint unik,
+ * mis. Hasil_Lomba.id_keikutsertaan). Selalu jadikan daftar agar aman dipakai .find/.map.
+ */
+export function keDaftar<T>(nilai: T | T[] | null | undefined): T[] {
+  if (Array.isArray(nilai)) return nilai;
+  return nilai == null ? [] : [nilai];
+}
+
 /** Lempar error berbahasa Indonesia jika query Supabase gagal. */
 export function pastikan<T>(hasil: { data: T; error: { message: string } | null }, pesan: string): T {
   if (hasil.error) {

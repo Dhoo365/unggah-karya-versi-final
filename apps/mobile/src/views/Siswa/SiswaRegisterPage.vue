@@ -8,10 +8,10 @@
             <ion-icon :icon="arrowBackOutline" />
           </button>
           <div class="brand">
-            <span class="brand__logo"><ion-icon :icon="schoolOutline" /></span>
+            <span class="brand__logo logo-wadah"><LogoSikarya varian="ubin" ukuran="100%" /></span>
             <div class="brand__text">
               <strong>SIKARYA Dikda Sulut</strong>
-              <span>SULAWESI UTARA</span>
+              <span>KOTA MANADO</span>
             </div>
           </div>
           <button class="icon-btn icon-btn--help" type="button" aria-label="Bantuan" @click="bukaBantuan">
@@ -27,7 +27,7 @@
           </span>
           <h1 class="intro__title">Daftar Akun Siswa Baru</h1>
           <p class="intro__desc">
-            Registrasi peserta lomba talenta &amp; karya seni tingkat SMA/SMK/SLB se-Sulawesi Utara.
+            Registrasi peserta lomba talenta &amp; karya seni tingkat SMA/SMK/SLB se-Kota Manado.
           </p>
         </section>
 
@@ -35,10 +35,10 @@
         <section class="info">
           <span class="info__icon"><ion-icon :icon="informationCircleOutline" /></span>
           <div>
-            <strong>Validasi Data Dapodik</strong>
+            <strong>Verifikasi oleh Guru Pembimbing</strong>
             <p>
-              Pastikan NISN aktif dan terdaftar di Dapodik untuk validasi otomatis delegasi sekolah dan
-              pembuatan nomor peserta kompetisi.
+              Isi data sesuai identitas sekolah Anda. Setelah mendaftar, guru pembimbing di sekolah
+              Anda akan memeriksa dan menyetujui akun sebelum bisa mengikuti lomba.
             </p>
           </div>
         </section>
@@ -48,7 +48,7 @@
           <!-- Identitas -->
           <h2 class="section">
             <ion-icon :icon="idCardOutline" />
-            Identitas Siswa Dapodik
+            Identitas Siswa
           </h2>
 
           <div class="field">
@@ -64,13 +64,13 @@
                 placeholder="10 digit NISN aktif"
                 @input="onNisnInput"
               />
-              <button class="btn-check" :class="{ 'btn-check--ok': dapodikOk }" type="button" :disabled="mengecek" @click="cekDapodik">
+              <span class="btn-check" :class="{ 'btn-check--ok': nisnOk }" aria-live="polite">
                 <ion-icon :icon="checkmarkCircleOutline" />
-                {{ mengecek ? 'Memeriksa...' : dapodikOk ? 'Terverifikasi' : 'Cek Dapodik' }}
-              </button>
+                {{ nisnOk ? 'Format OK' : `${form.nisn.length}/10` }}
+              </span>
             </div>
-            <small class="hint" :class="{ 'hint--ok': dapodikOk }">
-              {{ dapodikOk ? 'NISN ditemukan di Dapodik. Nama dan sekolah terisi otomatis.' : 'Ketik 10 angka NISN Anda lalu klik tombol Cek Dapodik.' }}
+            <small class="hint" :class="{ 'hint--ok': nisnOk }">
+              {{ nisnOk ? 'Format NISN benar. Keaslian data akan diperiksa guru pembimbing.' : 'Ketik 10 angka NISN sesuai kartu pelajar / rapor Anda.' }}
             </small>
           </div>
 
@@ -85,48 +85,16 @@
           <!-- Satuan pendidikan -->
           <h2 class="section">
             <ion-icon :icon="businessOutline" />
-            Satuan Pendidikan &amp; Wilayah
+            Asal Sekolah
           </h2>
 
           <div class="field">
-            <span class="label">Jenjang Pendidikan <i>*</i></span>
-            <div class="levels" role="radiogroup" aria-label="Jenjang Pendidikan">
-              <button
-                v-for="l in levels"
-                :key="l.value"
-                type="button"
-                role="radio"
-                class="level"
-                :class="{ 'level--active': form.jenjang === l.value }"
-                :aria-checked="form.jenjang === l.value"
-                @click="form.jenjang = l.value"
-              >
-                <ion-icon v-if="form.jenjang === l.value" class="level__check" :icon="checkmarkCircleOutline" />
-                <strong>{{ l.value }}</strong>
-                <span>{{ l.label }}</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="field">
-            <label class="label" for="cabdin">Wilayah Cabang Dinas (Cabdin) <i>*</i></label>
-            <div class="input">
-              <ion-icon class="input__icon" :icon="mapOutline" />
-              <select id="cabdin" v-model="form.cabdin" :class="{ 'is-placeholder': !form.cabdin }">
-                <option value="" disabled>Pilih Wilayah Cabang Dinas</option>
-                <option v-for="c in cabdinList" :key="c" :value="c">{{ c }}</option>
-              </select>
-              <ion-icon class="input__chev" :icon="chevronDownOutline" />
-            </div>
-          </div>
-
-          <div class="field">
-            <label class="label" for="sekolah">Asal Sekolah <i>*</i></label>
+            <label class="label" for="sekolah">Asal Sekolah (SMA / SMK / SLB di Kota Manado) <i>*</i></label>
             <div class="input">
               <ion-icon class="input__icon" :icon="libraryOutline" />
               <select id="sekolah" v-model="form.idSekolah" :class="{ 'is-placeholder': !form.idSekolah }">
-                <option :value="0" disabled>{{ sekolahTersedia.length ? 'Pilih sekolah' : 'Belum ada sekolah untuk pilihan ini' }}</option>
-                <option v-for="s in sekolahTersedia" :key="s.id" :value="s.id">{{ s.nama }}</option>
+                <option :value="0" disabled>{{ sekolahList.length ? 'Pilih sekolah' : 'Memuat daftar sekolah...' }}</option>
+                <option v-for="s in sekolahList" :key="s.id" :value="s.id">{{ s.nama }}</option>
               </select>
               <ion-icon class="input__chev" :icon="chevronDownOutline" />
             </div>
@@ -232,7 +200,7 @@
             <a href="#" @click.prevent="kebijakanPrivasi"><ion-icon :icon="shieldCheckmarkOutline" /> Kebijakan Privasi</a>
           </div>
           <p>
-            © 2025 Dinas Pendidikan Daerah Provinsi Sulawesi Utara.<br />
+            © {{ new Date().getFullYear() }} Dinas Pendidikan Daerah Provinsi Sulawesi Utara.<br />
             Sistem Informasi Karya &amp; Talenta Siswa (SIKARYA).
           </p>
         </footer>
@@ -242,7 +210,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch, onMounted } from 'vue';
+import { computed, reactive, ref, onMounted } from 'vue';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
 import {
   arrowBackOutline,
@@ -263,7 +231,6 @@ import {
   libraryOutline,
   lockClosedOutline,
   mailOutline,
-  mapOutline,
   openOutline,
   personAddOutline,
   personOutline,
@@ -273,24 +240,15 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { cekNisnDapodik, daftarSiswa } from '../../services/siswaService';
-import { ambilDaftarSekolah, CABDIN_LIST, CABDIN_DEFAULT, type SekolahBaku } from '../../services/sekolahService';
+import { daftarSiswa } from '../../services/siswaService';
+import { ambilDaftarSekolah, CABDIN_DEFAULT, type SekolahBaku } from '../../services/sekolahService';
+import LogoSikarya from '../../components/LogoSikarya.vue';
 
 const { kembali, buka, ganti, jalankan, toast, info, bukaBantuan, rayakan } = useSiswaAksi();
-
-const levels = [
-  { value: 'SMA', label: 'Menengah Atas' },
-  { value: 'SMK', label: 'Kejuruan' },
-  { value: 'SLB', label: 'Luar Biasa' },
-];
-
-const cabdinList = CABDIN_LIST;
 
 const form = reactive({
   nisn: '',
   nama: '',
-  jenjang: 'SMA',
-  cabdin: CABDIN_DEFAULT as string,
   sekolah: '',
   idSekolah: 0,
   kelas: '',
@@ -301,17 +259,11 @@ const form = reactive({
   agree: false,
 });
 
-/* Daftar sekolah baku: disaring menurut jenjang & Cabdin yang dipilih. */
+/* Daftar sekolah baku (Kota Manado). Jenjang siswa otomatis mengikuti sekolah yang dipilih. */
 const sekolahList = ref<SekolahBaku[]>([]);
-const sekolahTersedia = computed(() =>
-  sekolahList.value.filter(
-    (s) => (!s.jenjang || s.jenjang === form.jenjang) && (!form.cabdin || !s.cabdin || s.cabdin === form.cabdin),
-  ),
-);
-const namaSekolah = computed(() => sekolahList.value.find((s) => s.id === form.idSekolah)?.nama ?? '');
-watch(sekolahTersedia, (daftar) => {
-  if (!daftar.some((s) => s.id === form.idSekolah)) form.idSekolah = 0;
-});
+const sekolahTerpilih = computed(() => sekolahList.value.find((s) => s.id === form.idSekolah));
+const namaSekolah = computed(() => sekolahTerpilih.value?.nama ?? '');
+const jenjangSekolah = computed(() => sekolahTerpilih.value?.jenjang || 'SMA');
 onMounted(async () => {
   try {
     sekolahList.value = await ambilDaftarSekolah();
@@ -322,8 +274,8 @@ onMounted(async () => {
 
 const showPass = ref(false);
 const showConfirm = ref(false);
-const dapodikOk = ref(false);
-const mengecek = ref(false);
+/** Hanya cek format: aplikasi tidak terhubung ke Dapodik, keaslian NISN diverifikasi guru. */
+const nisnOk = computed(() => /^\d{10}$/.test(form.nisn));
 const mengirim = ref(false);
 
 // 0 = kosong, 1 = lemah, 2 = sedang, 3 = kuat
@@ -340,31 +292,11 @@ const strength = computed(() => {
 
 function onNisnInput() {
   form.nisn = form.nisn.replace(/\D/g, '').slice(0, 10);
-  dapodikOk.value = false;
-}
-
-async function cekDapodik() {
-  if (form.nisn.length !== 10) return toast('NISN harus 10 digit angka.', 'danger');
-  mengecek.value = true;
-  const r = await jalankan('Memeriksa NISN di Dapodik...', () => cekNisnDapodik(form.nisn));
-  mengecek.value = false;
-  if (r === null) return;
-  if (!r) {
-    dapodikOk.value = false;
-    return toast('NISN tidak ditemukan di Dapodik. Hubungi operator sekolah.', 'danger');
-  }
-  dapodikOk.value = true;
-  form.nama = r.nama || form.nama;
-  form.kelas = form.kelas || r.kelas;
-  if (levels.some((l) => l.value === r.jenjang)) form.jenjang = r.jenjang;
-  toast('NISN terverifikasi Dapodik.', 'success');
 }
 
 function cekForm(): string {
   if (form.nisn.length !== 10) return 'NISN harus 10 digit angka.';
-  if (!dapodikOk.value) return 'Tekan "Cek Dapodik" untuk memverifikasi NISN terlebih dahulu.';
   if (form.nama.trim().length < 3) return 'Nama lengkap wajib diisi.';
-  if (!form.cabdin) return 'Pilih wilayah Cabang Dinas.';
   if (!form.idSekolah) return 'Pilih asal sekolah dari daftar.';
   if (form.kelas.trim().length < 2) return 'Kelas & jurusan wajib diisi.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return 'Alamat email tidak valid.';
@@ -384,13 +316,13 @@ async function submit() {
   try {
     const r = await jalankan('Mendaftarkan akun...', () =>
       daftarSiswa({
-        nisn: form.nisn, nama: form.nama.trim(), jenjang: form.jenjang, cabdin: form.cabdin,
+        nisn: form.nisn, nama: form.nama.trim(), jenjang: jenjangSekolah.value, cabdin: CABDIN_DEFAULT,
         sekolah: namaSekolah.value, idSekolah: form.idSekolah, kelas: form.kelas.trim(), email: form.email.trim(), wa: form.wa.trim(),
         password: form.password,
       }),
     );
     if (!r) return;
-    // Simpan ringkasan (tanpa kata sandi) untuk halaman verifikasi OTP & status
+    // Simpan ringkasan (tanpa kata sandi) untuk halaman status akun
     try {
       sessionStorage.setItem(
         'sikarya_daftar',
@@ -401,8 +333,8 @@ async function submit() {
     }
     form.password = '';
     form.confirm = '';
-    rayakan('Pendaftaran Terkirim!', 'Masukkan kode OTP yang kami kirim ke email & WhatsApp Anda.');
-    ganti(SISWA_ROUTES.verifikasiOtp);
+    rayakan('Pendaftaran Terkirim!', 'Tinggal menunggu persetujuan guru pembimbing.');
+    ganti(SISWA_ROUTES.statusMenunggu);
   } finally {
     mengirim.value = false;
   }
@@ -411,7 +343,7 @@ async function submit() {
 function kebijakanPrivasi() {
   info(
     'Kebijakan Privasi',
-    'Data siswa hanya digunakan untuk keperluan lomba dan validasi Dapodik oleh Dinas Pendidikan Daerah Provinsi Sulawesi Utara, dan tidak dibagikan kepada pihak lain.',
+    'Data siswa hanya digunakan untuk keperluan lomba dan verifikasi peserta oleh guru pembimbing serta Dinas Pendidikan Kota Manado, dan tidak dibagikan kepada pihak lain.',
   );
 }
 
@@ -435,7 +367,7 @@ function goLogin() {
   --line: #d6e4f5;
   --field: #eef2f7;
   min-height: 100%;
-  background: #f4f8fd;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #1e293b;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);

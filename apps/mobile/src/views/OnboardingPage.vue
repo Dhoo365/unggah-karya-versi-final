@@ -10,12 +10,7 @@
         <!-- Header -->
         <header class="bar rise" style="--i: 0">
           <div class="brand">
-            <svg class="brand__logo" viewBox="0 0 40 40" aria-hidden="true">
-              <path d="M6 36 L20 8 L26 20 L18 36 Z" fill="#1d4f9c" />
-              <path d="M18 36 L26 20 L34 36 Z" fill="#2f7be0" />
-              <path d="M22 6 L32 4 L28 14 Z" fill="#f5b800" />
-              <circle cx="30" cy="22" r="3" fill="#f5b800" />
-            </svg>
+            <LogoSikarya class="brand__logo" />
             <div class="brand__text">
               <strong>SIKARYA</strong>
               <span>Dikda Sulut</span>
@@ -26,7 +21,16 @@
 
         <!-- Hero -->
         <section class="hero rise" style="--i: 1">
-          <img class="hero__img" :src="slide.image" :alt="slide.imageAlt" />
+          <!-- Ilustrasi (tanpa berkas gambar): piala di tengah, bidang lomba mengambang -->
+          <div class="ilus" role="img" :aria-label="slide.imageAlt">
+            <span class="ilus__cahaya"></span>
+            <span class="ilus__cincin ilus__cincin--1"></span>
+            <span class="ilus__cincin ilus__cincin--2"></span>
+            <span class="ilus__piala"><ion-icon :icon="trophy" /></span>
+            <span v-for="(b, i) in bidangMengambang" :key="i" class="ilus__bidang" :class="'ilus__bidang--' + i">
+              <ion-icon :icon="b" />
+            </span>
+          </div>
           <div class="hero__shade"></div>
 
           <span class="hero__pill">
@@ -130,11 +134,16 @@ import {
   flagOutline,
   arrowForwardOutline,
   businessOutline,
-  checkmarkCircle,
-  documentTextOutline,
+  calendarOutline,
+  shieldCheckmarkOutline,
   musicalNotesOutline,
-  footballOutline,
+  colorPaletteOutline,
+  trophy,
+  micOutline,
+  bookOutline,
+  brushOutline,
 } from 'ionicons/icons';
+import LogoSikarya from '../components/LogoSikarya.vue';
 
 const { total, current, next, skip, goTo, onTouchStart, onTouchEnd } = useOnboarding(1);
 
@@ -147,30 +156,40 @@ const play = () => {
 onMounted(play);
 onIonViewWillEnter(play);
 
+// Tahun ajaran berjalan (Juli = awal tahun ajaran baru).
+const tahunAjaran = (() => {
+  const d = new Date();
+  const awal = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${awal}/${awal + 1}`;
+})();
+
 const slides = [
   {
     image: '/assets/onboarding/slide-1.jpg',
-    imageAlt: 'Siswa di puncak gunung Sulawesi Utara',
-    level: 'Jenjang SMA • SMK',
-    location: '15 Kab/Kota Sulawesi Utara',
-    season: '2026/2027',
+    imageAlt: 'Ilustrasi piala dikelilingi bidang lomba seni, musik, dan sastra',
+    level: 'Jenjang SMA • SMK • SLB',
+    location: 'Kota Manado',
+    season: tahunAjaran,
     competitions: [
-      { label: 'FLS3N', icon: musicalNotesOutline },
-      { label: 'O2SN', icon: footballOutline },
+      { label: 'Seni & Musik', icon: musicalNotesOutline },
+      { label: 'Seni Rupa & Sastra', icon: colorPaletteOutline },
     ],
-    step: 'Temukan Kompetisi',
-    title: 'Panggung Talenta Pelajar',
-    titleAccent: 'Sulawesi Utara',
+    step: 'Temukan Lomba',
+    title: 'Satu Portal Lomba Pelajar',
+    titleAccent: 'Kota Manado',
     description:
-      'Jelajahi puluhan cabang lomba seni, teknologi, sains, dan vokasi tingkat daerah hingga nasional secara resmi dan terpadu.',
+      'Lihat lomba yang sedang dibuka, bidang yang dilombakan, jadwal pendaftaran, dan persyaratannya dalam satu aplikasi resmi Dikda Sulut.',
     features: [
-      { title: 'Sinkron Dapodik', subtitle: 'Validasi NISN instan', icon: checkmarkCircle, iconClass: 'is-blue' },
-      { title: 'Juknis Resmi', subtitle: 'Panduan terbuka', icon: documentTextOutline, iconClass: 'is-slate' },
+      { title: 'Jadwal & Syarat Jelas', subtitle: 'Periode daftar & tenggat', icon: calendarOutline, iconClass: 'is-blue' },
+      { title: 'Akun Terverifikasi', subtitle: 'Daftar NISN, disetujui guru', icon: shieldCheckmarkOutline, iconClass: 'is-slate' },
     ],
   },
 ];
 
 const slide = slides[0];
+
+/** Ikon bidang lomba yang mengambang di sekitar piala. */
+const bidangMengambang = [musicalNotesOutline, colorPaletteOutline, micOutline, bookOutline, brushOutline];
 </script>
 
 <style scoped>
@@ -555,5 +574,105 @@ const slide = slides[0];
   .is-in .hero__img,
   .is-in .chip__icon,
   .cta__arrow { animation: none !important; }
+}
+/* ---------- Ilustrasi hero ---------- */
+.ilus {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 85% 10%, rgba(56, 163, 241, 0.55) 0%, transparent 55%),
+    radial-gradient(90% 80% at 10% 100%, rgba(245, 180, 0, 0.28) 0%, transparent 60%),
+    linear-gradient(140deg, #0a2f6e 0%, #003178 45%, #1d5fbf 100%);
+}
+
+.ilus__cahaya {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 102, 0.45), transparent 65%);
+  transform: translate(-50%, -50%);
+}
+
+.ilus__cincin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.ilus__cincin--1 {
+  width: 150px;
+  height: 150px;
+}
+
+.ilus__cincin--2 {
+  width: 250px;
+  height: 250px;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.ilus__piala {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 28px;
+  background: linear-gradient(145deg, #ffe08a, #f5b400);
+  box-shadow: 0 14px 30px rgba(245, 180, 0, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.6);
+  font-size: 50px;
+  color: #7a4f00;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  animation: ilus-apung 4s ease-in-out infinite;
+}
+
+.ilus__bidang {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-size: 20px;
+  color: #fff;
+  animation: ilus-apung-kecil 3.6s ease-in-out infinite;
+}
+
+.ilus__bidang--0 { top: 22%; left: 16%; animation-delay: -0.4s; }
+.ilus__bidang--1 { top: 18%; right: 17%; animation-delay: -1.2s; }
+.ilus__bidang--2 { bottom: 26%; left: 22%; animation-delay: -2s; }
+.ilus__bidang--3 { bottom: 24%; right: 20%; animation-delay: -2.8s; }
+.ilus__bidang--4 { top: 44%; right: 6%; width: 32px; height: 32px; font-size: 16px; animation-delay: -1.6s; }
+
+@keyframes ilus-apung {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-6deg); }
+  50% { transform: translate(-50%, -56%) rotate(-3deg); }
+}
+
+@keyframes ilus-apung-kecil {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ilus__piala,
+  .ilus__bidang {
+    animation: none;
+  }
 }
 </style>

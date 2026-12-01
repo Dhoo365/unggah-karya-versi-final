@@ -105,8 +105,8 @@
         </main>
 
         <footer class="foot">
-          <p>Dinas Pendidikan Daerah Provinsi Sulawesi Utara • Cabang Dinas Manado</p>
-          <p>SIKARYA Dikda Sulut v2.4.0 • Terintegrasi Dapodikdasmen</p>
+          <p>Dinas Pendidikan Daerah Provinsi Sulawesi Utara</p>
+          <p>SIKARYA Dikda Sulut v1.0.0 • Lomba Tingkat Kota Manado</p>
         </footer>
       </div>
     </ion-content>
@@ -171,7 +171,7 @@ const steps = computed(() => [
   {
     n: 1,
     bold: 'Konfirmasi ke Bagian Tata Usaha (TU)',
-    text: `${data.sekolahSingkat} untuk memeriksa status keaktifan NISN pada sistem Dapodik sekolah.`,
+    text: `${data.sekolahSingkat} untuk memastikan NISN dan status keaktifan Anda sebagai siswa sudah benar.`,
   },
   {
     n: 2,
@@ -209,7 +209,7 @@ function goBack() {
 
 <style scoped>
 .rj-content {
-  --background: #f6f8fc;
+  --background: #f7f9fb;
 }
 
 .rj {
@@ -219,7 +219,7 @@ function goBack() {
   --red: #b91c1c;
   min-height: 100%;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
-  background: #f6f8fc;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #1e293b;
 }

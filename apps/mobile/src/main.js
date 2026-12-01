@@ -27,10 +27,16 @@ import './theme/variables.css';
 import './theme/sikarya-motion.css';
 import { pasangEfekSentuh } from './composables/useAnimasi';
 import { transisiHalaman } from './composables/transisiHalaman';
+import { pasangNotifikasi } from './composables/useNotifikasi';
+import { tutupSplash } from './composables/splash';
 
 // Transisi halaman ringan (geser pendek + pudar) untuk semua perpindahan halaman.
 const app = createApp(App).use(IonicVue, { navAnimation: transisiHalaman }).use(router);
 
 pasangEfekSentuh();
+pasangNotifikasi();
 
-router.isReady().then(() => app.mount('#app'));
+router.isReady().then(() => {
+  app.mount('#app');
+  tutupSplash();
+});

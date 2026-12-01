@@ -1,25 +1,8 @@
 <template>
   <ion-page>
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="topbar">
-        <ion-buttons slot="start">
-          <ion-button aria-label="Kembali" @click="kembali()">
-            <ion-icon slot="icon-only" :icon="arrowBack" />
-          </ion-button>
-        </ion-buttons>
-        <div class="topbar__title">
-          <h1>Katalog Lomba Aktif</h1>
-          <p><ion-icon :icon="checkmarkCircle" /> Portal Resmi Dikda Prov. Sulut</p>
-        </div>
-        <ion-buttons slot="end">
-          <ion-button aria-label="Cari" @click="cari"><ion-icon slot="icon-only" :icon="searchOutline" /></ion-button>
-          <ion-button aria-label="Notifikasi" class="bell" @click="bukaNotifikasi">
-            <ion-icon slot="icon-only" :icon="notificationsOutline" />
-            <span class="bell__dot" />
-          </ion-button>
-        </ion-buttons>
-      </ion-toolbar>
-    </ion-header>
+    <AppTopbar judul="Katalog Lomba" subjudul="Lomba aktif Kota Manado">
+      <button class="app-topbar__btn" type="button" aria-label="Cari" @click="cari"><ion-icon :icon="searchOutline" /></button>
+    </AppTopbar>
 
     <ion-content :fullscreen="true" class="page">
       <div class="wrap">
@@ -62,7 +45,7 @@
         <section class="info">
           <ion-icon :icon="megaphoneOutline" class="info__icon" />
           <div>
-            <b>Informasi Wilayah Sulawesi Utara</b>
+            <b>Informasi Wilayah Kota Manado</b>
             <p>
               Menampilkan {{ tampil.length }} Lomba Resmi Dinas Pendidikan Daerah Prov. Sulut Periode {{ new Date().getFullYear() }}
               {{ jenjang === 'smp' ? `untuk jenjang ${akun?.jenjangSekolah || 'sekolah Anda'}` : 'untuk semua jenjang' }}.
@@ -184,6 +167,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonHeader, IonToolbar, IonContent, IonButtons, IonButton, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {

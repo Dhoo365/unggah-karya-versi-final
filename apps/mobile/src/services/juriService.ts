@@ -5,6 +5,7 @@
  */
 
 import { supabase, PesanError, pastikan, panggilFungsi, pasangSesi, urlBerkas, namaBerkas } from '../lib/supabase';
+import { urlDokumenResmi } from '../lib/dokumenResmi';
 
 /* ---------- Autentikasi (Supabase) ---------- */
 
@@ -356,8 +357,9 @@ export async function ambilJadwal() {
 export type JenisDokumenJuri = 'sk' | 'sertifikat' | 'pakta' | 'panduan-rubrik' | 'sk-disdikbud' | 'audit-log';
 
 export async function ambilUrlDokumenJuri(jenis: JenisDokumenJuri): Promise<string> {
-  // TODO: dokumen juri (SK, sertifikat, panduan) belum disimpan di database.
-  console.info('dokumen juri belum tersedia:', jenis);
+  if (jenis === 'sk' || jenis === 'sk-disdikbud') return urlDokumenResmi('sk-dewan-juri');
+  if (jenis === 'pakta') return urlDokumenResmi('pakta-integritas-juri');
+  if (jenis === 'panduan-rubrik') return urlDokumenResmi('panduan-rubrik');
   throw new PesanError('Dokumen ini belum tersedia di sistem.');
 }
 

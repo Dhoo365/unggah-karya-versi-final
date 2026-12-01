@@ -4,23 +4,9 @@
       <div class="page">
 
         <!-- Header -->
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Menu" @click="bukaMenu">
-              <ion-icon :icon="menuOutline" />
-            </button>
-            <div class="brand__logo-text">
-              <span class="brand__icon-badge"><ion-icon :icon="ribbonOutline" /></span>
-              <strong>SIKARYA Dikda Sulut</strong>
-            </div>
-          </div>
-
-          <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Profil Saya" subjudul="Portal Siswa • Kota Manado">
+          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button></template>
+        </AppTopbar>
 
         <main class="main">
 
@@ -31,7 +17,7 @@
               <span class="profile-hero__status-dot"></span>
             </div>
 
-            <div class="badge-dapodik">
+            <div class="badge-status">
               <ion-icon :icon="checkmarkCircle" />
               {{ LABEL_STATUS[akun.status] }}
             </div>
@@ -44,7 +30,7 @@
             <p class="profile-hero__nisn">
               NISN: <strong>{{ akun.nisn }}</strong><template v-if="akun.jenjang"> • {{ akun.jenjang }}</template>
             </p>
-            <span v-if="akun.kelas || akun.cabdin" class="profile-hero__chip">{{ [akun.kelas && `Kelas ${akun.kelas}`, akun.cabdin].filter(Boolean).join(' • ') }}</span>
+            <span v-if="akun.kelas" class="profile-hero__chip">Kelas {{ akun.kelas }}</span>
 
             <!-- Statistik Singkat -->
             <div class="profile-stats">
@@ -70,13 +56,13 @@
                 <ion-icon :icon="personOutline" />
                 Akun &amp; Biodata
               </h3>
-              <span class="sync-status" role="button" @click="sinkronDapodik">
-                <ion-icon :icon="syncOutline" />
-                Tersinkron Dapodik
+              <span class="sync-status">
+                <ion-icon :icon="shieldCheckmarkOutline" />
+                {{ akun.status === 'aktif' ? 'Diverifikasi Guru' : 'Belum Diverifikasi' }}
               </span>
             </div>
 
-            <!-- Card Biodata Dapodik Siswa -->
+            <!-- Card Biodata Siswa -->
             <div class="card-detail">
               <div class="card-detail__top" role="button" @click="biodataTerbuka = !biodataTerbuka">
                 <span class="card-detail__tile">
@@ -84,7 +70,7 @@
                 </span>
                 <div class="card-detail__text">
                   <div class="title-row">
-                    <strong>Biodata Dapodik Siswa</strong>
+                    <strong>Biodata Siswa</strong>
                     <span class="status-pill status-pill--blue">Terkunci</span>
                   </div>
                   <small>Nama, NISN, Tanggal Lahir, Kontak</small>
@@ -99,7 +85,7 @@
                 <p><strong>WhatsApp:</strong> {{ akun.wa || '-' }}</p>
                 <div class="verified-badge">
                   <ion-icon :icon="lockClosedOutline" />
-                  Data resmi terverifikasi Pusdatin Kemendikbudristek
+                  Data dikunci setelah diverifikasi guru pembimbing
                 </div>
               </div>
             </div>
@@ -133,7 +119,7 @@
                 <ion-icon :icon="ribbonOutline" />
                 Portofolio &amp; Prestasi
               </h3>
-              <small class="header-sub">Disdikbud Kota Manado</small>
+              <small class="header-sub">Dikda Sulut</small>
             </div>
 
             <!-- Card Sertifikat & Prestasi Terkumpul -->
@@ -162,7 +148,7 @@
                     <strong>Cetak E-Portofolio Lengkap</strong>
                     <span class="bsre-badge">BSrE</span>
                   </div>
-                  <p>Dokumen PDF resmi ber-barcode verifikasi Disdikbud Manado.</p>
+                  <p>Dokumen PDF resmi ber-barcode verifikasi Dikda Sulut.</p>
                 </div>
               </div>
 
@@ -205,7 +191,7 @@
                 <span class="menu-item__icon"><ion-icon :icon="headsetOutline" /></span>
                 <div class="menu-item__text">
                   <strong>Hubungi Admin / Operator Sekolah</strong>
-                  <small>Layanan bantuan data Dapodik {{ akun.sekolah }}</small>
+                  <small>Bantuan perubahan data siswa {{ akun.sekolah }}</small>
                 </div>
                 <ion-icon :icon="chevronForwardOutline" class="chevron" />
               </button>
@@ -219,7 +205,7 @@
           </button>
 
           <footer class="app-footer">
-            <small>SIKARYA Dikda Sulut • Versi 2.4.1 (Build Manado-2025)</small>
+            <small>SIKARYA Dikda Sulut v1.0.0</small>
           </footer>
 
         </main>
@@ -230,17 +216,18 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
+import { cetakPortofolio } from '../../lib/portofolio';
 import { ref, reactive, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { PesanError } from '../../lib/supabase';
 import {
   menuOutline,
   ribbonOutline,
-  notificationsOutline,
+
   checkmarkCircle,
   schoolOutline,
   personOutline,
-  syncOutline,
   idCardOutline,
   chevronForwardOutline,
   lockClosedOutline,
@@ -261,13 +248,13 @@ import {
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
 import {
-  cekNisnDapodik, ambilAkunSiswa, ambilKaryaSaya, ambilSertifikatPrestasi, inisialNama,
+  ambilAkunSiswa, ambilKaryaSaya, ambilSertifikatPrestasi, inisialNama,
 } from '../../services/siswaService';
 import type { AkunSiswa, KaryaSaya, SertifikatPrestasi, StatusAkunSiswa } from '../../services/siswaService';
 import SiswaTabbar from './SiswaTabbar.vue';
 
 const {
-  bukaMenu, bukaNotifikasi, buka, ganti, bukaDokumen, keluar, hubungiGuru, hubungiOperator, bukaBantuan, pilihMenu, jalankan, toast,
+  bukaMenu, buka, ganti, bukaDokumen, keluar, hubungiGuru, hubungiOperator, bukaBantuan, pilihMenu, jalankan, toast,
 } = useSiswaAksi();
 
 const biodataTerbuka = ref(true);
@@ -307,17 +294,16 @@ onIonViewWillEnter(async () => {
   }
 });
 
-async function sinkronDapodik() {
-  if (!akun.nisn) return;
-  await jalankan('Menyinkronkan data Dapodik...', () => cekNisnDapodik(akun.nisn), 'Data Dapodik sudah terbaru.');
-}
-
 function bukaSertifikat() {
   ganti(SISWA_ROUTES.hasil);
 }
 
 function unduhPdf() {
-  bukaDokumen('portofolio');
+  try {
+    cetakPortofolio(akun, karya.value, prestasiValid.value);
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal menyiapkan portofolio.', 'danger');
+  }
 }
 
 function bukaKeamanan() {
@@ -490,7 +476,7 @@ small {
   border: 2px solid #fff;
 }
 
-.badge-dapodik {
+.badge-status {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -503,7 +489,7 @@ small {
   margin-bottom: 10px;
 }
 
-.badge-dapodik ion-icon {
+.badge-status ion-icon {
   font-size: 14px;
   color: #0b5f3a;
 }

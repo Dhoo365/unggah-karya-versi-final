@@ -2,29 +2,15 @@
   <ion-page>
     <ion-content :fullscreen="true" class="lomba-content">
       <div class="page">
-        <header class="bar">
-          <div class="brand">
-            <div class="brand__logo"><ion-icon :icon="shieldCheckmarkOutline" /></div>
-            <div class="brand__text">
-              <strong>Admin SIKARYA</strong>
-              <span><i class="dot"></i> Sulut Talenta Berdaya</span>
-            </div>
-          </div>
-          <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" /><i class="badge"></i>
-            </button>
-            <button class="icon-btn" type="button" aria-label="Menu" @click="drawer = true">
-              <ion-icon :icon="menuOutline" />
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Admin SIKARYA" subjudul="Kelola Lomba • Kota Manado">
+          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="drawer = true"><ion-icon :icon="menuOutline" /></button></template>
+        </AppTopbar>
 
         <main class="main">
           <section class="hero">
             <i class="hero__glow"></i>
             <div class="hero__top">
-              <div class="hero__left">
+              <div class="hero__left" role="button" tabindex="0" aria-label="Buka profil admin" @click="buka(ADMIN_ROUTES.profil, 'Profil admin')">
                 <div class="hero__seal"><ion-icon :icon="ribbon" /></div>
                 <div>
                   <div class="hero__name"><b>{{ akun?.nama || 'Administrator' }}</b><span class="hero__city">Kota Manado</span></div>
@@ -234,6 +220,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, reactive, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { shieldCheckmarkOutline, notificationsOutline, menuOutline, closeOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, ribbonOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, businessOutline, gridOutline, statsChartOutline, settingsOutline, logOutOutline, shieldHalfOutline, alertCircleOutline } from 'ionicons/icons';
@@ -435,7 +422,7 @@ const menus = [
   { icon: checkmarkCircleOutline, label: 'Sertifikat & Validasi', to: ADMIN_ROUTES.peserta },
   { icon: ribbonOutline, label: 'Kurasi Talenta Daerah', to: ADMIN_ROUTES.talenta },
   { icon: statsChartOutline, label: 'Laporan Rekapitulasi', to: ADMIN_ROUTES.laporan },
-  { icon: settingsOutline, label: 'Pengaturan Akun Dinas', to: ADMIN_ROUTES.pengaturan },
+  { icon: settingsOutline, label: 'Profil & Keamanan Akun', to: ADMIN_ROUTES.profil },
 ];
 
 /* ---------- Drawer ---------- */
@@ -683,12 +670,30 @@ async function rilis() {
     'Rilis Pengumuman Resmi',
     [
       { name: 'judul', type: 'text', placeholder: 'Judul pengumuman' },
-      { name: 'ringkasan', type: 'textarea', placeholder: 'Ringkasan isi pengumuman' },
+      { name: 'ringkasan', type: 'textarea', placeholder: 'Isi pengumuman' },
+      { name: 'tautan', type: 'url', placeholder: 'Tautan rapat daring (opsional, https://...)' },
     ],
     'Lanjut',
-    (v) => ((v.judul ?? '').trim().length < 5 ? 'Judul minimal 5 karakter.' : ''),
+    (v) => {
+      if ((v.judul ?? '').trim().length < 5) return 'Judul minimal 5 karakter.';
+      const t = (v.tautan ?? '').trim();
+      if (t && !/^https?:\/\/\S+$/i.test(t)) return 'Tautan rapat harus diawali https://';
+      return '';
+    },
   );
   if (!d) return;
+
+  // Lampiran PDF opsional (surat edaran, jadwal, daftar pemenang, dll.)
+  const pakaiLampiran = await pilihMenu('Lampiran PDF', [
+    { text: 'Tanpa lampiran', value: 'tidak' },
+    { text: 'Pilih berkas PDF (maks. 10 MB)', value: 'ya' },
+  ]);
+  if (!pakaiLampiran) return;
+  let lampiran: File | null = null;
+  if (pakaiLampiran === 'ya') {
+    lampiran = await pilihBerkas('application/pdf', 10);
+    if (!lampiran) return;
+  }
 
   const cara = await pilihMenu(`"${d.judul.trim()}"`, [
     { text: 'Terbitkan sekarang (tampil di portal siswa & guru)', value: 'terbit' },
@@ -698,7 +703,10 @@ async function rilis() {
 
   const r = await jalankan(
     cara === 'terbit' ? 'Menerbitkan pengumuman...' : 'Menyimpan draf...',
-    () => rilisPengumuman({ judul: d.judul.trim(), ringkasan: (d.ringkasan ?? '').trim(), draf: cara === 'draf' }),
+    () => rilisPengumuman({
+      judul: d.judul.trim(), ringkasan: (d.ringkasan ?? '').trim(), draf: cara === 'draf',
+      tautanRapat: d.tautan ?? '', lampiran,
+    }),
     cara === 'terbit' ? 'Pengumuman berhasil diterbitkan.' : 'Draf pengumuman disimpan.',
   );
   if (r) pengumumanDb.value = await ambilPengumumanAdmin();

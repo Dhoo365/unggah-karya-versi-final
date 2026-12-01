@@ -3,7 +3,6 @@ import { useIonRouter } from '@ionic/vue';
 import { useGuruAksi } from './useGuruAksi';
 import {
   keluarPimpinan,
-  ambilNotifikasiPimpinan,
   ambilAgendaPimpinan,
   ambilUrlDokumenPimpinan,
   ambilDasbor,
@@ -18,7 +17,7 @@ import type { JenisDokumenPimpinan } from '../services/pimpinanService';
  */
 export const PIMPINAN_ROUTES = {
   login: '/loginpimpinan',
-  portal: '/pilihakun',
+  portal: '/pilihlogin',
   eksekutif: '/eksekutif',
   lomba: '/pantaulomba',
   prestasi: '/prestasi',
@@ -49,12 +48,8 @@ export function usePimpinanAksi() {
     g.kembali(fallback);
   }
 
-  async function bukaNotifikasi() {
-    const daftar = await g.jalankan('Memuat notifikasi...', ambilNotifikasiPimpinan);
-    if (!daftar) return;
-    if (!daftar.length) return g.toast('Belum ada hal yang perlu perhatian.');
-    const p = await g.pilihMenu('Perlu Perhatian', daftar.map((n) => ({ text: n.judul, value: n.tujuan })));
-    if (p) g.buka(p);
+  function bukaNotifikasi() {
+    g.buka('/notifikasi', 'Halaman notifikasi');
   }
 
   async function bukaAgenda() {

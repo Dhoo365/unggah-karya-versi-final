@@ -269,8 +269,15 @@ ion-alert.sk-alert {
   box-shadow: 0 6px 16px rgba(0, 49, 120, 0.28);
 }
 
-.sk-alert .alert-button .alert-button-inner {
-  justify-content: center;
+/* Tulisan tombol dialog selalu di tengah. Ionic (mode md) memakai
+   `.alert-button-group .alert-button-inner { justify-content: flex-end }` yang lebih spesifik. */
+ion-alert .alert-button-group .alert-button .alert-button-inner {
+  justify-content: center !important;
+  text-align: center;
+}
+
+ion-alert.sk-alert .alert-button {
+  text-align: center;
 }
 
 .sk-alert .alert-button.alert-button-role-cancel {
@@ -709,6 +716,33 @@ ion-toast.sk-toast--primary {
  * Sentuhan akhir global: kartu, fokus, gulir & muat
  * ============================================================ */
 
+/* Isian otomatis browser (autofill / pratinjau sandi tersimpan) tidak lagi memberi
+   kotak abu-abu/biru di dalam kolom: latar asli kolom tetap dipakai. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: inherit !important;
+  caret-color: currentColor;
+  -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+  box-shadow: 0 0 0 1000px transparent inset !important;
+  transition: background-color 99999s ease-out 0s, color 99999s ease-out 0s;
+}
+
+input:autofill {
+  background: transparent !important;
+}
+
+/* Wadah logo di header: logo SIKARYA (varian ubin) mengisi penuh, tanpa latar wadah lama. */
+.logo-wadah {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  overflow: visible !important;
+}
+
 /* Gulir halus & tidak "memantul" ke halaman di belakangnya */
 ion-content::part(scroll) {
   scroll-behavior: smooth;
@@ -750,6 +784,23 @@ ion-content::part(scroll) {
 @keyframes sk-denyut {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
+}
+
+/* ============================================================
+ * Titik notifikasi di tombol lonceng (semua halaman)
+ * Tampil hanya jika <html> memiliki kelas .sk-ada-notif (diatur useNotifikasi).
+ * ============================================================ */
+html:not(.sk-ada-notif) [aria-label='Notifikasi'] :is(.badge, .topbar__dot, .topbar__badge, .bell__dot, .notification-dot) {
+  display: none !important;
+}
+
+html.sk-ada-notif [aria-label='Notifikasi'] :is(.badge, .topbar__dot, .topbar__badge, .bell__dot, .notification-dot) {
+  animation: sk-titik-muncul 0.45s var(--sk-pegas);
+}
+
+@keyframes sk-titik-muncul {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
 }
 
 /* Hormati pengaturan "kurangi gerakan" di HP */

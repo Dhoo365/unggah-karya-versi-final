@@ -2,27 +2,10 @@
   <ion-page>
     <ion-content :fullscreen="true" class="beranda-content">
       <div class="beranda">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <button class="topbar__btn" type="button" aria-label="Menu" @click="bukaMenuGuru">
-              <ion-icon :icon="menuOutline" />
-            </button>
-            <div class="topbar__logo"><ion-icon :icon="shieldCheckmarkOutline" /></div>
-            <div class="topbar__text">
-              <h1 class="topbar__title">SIKARYA Dikda Sulut</h1>
-              <p class="topbar__subtitle">Portal Pembimbing Kontingen</p>
-            </div>
-          </div>
-          <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-              <b v-if="jumlahNotifikasi" class="topbar__count">{{ jumlahNotifikasi }}</b>
-            </button>
-            <button class="topbar__btn topbar__btn--gray" type="button" aria-label="Bantuan" @click="bukaBantuan">
-              <ion-icon :icon="helpCircleOutline" />
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Guru Pembimbing">
+          <button class="app-topbar__btn" type="button" aria-label="Bantuan" @click="bukaBantuan"><ion-icon :icon="helpCircleOutline" /></button>
+          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenuGuru"><ion-icon :icon="menuOutline" /></button></template>
+        </AppTopbar>
 
         <div class="body">
           <!-- Profil guru -->
@@ -182,6 +165,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonFab, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {

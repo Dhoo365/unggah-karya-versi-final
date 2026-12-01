@@ -39,11 +39,11 @@
             </div>
           </section>
 
-          <!-- Data Dapodik -->
+          <!-- Data identitas -->
           <section class="card">
             <div class="card__head">
-              <h2><ion-icon :icon="idCardOutline" /> Data Terverifikasi Dapodik</h2>
-              <span class="sync"><ion-icon :icon="checkmarkCircleOutline" /> Sinkron Dapodik</span>
+              <h2><ion-icon :icon="idCardOutline" /> Data Identitas Siswa</h2>
+              <span class="sync"><ion-icon :icon="lockClosedOutline" /> Terkunci</span>
             </div>
 
             <div class="locked">
@@ -70,7 +70,7 @@
 
             <p class="help help--icon">
               <ion-icon :icon="informationCircleOutline" />
-              Perubahan nama dan NISN hanya dapat diproses melalui Operator Dapodik Satuan Pendidikan.
+              Perubahan nama dan NISN hanya dapat dilakukan oleh guru pembimbing / operator sekolah Anda.
             </p>
           </section>
 
@@ -317,7 +317,7 @@ async function submit() {
 async function contactTeacher() {
   const p = await pilihMenu('Bantuan', [
     { text: `Chat WhatsApp ${data.guru}`, value: 'guru' },
-    { text: 'Hubungi Operator Dapodik Sekolah', value: 'operator' },
+    { text: 'Hubungi Operator Sekolah', value: 'operator' },
   ]);
   if (p === 'guru') hubungiGuru();
   else if (p === 'operator') hubungiOperator();
@@ -330,7 +330,7 @@ function goBack() {
 
 <style scoped>
 .rv-content {
-  --background: #f5f8fc;
+  --background: #f7f9fb;
 }
 
 .rv {
@@ -341,7 +341,7 @@ function goBack() {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  background: #f5f8fc;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #1e293b;
 }
@@ -916,7 +916,7 @@ textarea {
   position: sticky;
   bottom: 0;
   z-index: 10;
-  background: #f5f8fc;
+  background: #f7f9fb;
 }
 .ft__inner {
   display: flex;
@@ -924,7 +924,7 @@ textarea {
   gap: 10px;
   padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px);
   border-top: 1px solid #e5ecf5;
-  background: #f5f8fc;
+  background: #f7f9fb;
 }
 .cta {
   display: flex;

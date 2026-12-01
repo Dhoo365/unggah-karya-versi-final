@@ -2,19 +2,9 @@
   <ion-page>
     <ion-content :fullscreen="true" class="unggah-content">
       <div class="unggah">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <button class="topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button>
-            <div class="topbar__text">
-              <h1 class="topbar__title">SIKARYA Dikda Sulut</h1>
-              <p class="topbar__subtitle">Sulawesi Utara Unggul &amp; Berbudaya</p>
-            </div>
-          </div>
-          <button class="topbar__btn topbar__btn--notif" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-            <ion-icon :icon="notificationsOutline" />
-            <i class="topbar__badge"></i>
-          </button>
-        </header>
+        <AppTopbar judul="Unggah Karya" subjudul="Portal Siswa • Kota Manado">
+          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button></template>
+        </AppTopbar>
 
         <div class="body">
           <!-- Tahapan -->
@@ -170,12 +160,13 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { ref, reactive, computed, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   menuOutline,
-  notificationsOutline,
+
   starOutline,
   peopleOutline,
   idCardOutline,
@@ -198,7 +189,7 @@ import { kirimKarya, simpanDrafKarya, ambilDaftarLomba, ambilLomba, ambilAkunSis
 import SiswaTabbar from './SiswaTabbar.vue';
 
 const route = useRoute();
-const { bukaMenu, bukaNotifikasi, ganti, jalankan, toast, konfirmasi, formAlert, pilihRadio } = useSiswaAksi();
+const { bukaMenu, ganti, jalankan, toast, konfirmasi, formAlert, pilihRadio } = useSiswaAksi();
 
 type FormKey = 'namaTim' | 'sekolah' | 'guru' | 'nip' | 'videoUrl' | 'sinopsis' | 'judulKarya';
 
@@ -294,7 +285,7 @@ const identitas: { key: FormKey; label: string; icon?: string; hint?: string; re
   { key: 'namaTim', label: 'Nama Tim / Delegasi', icon: idCardOutline },
   {
     key: 'sekolah', label: 'Asal Satuan Pendidikan', icon: schoolOutline, readonly: true,
-    hint: 'Terdaftar resmi di Cabang Dinas Pendidikan Sulawesi Utara',
+    hint: 'Terdaftar resmi di Dikda Sulut',
   },
   { key: 'guru', label: 'Nama Guru Pembimbing' },
   { key: 'nip', label: 'NIP / NUPTK Pembimbing' },
@@ -302,7 +293,7 @@ const identitas: { key: FormKey; label: string; icon?: string; hint?: string; re
 
 const berkas = ref([
   { name: 'Kartu Pelajar Tim (Kolektif)', badge: 'Wajib', fileName: '', size: '', info: '' },
-  { name: 'Surat Pengantar Cabang Dinas', badge: 'Wajib', fileName: '', size: '', info: '' },
+  { name: 'Surat Pengantar Sekolah', badge: 'Wajib', fileName: '', size: '', info: '' },
   { name: 'Surat Orisinalitas Bermaterai', badge: 'Materai 10K', fileName: '', size: '', info: '' },
 ]);
 // Berkas asli yang dipilih siswa (null = belum dipilih)

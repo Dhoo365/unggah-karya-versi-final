@@ -4,27 +4,9 @@
       <div class="page">
 
         <!-- Header -->
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali()">
-              <ion-icon :icon="arrowBack" />
-            </button>
-
-            <div class="brand__text">
-              <strong>Hasil Lomba &amp; Prestasi</strong>
-              <span>SIKARYA Dikda Sulut</span>
-            </div>
-          </div>
-
-          <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Dokumen" @click="menuDokumen">
-              <ion-icon :icon="documentTextOutline" />
-            </button>
-            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Karya Saya" subjudul="Hasil lomba &amp; prestasi">
+          <button class="app-topbar__btn" type="button" aria-label="Dokumen" @click="menuDokumen"><ion-icon :icon="documentTextOutline" /></button>
+        </AppTopbar>
 
         <main class="main">
 
@@ -55,10 +37,10 @@
             </div>
 
             <div class="profile-card__footer">
-              <span>Terverifikasi TTE BSrE Dikda</span>
-              <span class="badge-dapodik" role="button" @click="buka(SISWA_ROUTES.profil)">
+              <span>SIKARYA Dikda Sulut</span>
+              <span class="badge-status" role="button" @click="buka(SISWA_ROUTES.profil)">
                 <ion-icon :icon="checkmarkCircle" />
-                Sinkron Dapodik
+                Diverifikasi Guru
               </span>
             </div>
           </section>
@@ -166,7 +148,7 @@
                 </div>
                 <div class="pending-notice" role="button" @click="ingatkanPengumuman(k)">
                   <ion-icon :icon="hourglassOutline" />
-                  <span>{{ pengingat.has(k.idKaryaLomba) ? 'Pengingat pengumuman aktif' : 'Hasil dan sertifikat belum dirilis dewan juri' }}</span>
+                  <span>Hasil belum dirilis • notifikasi otomatis aktif</span>
                 </div>
               </template>
             </article>
@@ -181,8 +163,8 @@
             <div class="snbp-banner__text">
               <strong>Kebutuhan SNBP &amp; Beasiswa</strong>
               <p>
-                Seluruh sertifikat telah dibubuhi QR Code Verifikasi BSrE sah dari Dinas Pendidikan
-                Daerah Provinsi Sulawesi Utara.
+                Sertifikat juara diterbitkan Admin Dikda Sulut dan portofolio dapat dicetak sebagai
+                PDF untuk melengkapi berkas SNBP atau beasiswa.
               </p>
             </div>
           </section>
@@ -201,6 +183,9 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
+import { cetakPortofolio as cetakPortofolioPdf } from '../../lib/portofolio';
+import { bukaSertifikat } from '../../lib/sertifikat';
 import { ref, reactive, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { ambilAkunSiswa, ambilKaryaSaya } from '../../services/siswaService';
@@ -209,7 +194,6 @@ import { PesanError } from '../../lib/supabase';
 import {
   arrowBack,
   documentTextOutline,
-  notificationsOutline,
   checkmarkCircle,
   checkmark,
   ribbonOutline,
@@ -230,7 +214,7 @@ import {
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
 import SiswaTabbar from './SiswaTabbar.vue';
 
-const { kembali, ganti, buka, bukaNotifikasi, bukaDokumen, pilihMenu, konfirmasi, toast } = useSiswaAksi();
+const { kembali, ganti, buka, bukaDokumen, pilihMenu, info, toast } = useSiswaAksi();
 
 const filterAktif = ref<'semua' | 'diumumkan' | 'penjurian'>('semua');
 
@@ -284,16 +268,23 @@ function lihatSk(id: string) {
   bukaDokumen('sk-pemenang', id);
 }
 
-function unduhSertifikat(id: string) {
-  bukaDokumen('e-sertifikat', id);
+/** E-sertifikat juara & partisipasi diterbitkan otomatis saat hasil diumumkan. */
+async function unduhSertifikat(id: string) {
+  try {
+    await bukaSertifikat(id);
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal membuka sertifikat.', 'danger');
+  }
 }
 
-function unduhPartisipasi(id: string) {
-  bukaDokumen('sertifikat-partisipasi', id);
-}
+const unduhPartisipasi = unduhSertifikat;
 
 function cetakPortofolio() {
-  bukaDokumen('portofolio');
+  try {
+    cetakPortofolioPdf(siswa, karya.value);
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal menyiapkan portofolio.', 'danger');
+  }
 }
 
 async function menuDokumen() {
@@ -305,18 +296,12 @@ async function menuDokumen() {
   else if (p === 'validasi') buka(SISWA_ROUTES.validasi, 'Validasi sertifikat');
 }
 
-const pengingat = reactive(new Set<number>());
-async function ingatkanPengumuman(k: KaryaSaya) {
-  if (pengingat.has(k.idKaryaLomba)) return toast('Pengingat sudah aktif.');
-  const ok = await konfirmasi(
-    'Aktifkan pengingat?',
-    `Anda akan mendapat notifikasi saat hasil ${k.lomba} diumumkan.`,
-    'Aktifkan',
+/** Hasil lomba otomatis dikirim lewat notifikasi (trigger notif_hasil di database). */
+function ingatkanPengumuman(k: KaryaSaya) {
+  info(
+    'Notifikasi Hasil Otomatis',
+    `Anda akan otomatis menerima notifikasi di SIKARYA saat hasil ${k.lomba} diumumkan. Tidak perlu mengaktifkan apa pun.`,
   );
-  if (!ok) return;
-  // TODO: simpan pengingat ke server (belum ada tabel notifikasi)
-  pengingat.add(k.idKaryaLomba);
-  toast('Pengingat pengumuman diaktifkan.', 'success');
 }
 </script>
 
@@ -517,7 +502,7 @@ small {
   color: rgba(255, 255, 255, 0.85);
 }
 
-.badge-dapodik {
+.badge-status {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -529,7 +514,7 @@ small {
   font-weight: 700;
 }
 
-.badge-dapodik ion-icon {
+.badge-status ion-icon {
   font-size: 13px;
   color: #72efb2;
 }
@@ -912,7 +897,7 @@ small {
 /* ---------- Bottom Navigation Bar ---------- */
 
 .pending-notice,
-.badge-dapodik {
+.badge-status {
   cursor: pointer;
 }
 

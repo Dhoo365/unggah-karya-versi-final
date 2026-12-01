@@ -3,32 +3,9 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <header class="bar">
-          <div class="brand">
-            <div class="brand__logo">
-              <ion-icon :icon="shieldCheckmarkOutline" />
-            </div>
-
-            <div class="brand__text">
-              <strong>TTE BSEr Terhubung Aktif</strong>
-              <span>
-                <i class="dot"></i>
-                Sistem Kurasi Talenta Kota Manado
-              </span>
-            </div>
-          </div>
-
-          <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-              <i v-if="menunggu" class="notification-badge">{{ menunggu }}</i>
-            </button>
-
-            <button class="profile" type="button" aria-label="Akun" @click="bukaMenuAkun">
-              SU
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Data Peserta" subjudul="Admin SIKARYA • Kota Manado">
+          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Akun" @click="bukaMenuAkun"><ion-icon :icon="personCircleOutline" /></button></template>
+        </AppTopbar>
 
 
         <main class="main">
@@ -416,6 +393,7 @@
 
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 
 import {
@@ -425,7 +403,8 @@ import {
   onIonViewWillEnter
 } from '@ionic/vue';
 
-import { shieldCheckmarkOutline, notificationsOutline, searchOutline, optionsOutline, checkmarkCircleOutline, ribbonOutline, trophyOutline, documentTextOutline, closeCircleOutline, downloadOutline, serverOutline, arrowForwardOutline, fileTrayFullOutline } from 'ionicons/icons';
+import { shieldCheckmarkOutline, notificationsOutline, searchOutline, optionsOutline, checkmarkCircleOutline, ribbonOutline, trophyOutline, documentTextOutline, closeCircleOutline, downloadOutline, serverOutline, arrowForwardOutline, fileTrayFullOutline, personCircleOutline
+} from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';

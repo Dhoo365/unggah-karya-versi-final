@@ -7,10 +7,10 @@
  */
 
 import {
-  supabase, pastikan, PesanError, panggilFungsi, pasangSesi, gantiSandiAkun, unggahBerkas, urlBerkas, namaBerkas,
+  supabase, pastikan, PesanError, panggilFungsi, pasangSesi, gantiSandiAkun, unggahBerkas, urlBerkas, namaBerkas, keDaftar,
 } from '../lib/supabase';
+import { urlDokumenResmi } from '../lib/dokumenResmi';
 
-const jeda = (ms = 600) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- Tipe data ---------- */
 
@@ -38,7 +38,6 @@ export interface KontakGuru {
 }
 
 const BUCKET_DOKUMEN_LOMBA = 'dokumen-lomba';
-const BUCKET_SERTIFIKAT = 'sertifikat';
 
 const formatTanggal = (iso: string | null | undefined, jam = false) => {
   if (!iso) return '';
@@ -503,8 +502,7 @@ export async function ambilUrlSertifikat(_judul: string): Promise<string> {
 }
 
 export async function ambilUrlPanduan(): Promise<string> {
-  const { data } = supabase.storage.from(BUCKET_DOKUMEN_LOMBA).getPublicUrl('panduan/panduan-guru.pdf');
-  return data.publicUrl;
+  return urlDokumenResmi('buku-saku-guru');
 }
 
 /**
@@ -633,35 +631,22 @@ export async function kirimResetSandiGuru(nuptk: string) {
 
 export type StatusAkun = 'menunggu' | 'disetujui' | 'ditolak' | 'perbaikan';
 
-/* ---------- Kontak & Dapodik ---------- */
-
-export async function kirimUjiSms(telepon: string) {
-  // TODO: return (await api.post('/guru/profil/uji-sms', { telepon })).data;
-  await jeda(500);
-  return { ok: true, telepon };
-}
-
-export async function sinkronUlangDapodik() {
-  // TODO: return (await api.post('/guru/profil/sinkron-dapodik')).data;
-  await jeda(1200);
-  return { ok: true, waktu: new Date() };
-}
+/* ---------- Kontak ---------- */
 
 /* ---------- Dokumen & pengumuman ---------- */
 
 /** URL dokumen umum (buku saku, juknis, format, notulensi, dll). */
+/** Dokumen resmi untuk guru (diunggah admin). `regulasi` memakai id kartu di halaman Panduan. */
 export async function ambilUrlDokumen(jenis: string, id: number | string = ''): Promise<string> {
-  // TODO: return (await api.get(`/dokumen/${jenis}/${id}`)).data.url;
-  await jeda(300);
-  return `https://example.com/dokumen/${jenis}${id !== '' ? '-' + id : ''}.pdf`;
+  if (jenis === 'buku-saku-guru') return urlDokumenResmi('buku-saku-guru');
+  if (jenis === 'regulasi') {
+    const peta = { 1: 'juknis-lomba', 2: 'format-pakta-orisinalitas', 3: 'panduan-rubrik' } as const;
+    const kode = peta[Number(id) as keyof typeof peta];
+    if (kode) return urlDokumenResmi(kode);
+  }
+  throw new PesanError('Dokumen ini belum tersedia.');
 }
 
-/** Tautan rapat daring (Zoom) untuk pengumuman tertentu. */
-export async function ambilTautanZoom(pengumumanId: number): Promise<string> {
-  // TODO: return (await api.get(`/pengumuman/${pengumumanId}/zoom`)).data.url;
-  await jeda(300);
-  return 'https://zoom.us/';
-}
 
 // GANTI dengan kanal YouTube resmi Dikda Sulut
 export const URL_YOUTUBE_DIKDA = 'https://www.youtube.com/';
@@ -705,10 +690,10 @@ export async function ambilPortofolioSiswa(nisn: string): Promise<LombaSiswaGuru
     menunggu: 'Menunggu Verifikasi Berkas', revisi: 'Perlu Revisi Berkas', valid: 'Sedang Dinilai Juri', ditolak: 'Berkas Ditolak',
   };
   return data.map((k) => {
-    const karya = k.Karya_Lomba[0];
+    const karya = keDaftar(k.Karya_Lomba)[0];
     const lomba = k.Bidang_Lomba?.Lomba;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const h = (k.Hasil_Lomba ?? []).find((x: any) => x.status_pengumuman === 'diumumkan');
+    const h = keDaftar<any>(k.Hasil_Lomba).find((x) => x.status_pengumuman === 'diumumkan');
     const juara = h && h.peringkat >= 1 && h.peringkat <= 3;
     const skor = h?.nilai_akhir ?? skorSementara.get(karya.id);
     return {
@@ -722,24 +707,11 @@ export async function ambilPortofolioSiswa(nisn: string): Promise<LombaSiswaGuru
       tanggal: formatTanggal(karya.diunggah_pada),
       skor: skor != null ? String(skor) : '-',
       catatan: h?.catatan_juri ?? karya.catatan_validasi ?? undefined,
-      idSertifikat: h?.Sertifikat_Pemenang?.[0]?.id ?? null,
+      idSertifikat: keDaftar<{ id: number }>(h?.Sertifikat_Pemenang)[0]?.id ?? null,
     };
   });
 }
 
-/** URL e-sertifikat pemenang (id = id Sertifikat_Pemenang). */
-export async function ambilUrlSertifikatSiswa(idSertifikat: number): Promise<string> {
-  const s = pastikan(
-    await supabase.from('Sertifikat_Pemenang').select('lokasi_berkas').eq('id', idSertifikat).maybeSingle(),
-    'Gagal memuat sertifikat.',
-  );
-  if (!s?.lokasi_berkas) throw new PesanError('Sertifikat belum diterbitkan.');
-  return urlBerkas(s.lokasi_berkas, BUCKET_SERTIFIKAT);
-}
-
-export async function cetakRekapPortofolio(_nisn: string): Promise<string> {
-  throw new PesanError('Cetak rekap portofolio PDF belum tersedia.');
-}
 
 /* ---------- Unggah karya (formulir lengkap) ---------- */
 
@@ -773,14 +745,6 @@ export async function kirimKaryaLengkap(data: DataKaryaLengkap) {
 }
 
 /* ---------- Pendaftaran & status akun guru ---------- */
-
-/** Cek NUPTK ke Dapodik. Mengembalikan data guru jika ditemukan, null jika tidak. */
-export async function cekNuptkDapodik(nuptk: string): Promise<{ nama: string; sekolah: string } | null> {
-  // Belum terhubung ke Dapodik: hanya cek format; nama/sekolah dikosongkan agar isian tidak tertimpa.
-  await jeda(500);
-  if (!/^\d{16}$/.test(nuptk)) return null;
-  return { nama: '', sekolah: '' };
-}
 
 export interface DataDaftarGuru {
   nuptk: string;
@@ -922,3 +886,38 @@ export async function verifikasiAkunSiswa(idSiswa: number, keputusan: KeputusanV
 }
 
 export const ambilUrlKartuPelajar = (path: string) => urlBerkas(path);
+/* ---------- Pengumuman resmi (diterbitkan admin) ---------- */
+
+export interface PengumumanGuru {
+  id: number;
+  judul: string;
+  isi: string;
+  waktu: string;
+  lampiran: string | null; // URL publik PDF lampiran
+  namaLampiran: string;
+  tautanRapat: string | null;
+}
+
+/** Pengumuman berstatus terbit, terbaru dulu (RLS: hanya yang terbit yang terbaca). */
+export async function ambilPengumumanGuru(): Promise<PengumumanGuru[]> {
+  const data = pastikan(
+    await supabase
+      .from('Pengumuman')
+      .select('id, judul, ringkasan, isi, lokasi_lampiran, tautan_rapat, dibuat_pada, diterbitkan_pada')
+      .eq('status', 'terbit')
+      .order('diterbitkan_pada', { ascending: false, nullsFirst: false })
+      .limit(50),
+    'Gagal memuat pengumuman.',
+  );
+  return (data ?? []).map((p) => ({
+    id: p.id,
+    judul: p.judul,
+    isi: (p.isi || p.ringkasan || '').trim(),
+    waktu: p.diterbitkan_pada ?? p.dibuat_pada,
+    lampiran: p.lokasi_lampiran
+      ? supabase.storage.from(BUCKET_DOKUMEN_LOMBA).getPublicUrl(p.lokasi_lampiran).data.publicUrl
+      : null,
+    namaLampiran: namaBerkas(p.lokasi_lampiran),
+    tautanRapat: p.tautan_rapat,
+  }));
+}

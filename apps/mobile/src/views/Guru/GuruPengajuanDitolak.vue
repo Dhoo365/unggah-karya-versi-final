@@ -40,7 +40,7 @@
 
             <p>
               Mohon maaf, pengajuan registrasi akun pendidik/guru pembimbing Anda tidak dapat
-              disetujui oleh Tim Verifikator Cabang Dinas Pendidikan Provinsi Sulawesi Utara.
+              disetujui oleh Admin Dikda Sulut.
             </p>
           </section>
 
@@ -133,7 +133,7 @@
 
             <button type="button" class="btn-soft" @click="hubungiHelpdesk">
               <ion-icon :icon="headsetOutline" />
-              Hubungi Helpdesk Cabang Dinas
+              Hubungi Helpdesk Dikda Sulut
             </button>
 
             <button type="button" class="link" @click="keLogin">
@@ -149,10 +149,10 @@
             </strong>
 
             <span>
-              Dinas Pendidikan Daerah Provinsi Sulawesi Utara • Bidang GTK &amp; Cabdin
+              Dinas Pendidikan Daerah Provinsi Sulawesi Utara
             </span>
 
-            <code>SIKARYA v2.4.0 • Terintegrasi Pusdatin &amp; SIM-GTK Sulut</code>
+            <code>SIKARYA Dikda Sulut v1.0.0</code>
           </footer>
 
         </main>
@@ -226,15 +226,15 @@ onIonViewWillEnter(async () => {
 const langkah = computed(() => [
   {
     judul: 'Perbarui SK Penugasan Pembimbing Lomba',
-    isi: 'Pastikan SK ditandatangani Kepala Sekolah dengan stempel basah atau sertifikasi elektronik (BSrE) aktif tahun ajaran 2025.'
+    isi: 'Pastikan SK ditandatangani Kepala Sekolah dengan stempel basah atau sertifikasi elektronik (BSrE) aktif tahun ajaran berjalan.'
   },
   {
-    judul: 'Sinkronisasi NUPTK di Dapodik / SIMPATIKA',
-    isi: `Hubungi Operator Satuan Pendidikan (${pengajuan.sekolah}) untuk memvalidasi keaktifan status kepegawaian Anda di database kementerian.`
+    judul: 'Pastikan NUPTK & Data Kepegawaian Benar',
+    isi: `Hubungi Operator Satuan Pendidikan (${pengajuan.sekolah}) untuk memastikan NUPTK dan status kepegawaian Anda sesuai sebelum mengajukan ulang.`
   },
   {
     judul: 'Klarifikasi Langsung atau Bantuan Helpdesk',
-    isi: 'Apabila terjadi anomali data, lakukan konfirmasi ke Kantor Cabang Dinas Pendidikan setempat atau hubungi saluran resmi SIKARYA.'
+    isi: 'Apabila terjadi anomali data, lakukan konfirmasi ke Kantor Dikda Sulut atau hubungi saluran resmi SIKARYA.'
   }
 ]);
 

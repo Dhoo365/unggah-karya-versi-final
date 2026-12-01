@@ -184,7 +184,7 @@ function goBack() {
 
 <style scoped>
 .st-content {
-  --background: #f5f8fc;
+  --background: #f7f9fb;
 }
 
 .st {
@@ -194,7 +194,7 @@ function goBack() {
   --line: #dde6f1;
   min-height: 100%;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-  background: #f5f8fc;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #1e293b;
 }

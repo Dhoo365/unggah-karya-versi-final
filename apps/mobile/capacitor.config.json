@@ -1,5 +1,11 @@
 {
-  "appId": "com.myproject.app",
-  "appName": "My Project",
-  "webDir": "dist"
+  "appId": "com.sikarya.dikdasulut",
+  "appName": "SIKARYA",
+  "webDir": "dist",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "backgroundColor": "#003178"
+    }
+  }
 }

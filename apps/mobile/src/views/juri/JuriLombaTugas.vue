@@ -2,22 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="tugas-content">
       <div class="tugas">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <div class="topbar__logo"><ion-icon :icon="hammerOutline" /></div>
-            <div class="topbar__text">
-              <div class="topbar__row">
-                <h1 class="topbar__title">SIKARYA</h1>
-                <span class="topbar__city">MANADO</span>
-              </div>
-              <p class="topbar__subtitle">Portal Penjurian Resmi Dikda Sulut</p>
-            </div>
-          </div>
-          <button class="topbar__bell" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-            <ion-icon :icon="notificationsOutline" />
-            <i class="topbar__dot"></i>
-          </button>
-        </header>
+        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Juri • Kota Manado">
+        </AppTopbar>
 
         <div class="body">
           <!-- Profil juri -->
@@ -131,7 +117,7 @@
               dan baru tampil ke peserta setelah diumumkan admin.
             </p>
             <div class="info__foot">
-              <span class="info__org">Sekretariat Disdikbud Kota Manado</span>
+              <span class="info__org">Sekretariat Dikda Sulut</span>
               <a class="info__link" href="#" @click.prevent="bukaDokumen('panduan-rubrik')">Unduh Panduan Rubrik PDF</a>
             </div>
           </section>
@@ -144,6 +130,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { ref, computed, reactive } from 'vue';
 import { IonPage, IonContent, IonIcon, useIonRouter, onIonViewWillEnter } from '@ionic/vue';
 import {
@@ -974,4 +961,4 @@ function bukaRekap(to: string) {
   font-size: 13px;
   color: #64748b;
 }
-</style>
+</style>

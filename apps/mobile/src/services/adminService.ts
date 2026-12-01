@@ -9,6 +9,7 @@
 import {
   supabase, PesanError, pastikan, panggilFungsi, pasangSesi, urlBerkas, namaBerkas, unggahBerkas,
 } from '../lib/supabase';
+import { urlDokumenResmi } from '../lib/dokumenResmi';
 
 const BUCKET_DOKUMEN_LOMBA = 'dokumen-lomba';
 
@@ -22,8 +23,8 @@ async function idProfilSaya(): Promise<number> {
 
 /** Pilihan "Unit Kerja Otoritas" di halaman login (hanya informasi, semua admin akses penuh). */
 export const UNIT_KERJA: Record<string, string> = {
-  'disdikbud-manado-pembinaan': 'Disdikbud Kota Manado - Seksi Pembinaan',
-  'disdikbud-manado-dapodik': 'Disdikbud Kota Manado - Verifikator Dapodik',
+  'disdikbud-manado-pembinaan': 'Dikda Sulut - Seksi Pembinaan',
+  'disdikbud-manado-dapodik': 'Dikda Sulut - Verifikator Data Peserta',
   'cabdin-sulut-manado': 'Cabang Dinas Pendidikan Sulut - Wilayah Manado',
   'tim-lomba-sikarya': 'Tim Pengelola Lomba SIKARYA Sulut',
 };
@@ -77,6 +78,17 @@ export async function kirimResetSandiAdmin(nip: string) {
     aksi: 'lupa-sandi', jenis: 'petugas', peran: 'admin', nomor: nip,
     redirectTo: `${window.location.origin}/adminlogin`,
   });
+  return { ok: true };
+}
+
+/** Simpan unit kerja admin yang sedang login. */
+export async function ubahUnitAdmin(unit: string) {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new PesanError('Sesi berakhir. Silakan masuk kembali.');
+  pastikan(
+    await supabase.from('Profil_Pengguna').update({ unit_kerja: unit, diperbarui_pada: new Date().toISOString() }).eq('id_auth', u.user.id),
+    'Gagal menyimpan unit kerja.',
+  );
   return { ok: true };
 }
 
@@ -545,14 +557,25 @@ export async function ambilPengumumanAdmin(batas = 5): Promise<PengumumanAdmin[]
   }));
 }
 
-export async function rilisPengumuman(data: { judul: string; ringkasan: string; draf?: boolean }) {
+export async function rilisPengumuman(data: {
+  judul: string; ringkasan: string; draf?: boolean; tautanRapat?: string; lampiran?: File | null;
+}) {
   const dibuatOleh = await idProfilSaya();
+  const tautan = (data.tautanRapat ?? '').trim();
+  if (tautan && !/^https?:\/\/\S+$/i.test(tautan)) throw new PesanError('Tautan rapat harus diawali http:// atau https://');
+  let lokasiLampiran: string | null = null;
+  if (data.lampiran) {
+    if (data.lampiran.type !== 'application/pdf') throw new PesanError('Lampiran harus berformat PDF.');
+    lokasiLampiran = await unggahBerkas('pengumuman', data.lampiran, BUCKET_DOKUMEN_LOMBA);
+  }
   const r = pastikan(
     await supabase
       .from('Pengumuman')
       .insert({
         judul: data.judul,
         ringkasan: data.ringkasan || null,
+        tautan_rapat: tautan || null,
+        lokasi_lampiran: lokasiLampiran,
         status: data.draf ? 'draf' : 'terbit',
         diterbitkan_pada: data.draf ? null : new Date().toISOString(),
         dibuat_oleh: dibuatOleh,
@@ -1041,8 +1064,9 @@ export async function terbitkanPiagam(nama: string): Promise<{ ok: boolean }> {
 
 /* ---------- Dokumen (SK, pakta, rapor, laporan) ---------- */
 
-export async function ambilUrlDokumenAdmin(jenis: string, id: string | number = ''): Promise<string> {
-  // TODO: dokumen admin (SK dewan juri, pakta, rapor, laporan) belum disimpan di database.
-  console.info('dokumen belum tersedia:', jenis, id);
+export async function ambilUrlDokumenAdmin(jenis: string, _id: string | number = ''): Promise<string> {
+  if (jenis === 'sk-dewan-juri' || jenis === 'sk-kadis-penugasan-juri') return urlDokumenResmi('sk-dewan-juri');
+  if (jenis === 'pakta-integritas-juri') return urlDokumenResmi('pakta-integritas-juri');
+  if (jenis === 'sk-regulasi-penilaian') return urlDokumenResmi('sk-regulasi-penilaian');
   throw new PesanError('Dokumen ini belum tersedia di sistem.');
 }

@@ -32,8 +32,8 @@
             <h1>Berkas Pengajuan Sedang Ditinjau</h1>
 
             <p>
-              Data Dapodik dan SK Penugasan Anda sedang dalam antrean verifikasi oleh Verifikator
-              Dinas Pendidikan Daerah Provinsi Sulawesi Utara (Cabdin).
+              Data identitas dan SK Penugasan Anda sedang dalam antrean verifikasi oleh Admin
+              Dikda Sulut.
             </p>
 
             <div class="stage">
@@ -122,7 +122,7 @@
 
             <button type="button" class="btn-soft" @click="hubungiHelpdesk">
               <ion-icon :icon="headsetOutline" />
-              Hubungi Helpdesk Cabdin Sulut
+              Hubungi Helpdesk Dikda Sulut
             </button>
 
             <button type="button" class="btn-outline" @click="keluar">

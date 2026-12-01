@@ -5,6 +5,7 @@
  * `daftar_talenta`; tidak ada fungsi yang mengubah data lomba.
  */
 import { supabase, PesanError, pastikan, panggilFungsi, pasangSesi } from '../lib/supabase';
+import { urlDokumenResmi } from '../lib/dokumenResmi';
 
 /* ---------- Sesi ---------- */
 
@@ -269,9 +270,7 @@ export function unduhBerkas(url: string, nama: string) {
 export type JenisDokumenPimpinan = 'log-audit-tte' | 'buku-saku-tte';
 
 export async function ambilUrlDokumenPimpinan(jenis: JenisDokumenPimpinan): Promise<string> {
-  // TODO: dokumen pimpinan belum disimpan di database.
-  console.info('dokumen pimpinan belum tersedia:', jenis);
-  throw new PesanError('Dokumen ini belum tersedia di sistem.');
+  if (jenis === 'buku-saku-tte') return urlDokumenResmi('panduan-pimpinan');
+  throw new PesanError('Log audit belum tersedia di sistem.');
 }
 
-export const HOTLINE_IT = 'tel:0431000000'; // GANTI dengan nomor asli

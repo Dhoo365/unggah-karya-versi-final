@@ -2,23 +2,9 @@
   <ion-page>
     <ion-content :fullscreen="true" class="siswa-content">
       <div class="siswa">
-        <header class="topbar">
-          <button class="topbar__btn" type="button" aria-label="Kembali" @click="kembali()">
-            <ion-icon :icon="arrowBackOutline" />
-          </button>
-          <div class="topbar__text">
-            <h1 class="topbar__title">Data Siswa {{ SEKOLAH }}</h1>
-            <p class="topbar__subtitle">SIKARYA Dikda Sulut</p>
-          </div>
-          <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Cari" @click="fokusCari">
-              <ion-icon :icon="searchOutline" />
-            </button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Data Siswa" :subjudul="SEKOLAH">
+          <button class="app-topbar__btn" type="button" aria-label="Cari" @click="fokusCari"><ion-icon :icon="searchOutline" /></button>
+        </AppTopbar>
 
         <div class="body">
           <!-- Info isolasi data -->
@@ -191,7 +177,7 @@
           </section>
 
           <p class="foot">
-            Dinas Pendidikan Daerah Provinsi Sulawesi Utara © {{ new Date().getFullYear() }}. Data perlindungan siswa terlindungi enkripsi SHA-256.
+            Dinas Pendidikan Daerah Provinsi Sulawesi Utara © {{ new Date().getFullYear() }}. Data siswa hanya digunakan untuk keperluan lomba.
           </p>
         </div>
       </div>
@@ -202,6 +188,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { ref, computed, nextTick, watch } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {

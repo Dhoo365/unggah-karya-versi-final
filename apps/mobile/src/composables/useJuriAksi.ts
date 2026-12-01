@@ -2,7 +2,6 @@ import { useIonRouter } from '@ionic/vue';
 import { useGuruAksi } from './useGuruAksi';
 import {
   keluarJuri,
-  ambilNotifikasi,
   ambilJadwal,
   ambilKriteria,
   simpanNilai,
@@ -18,7 +17,7 @@ import type { JenisDokumenJuri } from '../services/juriService';
 export const JURI_ROUTES = {
   login: '/loginjuri',
   lupaSandi: '/jurilupasandi',
-  portal: '/pilihakun',
+  portal: '/pilihlogin',
   beranda: '/berandajuri',
   antrean: '/antreanjuri',
   riwayat: '/riwayatjuri',
@@ -48,15 +47,8 @@ export function useJuriAksi() {
   }
 
   /** Daftar notifikasi; menekan salah satunya membuka halaman terkait. */
-  async function bukaNotifikasi() {
-    const daftar = await g.jalankan('Memuat notifikasi...', ambilNotifikasi);
-    if (!daftar) return;
-    if (!daftar.length) return g.toast('Belum ada notifikasi baru.');
-    const p = await g.pilihMenu(
-      'Notifikasi',
-      daftar.map((n) => ({ text: n.judul, value: n.tujuan ?? '' })),
-    );
-    if (p) g.buka(p);
+  function bukaNotifikasi() {
+    g.buka('/notifikasi', 'Halaman notifikasi');
   }
 
   async function bukaJadwal() {

@@ -7,6 +7,7 @@ import {
   loadingController,
 } from '@ionic/vue';
 import type { AlertInput } from '@ionic/vue';
+import { opsiHelpdesk, PESAN_HELPDESK_KOSONG } from '../lib/kontak';
 import { alertCircle, checkmarkCircle, closeCircle, informationCircle } from 'ionicons/icons';
 import {
   masukKartu, keluarKartu, masukSheet, keluarSheet, masukToast, keluarToast, rayakan,
@@ -26,11 +27,11 @@ export const GURU_ROUTES = {
   lomba: '/kataloglomba',
   profil: '/guruprofil',
   pengumuman: '/gurupengumuman',
-  notifikasi: '/guru/notifikasi',
+  notifikasi: '/notifikasi',
   riwayat: '/guru/riwayat',
   sertifikat: '/guru/sertifikat',
   keamanan: '/gurukatasandi',
-  kontak: '/gurudapodik',
+  kontak: '/gurukontak',
   panduan: '/gurupanduan',
   riwayatSiswa: (nisn: string) => `/gururiwayatsiswa?nisn=${nisn}`,
   unggahKarya: '/guruunggahkarya',
@@ -40,13 +41,6 @@ export const GURU_ROUTES = {
   statusPerbaikan: '/gurustatusperbaikan',
   statusDitolak: '/guruditolak',
   login: '/loginguru',
-};
-
-export const HELPDESK = {
-  // GANTI dengan kontak asli
-  whatsapp: 'https://wa.me/62XXXXXXXXXX?text=Halo%20Helpdesk%20SIKARYA',
-  email: 'mailto:helpdesk@dikda.sulutprov.go.id',
-  telepon: 'tel:0431000000',
 };
 
 type Warna = 'success' | 'danger' | 'warning' | 'medium' | 'primary';
@@ -317,11 +311,9 @@ export function useGuruAksi() {
   }
 
   async function bukaBantuan() {
-    const p = await pilihMenu('Pusat Bantuan Dikda Sulut', [
-      { text: 'Chat WhatsApp Helpdesk', value: HELPDESK.whatsapp },
-      { text: 'Kirim Email', value: HELPDESK.email },
-      { text: 'Telepon Hotline Cabdin', value: HELPDESK.telepon },
-    ]);
+    const opsi = opsiHelpdesk();
+    if (!opsi.length) return info('Pusat Bantuan', PESAN_HELPDESK_KOSONG);
+    const p = await pilihMenu('Pusat Bantuan Dikda Sulut', opsi);
     if (p) bukaUrl(p);
   }
 
@@ -380,4 +372,4 @@ export function useGuruAksi() {
     buka, adaRute, kembali, bukaUrl, pilihBerkas, bagikan,
     bukaMenuGuru, bukaNotifikasi, bukaBantuan, keluar, uploadKaryaBaru,
   };
-}
+}

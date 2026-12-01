@@ -15,13 +15,7 @@
           <!-- Hero -->
           <section class="hero">
             <div class="hero__logo">
-              <svg viewBox="0 0 40 40" aria-hidden="true">
-                <rect x="2" y="2" width="36" height="36" rx="9" fill="#dbeafe" />
-                <path d="M9 31 L20 9 L25 19 L18 31 Z" fill="#1d4f9c" />
-                <path d="M18 31 L25 19 L32 31 Z" fill="#2f7be0" />
-                <path d="M22 8 L31 6 L28 14 Z" fill="#f5b800" />
-                <circle cx="29" cy="21" r="2.6" fill="#f5b800" />
-              </svg>
+              <LogoSikarya varian="ubin" />
               <span class="hero__badge"><ion-icon :icon="ribbonOutline" /></span>
             </div>
             <span class="pill">
@@ -35,7 +29,7 @@
           <!-- Form -->
           <form class="card" novalidate @submit.prevent="submit">
             <div class="field">
-              <label class="label" for="nuptk">NUPTK / PegID Dapodik <i>*</i></label>
+              <label class="label" for="nuptk">NUPTK / PegID <i>*</i></label>
               <div class="input" :class="{ 'input--error': errors.nuptk }">
                 <ion-icon class="input__icon" :icon="idCardOutline" />
                 <input
@@ -51,7 +45,7 @@
               </div>
               <p class="hint" :class="{ 'hint--error': errors.nuptk }">
                 <ion-icon :icon="informationCircleOutline" />
-                {{ errors.nuptk || '16 digit NUPTK atau NIK/PegID terdaftar di Dapodik' }}
+                {{ errors.nuptk || '16 digit NUPTK atau NIK/PegID yang didaftarkan' }}
               </p>
             </div>
 
@@ -90,29 +84,7 @@
               {{ loading ? 'Memproses...' : 'Masuk ke Dashboard Guru' }}
               <ion-icon v-if="!loading" :icon="arrowForwardOutline" />
             </button>
-
-            <div class="divider"><span>ATAU MASUK CEPAT</span></div>
-
-            <button class="google" type="button" @click="loginGoogle">
-              <svg viewBox="0 0 48 48" aria-hidden="true">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-              </svg>
-              Masuk dengan Akun Google
-            </button>
           </form>
-
-          <!-- Status pengajuan -->
-          <button class="status" type="button" @click="toStatus">
-            <span class="status__icon"><ion-icon :icon="searchOutline" /></span>
-            <span class="status__text">
-              <strong>Status Pengajuan Akun?</strong>
-              <span>Cek verifikasi admin Cabdin Manado</span>
-            </span>
-            <span class="status__go"><ion-icon :icon="chevronForwardOutline" /></span>
-          </button>
 
           <!-- Daftar -->
           <div class="register">
@@ -125,8 +97,8 @@
           <aside class="help">
             <ion-icon :icon="helpCircleOutline" />
             <p>
-              Kendala validasi NUPTK atau penugasan sekolah? Hubungi <b>Admin Cabdin Wilayah Manado</b> atau
-              Operator Dapodik sekolah Anda.
+              Kendala validasi NUPTK atau penugasan sekolah? Hubungi <b>Admin Dikda Sulut</b> atau
+              operator sekolah Anda.
             </p>
           </aside>
         </main>
@@ -144,7 +116,7 @@ import { loginGuru, kirimResetSandiGuru } from '../../services/guruService';
 import {
   arrowBackOutline,
   arrowForwardOutline,
-  chevronForwardOutline,
+
   eyeOffOutline,
   eyeOutline,
   helpCircleOutline,
@@ -153,9 +125,10 @@ import {
   lockClosed,
   openOutline,
   ribbonOutline,
-  searchOutline,
+
   shieldCheckmarkOutline,
 } from 'ionicons/icons';
+import LogoSikarya from '../../components/LogoSikarya.vue';
 
 const router = useRouter();
 const ionRouter = useIonRouter();
@@ -218,10 +191,6 @@ async function submit() {
   }
 }
 
-function loginGoogle() {
-  toast('Login Google untuk guru belum tersedia. Silakan masuk dengan NUPTK.', 'warning');
-}
-
 async function forgot() {
   const isian = await formAlert(
     'Lupa Kata Sandi',
@@ -238,10 +207,6 @@ async function forgot() {
   );
 }
 
-function toStatus() {
-  router.push(GURU_ROUTES.statusMenunggu);
-}
-
 function toRegister() {
   router.push(GURU_ROUTES.daftar);
 }
@@ -253,7 +218,7 @@ function goBack() {
 
 <style scoped>
 .lg-content {
-  --background: #f6f8fc;
+  --background: #f7f9fb;
 }
 
 .lg {
@@ -261,7 +226,7 @@ function goBack() {
   --blue: #0b4a9f;
   min-height: 100%;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
-  background: #f6f8fc;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #0f172a;
 }
@@ -524,104 +489,7 @@ function goBack() {
   opacity: 0.75;
 }
 
-/* Divider */
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 18px 0 14px;
-  font-size: 12.5px;
-  letter-spacing: 0.8px;
-  color: #64748b;
-}
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: #dfe5ec;
-}
-
-.google {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  width: 100%;
-  height: 56px;
-  border: 0;
-  border-radius: 14px;
-  background: #f1f3f6;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 500;
-  color: #0f172a;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-.google svg {
-  width: 24px;
-  height: 24px;
-}
-.google:active {
-  background: #e7eaef;
-}
-
 /* ---------- Status ---------- */
-.status {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  margin-top: 18px;
-  padding: 12px 14px 12px 12px;
-  border: 0;
-  border-radius: 16px;
-  background: #deebfb;
-  font: inherit;
-  text-align: left;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-.status__icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: #fff;
-  color: var(--blue);
-  font-size: 22px;
-}
-.status__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  line-height: 1.3;
-}
-.status__text strong {
-  font-size: 16px;
-  font-weight: 500;
-  color: #0f172a;
-}
-.status__text span {
-  font-size: 14px;
-  color: #334155;
-}
-.status__go {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--blue);
-  font-size: 20px;
-}
 
 /* ---------- Daftar ---------- */
 .register {
@@ -678,8 +546,6 @@ function goBack() {
 .icon-btn:focus-visible,
 .eye:focus-visible,
 .cta:focus-visible,
-.google:focus-visible,
-.status:focus-visible,
 .forgot:focus-visible,
 .register a:focus-visible,
 .check input:focus-visible {

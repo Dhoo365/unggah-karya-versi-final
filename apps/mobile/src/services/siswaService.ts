@@ -11,8 +11,9 @@
  */
 
 import {
-  supabase, pastikan, PesanError, unggahBerkas, BUCKET_SISWA, panggilFungsi, pasangSesi, gantiSandiAkun,
+  supabase, pastikan, PesanError, unggahBerkas, BUCKET_SISWA, panggilFungsi, pasangSesi, gantiSandiAkun, keDaftar,
 } from '../lib/supabase';
+import { urlDokumenResmi } from '../lib/dokumenResmi';
 
 const jeda = (ms = 600) => new Promise((r) => setTimeout(r, ms));
 
@@ -115,14 +116,6 @@ export async function kirimResetSandi(nisn: string) {
 export async function keluarSiswa() {
   await supabase.auth.signOut();
   return { ok: true };
-}
-
-/** Cek NISN ke Dapodik. Mengembalikan data siswa jika ditemukan. */
-export async function cekNisnDapodik(nisn: string) {
-  // TODO: return (await api.get(`/dapodik/siswa/${nisn}`)).data;
-  // Belum terhubung ke Dapodik: anggap NISN valid, field dikosongkan agar isian pengguna tidak tertimpa.
-  await jeda(500);
-  return { nama: '', sekolah: '', jenjang: '', kelas: '' };
 }
 
 export interface DataDaftarSiswa {
@@ -429,8 +422,9 @@ export async function ambilKaryaSaya(): Promise<KaryaSaya[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (data as any[]).map((k) => {
     const lomba = k.Bidang_Lomba?.Lomba ?? {};
-    const karya = k.Karya_Lomba[0];
-    const hasil = (k.Hasil_Lomba ?? []).find((h: { status_pengumuman: string }) => h.status_pengumuman === 'diumumkan');
+    const karya = keDaftar(k.Karya_Lomba)[0];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const hasil = keDaftar<any>(k.Hasil_Lomba).find((h) => h.status_pengumuman === 'diumumkan');
     return {
       idKaryaLomba: karya.id,
       idLomba: lomba.id,
@@ -444,7 +438,7 @@ export async function ambilKaryaSaya(): Promise<KaryaSaya[]> {
       nilai: hasil?.nilai_akhir ?? null,
       peringkat: hasil?.peringkat ?? null,
       catatanJuri: hasil?.catatan_juri ?? null,
-      idSertifikat: hasil?.Sertifikat_Pemenang?.[0]?.id ?? null,
+      idSertifikat: keDaftar<{ id: number }>(hasil?.Sertifikat_Pemenang)[0]?.id ?? null,
       adaSk: !!(hasil && lomba.lokasi_sk_pemenang),
       namaGuru: karya.nama_guru_pembimbing ?? '',
       nipGuru: karya.nip_pembimbing ?? '',
@@ -461,7 +455,8 @@ export type JenisDokumenSiswa =
  * URL dokumen siswa.
  * - 'e-sertifikat' / 'sertifikat-partisipasi': id = id Sertifikat_Pemenang (URL bertanda tangan, 10 menit)
  * - 'sk-pemenang': id = id Lomba
- * - 'portofolio' / 'panduan': belum tersedia
+ * - 'panduan': dokumen resmi yang diunggah admin
+ * - 'portofolio': belum tersedia
  */
 export async function ambilUrlDokumenSiswa(jenis: JenisDokumenSiswa, id: string = ''): Promise<string> {
   if (jenis === 'e-sertifikat' || jenis === 'sertifikat-partisipasi') {
@@ -492,6 +487,7 @@ export async function ambilUrlDokumenSiswa(jenis: JenisDokumenSiswa, id: string 
     if (!l?.lokasi_sk_pemenang) throw new PesanError('SK pemenang belum diterbitkan.');
     return supabase.storage.from(BUCKET_DOKUMEN_LOMBA).getPublicUrl(l.lokasi_sk_pemenang).data.publicUrl;
   }
+  if (jenis === 'panduan') return urlDokumenResmi('panduan-siswa');
   throw new PesanError('Dokumen ini belum tersedia.');
 }
 
@@ -578,19 +574,11 @@ export async function unggahUlangSkSertifikat(id: string, berkas: File) {
 /** Dari tautan lupa sandi (mode pemulihan) sandi lama tidak diminta. */
 export const ubahSandiSiswa = gantiSandiAkun;
 
-export async function ambilNotifikasiSiswa() {
-  // TODO: return (await api.get('/siswa/notifikasi')).data;
-  await jeda(400);
-  return [
-    { id: 1, judul: 'Karya FLS2N Anda sedang dinilai juri', tujuan: '/siswahasil' },
-    { id: 2, judul: 'Sertifikat Robotik perlu perbaikan berkas', tujuan: '/siswavalidasi' },
-    { id: 3, judul: 'Lomba baru dibuka: OSD Sulut 2025', tujuan: '/berandasiswa' },
-  ];
+/** Guru pembimbing aktif di sekolah siswa (nama + WhatsApp), lewat RPC aman. */
+export async function ambilKontakGuru(): Promise<{ nama: string; wa: string; mapel: string }[]> {
+  const { data, error } = await supabase.rpc('kontak_guru_sekolah_saya');
+  if (error) throw new PesanError('Gagal memuat kontak guru pembimbing.');
+  return ((data ?? []) as { nama: string; no_wa: string; mapel: string | null }[]).map((g) => ({
+    nama: g.nama, wa: g.no_wa, mapel: g.mapel ?? '',
+  }));
 }
-
-/** Kontak guru pembimbing & operator sekolah. GANTI dengan data dari server. */
-export const KONTAK_SEKOLAH = {
-  guruWa: 'https://wa.me/62XXXXXXXXXX?text=Halo%20Bapak%2FIbu%20Guru%20Pembimbing',
-  operatorWa: 'https://wa.me/62XXXXXXXXXX?text=Halo%20Operator%20Dapodik',
-  operatorTelp: 'tel:0431000000',
-};

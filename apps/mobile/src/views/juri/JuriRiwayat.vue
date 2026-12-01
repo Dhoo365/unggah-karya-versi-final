@@ -2,16 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="riwayat-content">
       <div class="riwayat">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <div class="topbar__logo"><ion-icon :icon="hammerOutline" /></div>
-            <div class="topbar__text">
-              <h1 class="topbar__title">SIKARYA Juri Manado</h1>
-              <p class="topbar__subtitle">Dikda Prov. Sulut • Disdikbud Manado</p>
-            </div>
-          </div>
-          <button class="topbar__bell" type="button" aria-label="Notifikasi" @click="bukaNotifikasi"><ion-icon :icon="notificationsOutline" /></button>
-        </header>
+        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Juri • Kota Manado">
+        </AppTopbar>
 
         <div class="body">
           <!-- Judul -->
@@ -138,6 +130,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
@@ -936,4 +929,4 @@ function kirimPleno() {
   font-size: 13px;
   color: #64748b;
 }
-</style>
+</style>

@@ -12,20 +12,14 @@
 
         <header class="hero">
           <div class="hero__logo">
-            <svg viewBox="0 0 40 40" aria-hidden="true">
-              <path d="M6 36 L20 8 L26 20 L18 36 Z" fill="#1d4f9c" />
-              <path d="M18 36 L26 20 L34 36 Z" fill="#2f7be0" />
-              <path d="M22 6 L32 4 L28 14 Z" fill="#f5b800" />
-              <circle cx="30" cy="22" r="3" fill="#f5b800" />
-            </svg>
+            <LogoSikarya />
             <span class="hero__role"><ion-icon :icon="hammerOutline" /></span>
           </div>
 
           <span class="hero__pill">Portal Dewan Juri • Kota Manado</span>
           <h1 class="hero__title">Masuk Portal Juri</h1>
           <p class="hero__desc">
-            Silakan masuk menggunakan NIP / ID Registrasi Juri dan kata sandi yang telah terverifikasi oleh Disdikbud Kota
-            Manado.
+            Silakan masuk menggunakan NIP / ID Registrasi Juri dan kata sandi yang telah terverifikasi oleh Dikda Sulut.
           </p>
         </header>
 
@@ -33,7 +27,7 @@
           <div class="field">
             <div class="field__head">
               <label class="field__label" for="nip">NIP / NIDN / ID Juri Resmi</label>
-              <a class="field__link field__link--small" href="#" @click.prevent="bukaDokumen('sk-disdikbud')">SK Disdikbud 2026</a>
+              <a class="field__link field__link--small" href="#" @click.prevent="bukaDokumen('sk-disdikbud')">SK Dikda Sulut 2026</a>
             </div>
             <div class="input">
               <ion-icon class="input__icon" :icon="idCardOutline" />
@@ -48,7 +42,7 @@
                 @keyup.enter="fokusSandi"
               />
             </div>
-            <p class="field__hint"><ion-icon :icon="informationCircleOutline" /> Sesuai SK Penugasan Kadis Dikda Sulut &amp; Disdikbud Manado</p>
+            <p class="field__hint"><ion-icon :icon="informationCircleOutline" /> Sesuai SK Penugasan Kadis Dikda Sulut • Kota Manado</p>
           </div>
 
           <div class="field">
@@ -85,8 +79,6 @@
             {{ memuat ? 'Memverifikasi...' : 'Masuk ke Panel Juri' }}
             <ion-icon v-if="!memuat" :icon="arrowForwardOutline" />
           </button>
-
-          <div class="or"><span>Atau verifikasi biometrik / dinas</span></div>
         </section>
 
         <section class="help">
@@ -94,7 +86,7 @@
           <div class="help__body">
             <b class="help__title">Belum Menerima SK atau Akun Belum Aktif?</b>
             <p class="help__text">
-              Silakan hubungi Sekretariat Panitia FLS2N/O2SN Disdikbud Kota Manado atau Sekretaris Dewan Juri untuk penerbitan
+              Silakan hubungi Sekretariat Panitia FLS2N/O2SN Dikda Sulut atau Sekretaris Dewan Juri untuk penerbitan
               token akses.
             </p>
             <a class="help__link" href="#" @click.prevent="bukaBantuan"><ion-icon :icon="headsetOutline" /> Hubungi Helpdesk Panitia</a>
@@ -124,6 +116,7 @@ import {
 import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
 import { loginJuri, aturSandiJuri, namaJuriSaya } from '../../services/juriService';
 import { perluAturSandi, selesaiPemulihanSandi, supabase } from '../../lib/supabase';
+import LogoSikarya from '../../components/LogoSikarya.vue';
 
 const ionRouter = useIonRouter();
 const { kembali, bukaDokumen, bukaBantuan, toast, formAlert, jalankan } = useJuriAksi();
@@ -512,28 +505,6 @@ function lupaSandi() {
   font-size: 22px;
 }
 
-.or {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 22px;
-}
-
-.or::before,
-.or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: #cbd5e1;
-}
-
-.or span {
-  font-size: 12px;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: #94a3b8;
-}
-
 /* Bantuan */
 .help {
   display: flex;
@@ -580,4 +551,4 @@ function lupaSandi() {
 .help__link ion-icon {
   font-size: 18px;
 }
-</style>
+</style>

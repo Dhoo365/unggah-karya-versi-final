@@ -99,7 +99,7 @@
             <span>
               Pusat Bantuan Teknis Dinas Pendidikan Daerah Provinsi Sulawesi Utara
             </span>
-            <small>Versi Aplikasi v2.4.0 (Android Native Layout)</small>
+            <small>SIKARYA Dikda Sulut v1.0.0</small>
           </footer>
 
         </main>

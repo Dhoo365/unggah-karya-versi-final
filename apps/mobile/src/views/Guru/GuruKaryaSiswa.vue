@@ -1,25 +1,8 @@
 <template>
   <ion-page>
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="topbar">
-        <ion-buttons slot="start">
-          <ion-button aria-label="Kembali" @click="kembali()">
-            <ion-icon slot="icon-only" :icon="arrowBack" />
-          </ion-button>
-        </ion-buttons>
-        <div class="topbar__title">
-          <h1>Karya Siswa Sekolah</h1>
-          <p>{{ akun?.sekolah || 'Sekolah Anda' }} <i class="dot" /> Dikda Sulut</p>
-        </div>
-        <ion-buttons slot="end">
-          <ion-button aria-label="Filter" @click="pilihFilter"><ion-icon slot="icon-only" :icon="optionsOutline" /></ion-button>
-          <ion-button aria-label="Notifikasi" class="bell" @click="bukaNotifikasi">
-            <ion-icon slot="icon-only" :icon="notificationsOutline" />
-            <span class="bell__dot" />
-          </ion-button>
-        </ion-buttons>
-      </ion-toolbar>
-    </ion-header>
+    <AppTopbar judul="Karya Siswa" :subjudul="akun?.sekolah || 'Sekolah Anda'">
+      <button class="app-topbar__btn" type="button" aria-label="Filter" @click="pilihFilter"><ion-icon :icon="optionsOutline" /></button>
+    </AppTopbar>
 
     <ion-content :fullscreen="true" class="page">
       <ion-refresher slot="fixed" @ionRefresh="muatUlang">
@@ -40,7 +23,7 @@
         <!-- Hero upload -->
         <section class="hero">
           <div class="hero__top">
-            <span class="hero__pill">Auto-validasi Dapodik &amp; Berkas</span>
+            <span class="hero__pill">Cek Format &amp; Ukuran Berkas Otomatis</span>
             <ion-icon :icon="cloudUploadOutline" class="hero__cloud" />
           </div>
           <h2>Daftarkan Karya Inovasi Siswa</h2>
@@ -159,6 +142,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {

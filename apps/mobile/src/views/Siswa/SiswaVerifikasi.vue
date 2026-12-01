@@ -129,14 +129,14 @@
           </button>
           <button type="button" class="ghost" @click="hubungiOperator">
             <ion-icon :icon="helpCircleOutline" />
-            Bantuan Dapodik
+            Bantuan Sekolah
           </button>
         </div>
 
         <footer class="foot">
           <p class="foot__ssl"><ion-icon :icon="shieldCheckmarkOutline" /> Sistem Resmi Terenkripsi SSL 256-bit</p>
           <p>
-            © 2025 Dinas Pendidikan Daerah Provinsi Sulawesi Utara.<br />
+            © {{ new Date().getFullYear() }} Dinas Pendidikan Daerah Provinsi Sulawesi Utara.<br />
             Pemerintah Provinsi Sulawesi Utara.
           </p>
         </footer>
@@ -196,13 +196,13 @@ const steps = [
   },
   {
     n: 2,
-    title: 'Sinkronisasi Otomatis Dapodik',
-    desc: 'Sistem memvalidasi rekam data akademik sekolah wilayah Sulawesi Utara secara real-time.',
+    title: 'Verifikasi oleh Guru Pembimbing',
+    desc: 'Guru pembimbing di sekolah Anda memeriksa data lalu menyetujui akun.',
   },
   {
     n: 3,
     title: 'Akses Portofolio & Lomba',
-    desc: 'Siap mendaftar dan mengunggah berkas karya FLS2N, LKS SMK, O2SN, atau apresiasi GTK.',
+    desc: 'Siap mendaftar lomba tingkat Kota Manado dan mengunggah karya Anda.',
   },
 ];
 
@@ -328,7 +328,7 @@ function goBack() {
 
 <style scoped>
 .ver-content {
-  --background: #f4f8fd;
+  --background: #f7f9fb;
 }
 
 .ver {
@@ -338,7 +338,7 @@ function goBack() {
   --line: #dbe5f1;
   min-height: 100%;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-  background: #f4f8fd;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #1e293b;
 }

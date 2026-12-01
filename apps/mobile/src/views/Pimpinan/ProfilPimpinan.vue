@@ -2,23 +2,10 @@
   <ion-page>
     <ion-content :fullscreen="true" class="profil-content">
       <div class="profil">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <div class="topbar__logo"><ion-icon :icon="businessOutline" /></div>
-            <div class="topbar__text">
-              <span class="topbar__eyebrow">SIKARYA Dikda Sulut</span>
-              <h1 class="topbar__title">Executive Portal • Kepala Dinas</h1>
-            </div>
-          </div>
-          <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Kalender" @click="bukaAgenda"><ion-icon :icon="calendarOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-              <i class="topbar__dot"></i>
-            </button>
-            <div class="topbar__avatar" role="button" aria-label="Menu akun" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</div>
-          </div>
-        </header>
+        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Pimpinan • Kota Manado">
+          <button class="app-topbar__btn" type="button" aria-label="Agenda" @click="bukaAgenda"><ion-icon :icon="calendarOutline" /></button>
+          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Menu akun" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
+        </AppTopbar>
 
         <div class="body">
           <!-- Otoritas -->
@@ -132,6 +119,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
@@ -161,11 +149,11 @@ import {
 
 import PimpinanTabbar from './PimpinanTabbar.vue';
 import { usePimpinanAksi, PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
-import { ambilAkunPimpinan, ambilDasbor, inisialNama, HOTLINE_IT, type AkunPimpinan, type Dasbor } from '../../services/pimpinanService';
+import { ambilAkunPimpinan, ambilDasbor, inisialNama, type AkunPimpinan, type Dasbor } from '../../services/pimpinanService';
 import { gantiSandiAkun, PesanError } from '../../lib/supabase';
 
 const {
-  bukaAgenda, bukaNotifikasi, bukaMenuAkun, buka, bukaUrl, keluar, jalankan, toast, formAlert, info, inisialAkun,
+  bukaAgenda, bukaNotifikasi, bukaMenuAkun, bukaBantuan, buka, bukaUrl, keluar, jalankan, toast, formAlert, info, inisialAkun,
 } = usePimpinanAksi();
 
 const akun = ref<AkunPimpinan | null>(null);
@@ -256,12 +244,12 @@ function infoAkses() {
 /* ---------- Bantuan ---------- */
 
 const help = [
-  { key: 'hotline', title: 'Hotline Tim Teknis IT Dikda', desc: 'Layanan prioritas sekretariat', icon: headsetOutline, tone: 'blue', action: callOutline },
+  { key: 'hotline', title: 'Helpdesk SIKARYA', desc: 'WhatsApp, email, atau telepon tim teknis', icon: headsetOutline, tone: 'blue', action: callOutline },
   { key: 'panduan', title: 'Panduan Portal Pimpinan', desc: 'Cara membaca data pemantauan', icon: bookOutline, tone: 'blue', action: arrowForwardOutline },
 ];
 
 function bukaBantuanItem(key: string) {
-  if (key === 'hotline') bukaUrl(HOTLINE_IT);
+  if (key === 'hotline') bukaBantuan();
   else
     info(
       'Panduan Portal Pimpinan',
@@ -272,12 +260,12 @@ function bukaBantuanItem(key: string) {
 
 <style scoped>
 .profil-content {
-  --background: #f4f7fb;
+  --background: #f7f9fb;
 }
 
 .profil {
   min-height: 100%;
-  background: #f4f7fb;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #191c1e;
 }
@@ -1043,4 +1031,4 @@ function bukaBantuanItem(key: string) {
 
 /* === Perbaikan ukuran tombol (otomatis) === */
 .option__btn { min-height: 34px; white-space: nowrap; }
-</style>
+</style>

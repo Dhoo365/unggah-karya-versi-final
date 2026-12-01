@@ -2,36 +2,23 @@
   <ion-page>
     <ion-content :fullscreen="true" class="akun-content">
       <div class="akun">
-        <i class="akun__handle"></i>
-
         <div class="nav">
           <button class="nav__btn" type="button" aria-label="Kembali" @click="goBack">
             <ion-icon :icon="arrowBackOutline" />
           </button>
-          <span class="nav__step">Tahap 1 dari 2</span>
-          <button class="nav__btn" type="button" aria-label="Tutup" @click="close">
-            <ion-icon :icon="closeOutline" />
-          </button>
+          <span class="nav__badge"><i></i> Daftar Akun • Tahap 1 dari 2</span>
+          <span class="nav__spasi"></span>
         </div>
 
         <header class="head">
           <div class="head__logo">
-            <svg viewBox="0 0 40 40" aria-hidden="true">
-              <path d="M6 36 L20 8 L26 20 L18 36 Z" fill="#1d4f9c" />
-              <path d="M18 36 L26 20 L34 36 Z" fill="#2f7be0" />
-              <path d="M22 6 L32 4 L28 14 Z" fill="#f5b800" />
-              <circle cx="30" cy="22" r="3" fill="#f5b800" />
-            </svg>
+            <LogoSikarya />
           </div>
-          <div class="head__text">
-            <span class="head__eyebrow">SIKARYA Dikda Sulut</span>
-            <h1 class="head__title">Pilih Jenis Akun Pendaftaran</h1>
-          </div>
+          <h1 class="head__title">Pilih Jenis Akun</h1>
+          <p class="intro">Pilih peran Anda untuk memulai pendaftaran akun resmi SIKARYA Dikda Sulut.</p>
         </header>
 
-        <p class="intro">Silakan pilih peran Anda untuk memulai registrasi akun resmi di SIKARYA Dikda Sulut.</p>
-
-        <!-- Kartu Pendaftaran Utama (Siswa, Guru, Dewan Juri) -->
+        <!-- Kartu pendaftaran: hanya Siswa & Guru -->
         <article
           v-for="r in roles"
           :key="r.key"
@@ -65,35 +52,17 @@
           </div>
         </article>
 
-        <!-- Kartu Portal Khusus (Admin Dikda & Eksekutif Pimpinan) -->
-        <article
-          v-for="p in specialPortals"
-          :key="p.key"
-          class="portal-card"
-          :class="{ 'role--selected': selected === p.key }"
-          role="button"
-          tabindex="0"
-          :aria-label="p.name"
-          @click="choosePortal(p)"
-          @keydown.enter.prevent="choosePortal(p)"
-          @keydown.space.prevent="choosePortal(p)"
-        >
-          <div class="portal-card__icon" :class="'portal-card__icon--' + p.tone">
-            <ion-icon :icon="p.icon" />
+        <!-- Akun staf tidak mendaftar sendiri -->
+        <section class="staf">
+          <span class="staf__ikon"><ion-icon :icon="shieldCheckmarkOutline" /></span>
+          <div class="staf__teks">
+            <strong>Dewan Juri, Admin, atau Pimpinan?</strong>
+            <p>Akun Anda dibuat langsung oleh Admin Dikda Sulut, tidak perlu mendaftar. Silakan masuk melalui portal.</p>
+            <button class="staf__btn" type="button" @click="toLogin">
+              Masuk Portal <ion-icon :icon="arrowForwardOutline" />
+            </button>
           </div>
-
-          <div class="portal-card__body">
-            <div class="portal-card__top">
-              <h2 class="portal-card__name">{{ p.name }}</h2>
-              <span class="portal-card__tag" :class="'portal-card__tag--' + p.tone">{{ p.tag }}</span>
-            </div>
-            <p class="portal-card__desc">{{ p.desc }}</p>
-          </div>
-
-          <span class="portal-card__go" aria-hidden="true">
-            <ion-icon :icon="arrowForwardOutline" />
-          </span>
-        </article>
+        </section>
       </div>
     </ion-content>
 
@@ -101,14 +70,14 @@
       <div class="dock">
         <div class="dock__info">
           <ion-icon :icon="informationCircleOutline" />
-          <p>Pastikan data Anda sesuai dengan pangkalan data Dapodik Dikda Sulut.</p>
+          <p>Akun baru akan diverifikasi terlebih dahulu: siswa oleh guru pembimbing, guru oleh admin Dikda Sulut.</p>
         </div>
         <p class="dock__login">
           Sudah punya akun? <a :href="ROUTES.login" @click.prevent="toLogin">Masuk Portal</a>
         </p>
-        <p class="dock__help">
+        <p v-if="adaHelpdesk" class="dock__help">
           <ion-icon :icon="helpCircleOutline" /> Butuh bantuan pendaftaran?
-          <a :href="HELPDESK_URL" @click.prevent="openHelpdesk">Helpdesk Dikda Sulut</a>
+          <a href="#" @click.prevent="openHelpdesk">Helpdesk Dikda Sulut</a>
         </p>
       </div>
     </ion-footer>
@@ -121,37 +90,28 @@ import { IonPage, IonContent, IonFooter, IonIcon, alertController } from '@ionic
 import { useNav, ROUTES, ROLE_ROUTES } from '../composables/useOnboarding';
 import {
   arrowBackOutline,
-  closeOutline,
   arrowForwardOutline,
   schoolOutline,
   peopleOutline,
-  hammerOutline,
   shieldCheckmarkOutline,
-  shieldOutline,
   clipboardOutline,
   informationCircleOutline,
   helpCircleOutline,
 } from 'ionicons/icons';
+import LogoSikarya from '../components/LogoSikarya.vue';
+import { opsiHelpdesk } from '../lib/kontak';
 
 const { go, back, ionRouter } = useNav();
 
-// GANTI dengan kontak helpdesk yang asli (WhatsApp, email, atau halaman bantuan).
-const HELPDESK_URL = 'https://wa.me/62XXXXXXXXXX?text=Halo%20Helpdesk%20SIKARYA%2C%20saya%20butuh%20bantuan%20pendaftaran';
+// Kontak helpdesk diatur terpusat di src/lib/kontak.ts
+const opsiBantuan = opsiHelpdesk('Halo Helpdesk SIKARYA, saya butuh bantuan pendaftaran.');
+const adaHelpdesk = opsiBantuan.length > 0;
 
 type Role = {
   key: string; name: string; short: string; tone: string; icon: string;
   tag: string; desc: string; reqIcon: string; req: string; muted?: boolean;
 };
 
-type SpecialPortal = {
-  key: string;
-  name: string;
-  tag: string;
-  desc: string;
-  tone: 'blue' | 'amber';
-  icon: string;
-  route: string;
-};
 
 const selected = ref<string | null>(null);
 let busy = false;
@@ -160,43 +120,17 @@ const roles: Role[] = [
   {
     key: 'siswa', name: 'Siswa / Peserta Lomba', short: 'Siswa', tone: 'blue', icon: schoolOutline,
     tag: 'Peserta Mandiri / Tim',
-    desc: 'Daftar menggunakan NISN aktif dan data sekolah untuk mengunggah karya dan memantau kurasi lomba FLS2N, O2SN, dll.',
-    reqIcon: shieldCheckmarkOutline, req: 'Memerlukan NISN, Nama Sekolah, dan Surat Rekomendasi',
+    desc: 'Daftar menggunakan NISN dan asal sekolah untuk mengikuti lomba tingkat Kota Manado, mengunggah karya, dan melihat hasil penilaian.',
+    reqIcon: shieldCheckmarkOutline, req: 'NISN, asal sekolah, email & nomor WhatsApp aktif',
   },
   {
     key: 'guru', name: 'Guru Pembimbing', short: 'Guru', tone: 'amber', icon: peopleOutline,
     tag: 'Verifikator Sekolah',
-    desc: 'Daftar menggunakan NUPTK / NIP dan verifikasi sekolah untuk mendampingi, memvalidasi berkas, dan memantau karya siswa.',
-    reqIcon: clipboardOutline, req: 'Memerlukan NUPTK/NIP dan SK Penugasan Kepala Sekolah',
-  },
-  {
-    key: 'juri', name: 'Dewan Juri', short: 'Juri', tone: 'sky', icon: hammerOutline,
-    tag: 'Penilai & Kurator Lomba',
-    desc: 'Aktivasi akun panelis juri independen atau akademisi untuk penilaian karya, rubrik skor, dan kurasi talenta FLS2N/O2SN Kota Manado.',
-    reqIcon: shieldCheckmarkOutline, req: 'Memerlukan NIP/NIDN, Pakta Integritas, dan SK Penetapan Kadis',
+    desc: 'Daftar menggunakan NUPTK untuk memverifikasi akun siswa sekolah Anda, mendaftarkan mereka ke lomba, dan memantau karya.',
+    reqIcon: clipboardOutline, req: 'NUPTK, NIK, dan SK Penugasan dari Kepala Sekolah',
   },
 ];
 
-const specialPortals: SpecialPortal[] = [
-  {
-    key: 'admin',
-    name: 'Masuk sebagai Admin Dikda',
-    tag: 'Khusus Staf',
-    desc: 'Akses portal administrator & verifikator Dinas Dikda',
-    tone: 'blue',
-    icon: shieldCheckmarkOutline,
-    route: ROLE_ROUTES.admin ?? '/AdminLogin',
-  },
-  {
-    key: 'pimpinan',
-    name: 'Portal Eksekutif Pimpinan',
-    tag: 'Khusus Pimpinan',
-    desc: 'Akses khusus Kepala Balai, Dewan Pengarah & Otorisasi TTE BSrE',
-    tone: 'amber',
-    icon: shieldOutline,
-    route: ROLE_ROUTES.pimpinan ?? '/login-pimpinan',
-  },
-];
 
 /** Opsi tambahan jika peran tertentu diberi flag muted */
 async function confirmMuted(r: Role): Promise<boolean> {
@@ -227,131 +161,122 @@ async function choose(r: Role) {
   }
 }
 
-async function choosePortal(p: SpecialPortal) {
-  if (busy) return;
-  busy = true;
-  selected.value = p.key;
-  try {
-    await new Promise((res) => setTimeout(res, 120));
-    ionRouter.navigate(p.route, 'forward', 'push');
-  } finally {
-    selected.value = null;
-    busy = false;
-  }
-}
-
 const goBack = () => back(ROUTES.slides[2]);
-const close = () => go(ROUTES.login, 'root', 'replace');
 const toLogin = () => go(ROUTES.login, 'root', 'replace');
-const openHelpdesk = () => window.open(HELPDESK_URL, '_blank', 'noopener');
+const openHelpdesk = () => window.open(opsiBantuan[0]!.value, '_blank', 'noopener');
 </script>
 
 <style scoped>
 .akun-content {
-  --background: #fff;
+  --background: #f7f9fb;
 }
 
 .akun {
   min-height: 100%;
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) 20px 24px;
-  background: #fff;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 20px 24px;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #0f172a;
-}
-
-.akun__handle {
-  display: block;
-  width: 56px;
-  height: 6px;
-  margin: 0 auto 22px;
-  border-radius: 3px;
-  background: #d5d9e0;
 }
 
 :where(.akun) h1, :where(.akun) h2, :where(.akun) p {
   margin: 0;
 }
 
-/* Navigasi atas */
+/* Navigasi atas (sama dengan halaman Masuk ke Portal) */
 .nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
 }
 
 .nav__btn {
   display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 0;
-  background: none;
-  font-size: 28px;
-  color: #1f2937;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  font-size: 20px;
+  color: #003178;
   cursor: pointer;
 }
 
-.nav__step {
-  font-size: 12px;
+.nav__spasi {
+  width: 38px;
+}
+
+.nav__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: #0b4a8f;
+  color: #64748b;
+}
+
+.nav__badge i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f5b400;
 }
 
 /* Kepala */
 .head {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
+  margin-top: 22px;
+  text-align: center;
 }
 
 .head__logo {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 70px;
-  height: 70px;
-  flex: none;
-  border: 1px solid #d5d9e0;
-  border-radius: 20px;
-  background: #f1f4f9;
+  width: 84px;
+  height: 84px;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 0 40px rgba(47, 123, 224, 0.18), 0 4px 14px rgba(15, 23, 42, 0.08);
 }
 
 .head__logo svg {
-  width: 46px;
-  height: 46px;
-}
-
-.head__eyebrow {
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  color: #0b4a8f;
+  width: 52px;
+  height: 52px;
 }
 
 .head__title {
-  font-size: 24px;
-  line-height: 30px;
+  margin-top: 18px !important;
+  font-size: 28px;
+  line-height: 34px;
   font-weight: 800;
+  letter-spacing: -0.5px;
+  color: #003178;
 }
 
 .intro {
-  margin-top: 18px !important;
-  font-size: 15px;
-  line-height: 25px;
+  margin-top: 8px !important;
+  font-size: 14px;
+  line-height: 22px;
   color: #475569;
 }
 
 /* Kartu peran utama */
 .role {
   padding: 18px;
-  margin-top: 18px;
-  border: 2px solid #c3c6d4;
-  border-radius: 22px;
+  margin-top: 14px;
+  border: 1px solid #e2e6ee;
+  border-radius: 20px;
   background: #fff;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   cursor: pointer;
   transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   -webkit-tap-highlight-color: transparent;
@@ -687,5 +612,64 @@ const openHelpdesk = () => window.open(HELPDESK_URL, '_blank', 'noopener');
   font-weight: 700;
   color: #00639a;
   text-decoration: none;
+}
+
+/* Catatan akun staf (juri, admin, pimpinan) */
+.staf {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px dashed #c3cde0;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.staf__ikon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #e8eef8;
+  font-size: 20px;
+  color: #003178;
+}
+
+.staf__teks strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.staf__teks p {
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #5b6474;
+}
+
+.staf__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #003178;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+}
+
+.staf__btn:active {
+  transform: scale(0.97);
 }
 </style>

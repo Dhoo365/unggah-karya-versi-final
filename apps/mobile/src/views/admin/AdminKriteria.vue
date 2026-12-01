@@ -2,19 +2,9 @@
   <ion-page>
     <ion-content :fullscreen="true" class="kriteria-content">
       <div class="kriteria">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <div class="topbar__logo"><ion-icon :icon="shieldCheckmarkOutline" /></div>
-            <div class="topbar__text">
-              <h1 class="topbar__title">Kriteria &amp; Rubrik Nilai</h1>
-              <p class="topbar__subtitle">Standar Disdikbud Kota Manado</p>
-            </div>
-          </div>
-          <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi"><ion-icon :icon="notificationsOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Pengaturan" @click="pengaturan"><ion-icon :icon="settingsOutline" /></button>
-          </div>
-        </header>
+        <AppTopbar judul="Kriteria &amp; Rubrik" subjudul="Admin SIKARYA • Kota Manado">
+          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Pengaturan" @click="pengaturan"><ion-icon :icon="settingsOutline" /></button></template>
+        </AppTopbar>
 
         <div class="body">
           <!-- Regulasi -->
@@ -25,7 +15,7 @@
                 <span class="reg__tag">Regulasi 2026</span>
                 <small class="reg__sk">SK Disdik Sulut No. 44/Dikda-03</small>
               </div>
-              <h2 class="reg__title">Format Standar Penilaian Resmi TA 2025/2026</h2>
+              <h2 class="reg__title">Format Standar Penilaian Resmi TA 2026/2027</h2>
               <p class="reg__text">
                 Metode kurasi menggunakan skala baku <b>10 - 100 poin</b> rujukan Puspresnas Kemendikbudristek untuk
                 sinkronisasi otomatis ke Pangkalan Talenta Daerah.
@@ -128,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {

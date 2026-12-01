@@ -6,11 +6,9 @@ import { useIonRouter, useBackButton } from '@ionic/vue';
  */
 export const ROUTES = {
   slides: ['/onboarding', '/onboarding2', '/onboarding3'],
-  // Halaman login umum belum ada di router, sementara pakai /loginjuri.
-  login: '/loginjuri',
-  register: '/pilihakun',
-  // Halaman juknis belum ada; ganti ke '/juknis' setelah halamannya dibuat.
-  guest: '/loginjuri',
+  // Pilih peran dulu, lalu ke halaman login peran tersebut.
+  login: '/pilihlogin',
+  register: '/pilihakun',
 } as const;
 
 /** Tujuan tiap kartu di halaman Pilih Akun. Ganti setelah halaman daftar dibuat. */
@@ -101,8 +99,8 @@ export function useOnboarding(step: number) {
 
   const next = () => (step < total ? goTo(step + 1) : finish(ROUTES.login));
   const prev = () => goTo(step - 1);
-  // Lewati: langsung ke halaman Pilih Akun (riwayat disimpan, jadi tombol kembali bisa balik ke onboarding).
-  const skip = () => finish(ROUTES.register, true);
+  // Lewati: langsung ke slide terakhir (pilihan Daftar / Masuk ada di sana).
+  const skip = () => goTo(total);
 
   // Tombol back fisik Android: mundur satu slide, di slide 1 pakai perilaku bawaan.
   useBackButton(10, (processNextHandler) => {

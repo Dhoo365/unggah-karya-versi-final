@@ -2,22 +2,9 @@
   <ion-page>
     <ion-content :fullscreen="true" class="profil-content">
       <div class="profil">
-        <header class="topbar">
-          <div class="topbar__brand">
-            <div class="topbar__logo"><ion-icon :icon="hammerOutline" /></div>
-            <div class="topbar__text">
-              <h1 class="topbar__title">SIKARYA Juri Manado</h1>
-              <p class="topbar__subtitle"><i class="topbar__dot"></i> Dewan Juri Kota Manado</p>
-            </div>
-          </div>
-          <div class="topbar__actions">
-            <button class="topbar__btn" type="button" aria-label="Bantuan" @click="bukaBantuan"><ion-icon :icon="helpCircleOutline" /></button>
-            <button class="topbar__btn" type="button" aria-label="Notifikasi" @click="bukaNotifikasi">
-              <ion-icon :icon="notificationsOutline" />
-              <i class="topbar__badge"></i>
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Juri • Kota Manado">
+          <button class="app-topbar__btn" type="button" aria-label="Bantuan" @click="bukaBantuan"><ion-icon :icon="helpCircleOutline" /></button>
+        </AppTopbar>
 
         <div class="body">
           <!-- Kartu profil -->
@@ -75,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, reactive, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
@@ -666,4 +654,4 @@ function infoTte() {
 
 /* === Perbaikan ukuran tombol (otomatis) === */
 .doc__btn { min-height: 34px; white-space: nowrap; }
-</style>
+</style>

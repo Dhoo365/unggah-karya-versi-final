@@ -13,10 +13,10 @@ import { ADMIN_ROUTES } from '../../composables/useAdminAksi';
 defineOptions({ inheritAttrs: false });
 
 const tabs: TabItem[] = [
-  { label: 'Lomba', to: ADMIN_ROUTES.dashboard, icon: trophyOutline, iconActive: trophy, juga: [ADMIN_ROUTES.verifikasi] },
-  { label: 'Peserta', to: ADMIN_ROUTES.peserta, icon: peopleOutline, iconActive: people },
-  { label: 'Juri', to: ADMIN_ROUTES.juri, icon: hammerOutline, iconActive: hammer },
-  { label: 'Kriteria', to: ADMIN_ROUTES.kriteria, icon: clipboardOutline, iconActive: clipboard },
-  { label: 'Talenta', to: ADMIN_ROUTES.talenta, icon: ribbonOutline, iconActive: ribbon },
+  { label: 'Lomba', svg: 'piala', to: ADMIN_ROUTES.dashboard, icon: trophyOutline, iconActive: trophy, juga: [ADMIN_ROUTES.verifikasi] },
+  { label: 'Peserta', svg: 'grup', to: ADMIN_ROUTES.peserta, icon: peopleOutline, iconActive: people },
+  { label: 'Juri', svg: 'palu', to: ADMIN_ROUTES.juri, icon: hammerOutline, iconActive: hammer },
+  { label: 'Kriteria', svg: 'papan', to: ADMIN_ROUTES.kriteria, icon: clipboardOutline, iconActive: clipboard },
+  { label: 'Talenta', svg: 'medali', to: ADMIN_ROUTES.talenta, icon: ribbonOutline, iconActive: ribbon },
 ];
 </script>

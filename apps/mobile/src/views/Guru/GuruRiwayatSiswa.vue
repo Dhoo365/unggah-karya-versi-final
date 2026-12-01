@@ -250,11 +250,13 @@ import {
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
 import {
-  ambilUrlSertifikatSiswa, cetakRekapPortofolio, ambilSiswaByNisn, ambilPortofolioSiswa, ambilRiwayatStatus,
+  ambilSiswaByNisn, ambilPortofolioSiswa, ambilRiwayatStatus,
   type LombaSiswaGuru,
 } from '../../services/guruService';
 import { useAkunGuru } from '../../composables/useAkunGuru';
 import { PesanError } from '../../lib/supabase';
+import { bukaSertifikat } from '../../lib/sertifikat';
+import { cetakPortofolio } from '../../lib/portofolio';
 
 const route = useRoute();
 const { kembali, buka, bukaUrl, jalankan, pilihMenu, info, bagikan, toast } = useGuruAksi();
@@ -356,17 +358,27 @@ function lihatDetail(l: Lomba) {
 
 async function unduhSertifikat(l: Lomba) {
   if (!l.idSertifikat) return;
-  const id = l.idSertifikat;
-  const url = await jalankan('Menyiapkan e-sertifikat...', () => ambilUrlSertifikatSiswa(id));
-  if (url) bukaUrl(url);
+  try {
+    await bukaSertifikat(l.idSertifikat);
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal membuka sertifikat.', 'danger');
+  }
 }
 
-async function cetakRekap() {
-  if (mencetak.value) return;
-  mencetak.value = true;
-  const url = await jalankan('Membuat rekap portofolio...', () => cetakRekapPortofolio(siswa.nisn), 'Rekap portofolio siap.');
-  mencetak.value = false;
-  if (url) bukaUrl(url);
+/** Rekap portofolio siswa (halaman cetak / simpan PDF) dari riwayat lomba yang sudah dimuat. */
+function cetakRekap() {
+  try {
+    cetakPortofolio(
+      { nama: siswa.nama, nisn: siswa.nisn, sekolah: akun.value?.sekolah || '-', kelas: siswa.kelas !== '-' ? siswa.kelas : '' },
+      lomba.value.map((l) => ({
+        judulKarya: l.judul, lomba: l.kompetisi, bidang: '', tahun: l.tanggal,
+        status: l.tipe === 'proses' ? 'penjurian' : 'diumumkan', nilai: null, peringkat: null,
+        hasilTeks: l.skor !== '-' && l.tipe !== 'proses' ? `${l.label} (nilai ${l.skor})` : l.label,
+      })),
+    );
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal menyiapkan rekap.', 'danger');
+  }
 }
 
 function kembaliKeDaftar() {

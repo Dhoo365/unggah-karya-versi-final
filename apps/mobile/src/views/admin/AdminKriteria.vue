@@ -105,6 +105,10 @@
           </article>
 
           <div class="bottom">
+            <p v-if="belumDisimpan && !terkunci" class="unsaved" role="status">
+              <ion-icon :icon="alertCircleOutline" />
+              Perubahan rubrik belum tersimpan. Tekan "Simpan &amp; Kunci Rubrik" agar tersimpan ke database.
+            </p>
             <button v-if="!terkunci" class="bottom__btn bottom__btn--save" type="button" :disabled="!seimbang" @click="simpanKunci">
               <ion-icon :icon="lockClosedOutline" /> {{ seimbang ? 'Simpan & Kunci Rubrik' : `Total bobot harus 100% (sekarang ${total}%)` }}
             </button>
@@ -171,6 +175,9 @@ const lomba = computed(() => ({ nama: bidang.value.nama, jenjang: bidang.value.j
 const terkunci = ref(true);
 const kriteria = ref<Kriteria[]>([]);
 
+/** Ada perubahan rubrik yang baru di layar, belum dikirim ke database. */
+const belumDisimpan = ref(false);
+
 async function muatRubrik(id: number) {
   const data = await ambilRubrik(id);
   kriteria.value = data.map((k) => ({
@@ -178,6 +185,7 @@ async function muatRubrik(id: number) {
     weight: k.bobot, min: k.min, title: k.judul, short: k.singkat || k.judul.split(' ').slice(0, 2).join(' '), indicator: k.indikator,
   }));
   nomoriUlang();
+  belumDisimpan.value = false;
   // Rubrik kosong langsung masuk mode edit.
   terkunci.value = bidang.value.terkunci && kriteria.value.length > 0;
 }
@@ -277,6 +285,7 @@ async function ubahBobot(c: Kriteria) {
   if (!d) return;
   c.weight = Number(d.bobot);
   c.min = Number(d.min);
+  belumDisimpan.value = true;
   if (!seimbang.value) toast(`Total bobot sekarang ${total.value}%. Sesuaikan kriteria lain hingga 100%.`, 'warning');
 }
 
@@ -301,6 +310,7 @@ async function tambahKriteria() {
       if ((v.indikator ?? '').trim().length < 10) return 'Indikator minimal 10 karakter.';
       return '';
     },
+    `Isian angka: kolom ke-3 = Bobot (%) — sisa ${sisa}%, kolom ke-4 = Passing grade (nilai minimum 10–100).`,
   );
   if (!d) return;
   kriteria.value.push({
@@ -312,7 +322,9 @@ async function tambahKriteria() {
     indicator: d.indikator.trim(),
   });
   nomoriUlang();
-  if (!seimbang.value) toast(`Total bobot sekarang ${total.value}%.`, 'warning');
+  belumDisimpan.value = true;
+  if (!seimbang.value) toast(`Kriteria ditambahkan (belum disimpan). Total bobot sekarang ${total.value}%.`, 'warning');
+  else toast('Total bobot sudah 100%. Tekan "Simpan & Kunci Rubrik" di bawah agar rubrik tersimpan.', 'success');
 }
 
 async function menuKriteria(c: Kriteria) {
@@ -337,6 +349,7 @@ async function menuKriteria(c: Kriteria) {
     if (!d) return;
     c.title = d.judul.trim();
     c.indicator = (d.indikator ?? '').trim();
+    belumDisimpan.value = true;
   } else if (p === 'hapus') {
     if (kriteria.value.length <= 1) {
       toast('Rubrik minimal memiliki 1 kriteria.', 'warning');
@@ -346,6 +359,7 @@ async function menuKriteria(c: Kriteria) {
     if (!ok) return;
     kriteria.value = kriteria.value.filter((x) => x !== c);
     nomoriUlang();
+    belumDisimpan.value = true;
     toast(`Kriteria dihapus. Total bobot sekarang ${total.value}%.`, seimbang.value ? 'success' : 'warning');
   }
 }
@@ -901,6 +915,26 @@ async function salin() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.unsaved {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #f3c98b;
+  border-radius: 12px;
+  background: #fff6e8;
+  font-size: 13px;
+  line-height: 19px;
+  color: #7a4f00;
+}
+
+.unsaved ion-icon {
+  flex: none;
+  margin-top: 2px;
+  font-size: 16px;
 }
 
 .bottom__btn {

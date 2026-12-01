@@ -200,6 +200,7 @@ import {
   type LombaGuru,
 } from '../../services/guruService';
 import { useAkunGuru } from '../../composables/useAkunGuru';
+import { periodePendaftaran } from '../../lib/tanggal';
 
 const {
   kembali, bukaNotifikasi, bukaBantuan, formAlert, pilihMenu, pilihRadio, konfirmasi, jalankan, bukaUrl, toast,
@@ -280,8 +281,8 @@ function keKartu(l: LombaGuru, pengingat: number[]): Lomba {
     deskripsi: l.status === 'dibuka' ? l.deskripsi : '',
     cabang: layout === 'stack' ? l.bidang.map((b) => ({ nama: b.nama, icon: ikon(b.nama) })) : undefined,
     bidang: layout === 'icon' ? [l.bidang[0].nama, l.bidang[1].nama] : undefined,
-    batasLabel: 'Batas Akhir:',
-    batas: batas ? batas.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Ditentukan panitia',
+    batasLabel: 'Pendaftaran:',
+    batas: l.mulai || batas ? periodePendaftaran(l.mulai, l.batas) : 'Ditentukan panitia',
     batasTanggal: batas ? l.batas!.slice(0, 10) : undefined,
     batasIcon: calendarOutline,
     sisaHari: layout === 'stack' ? sisaHari(l.batas) : undefined,

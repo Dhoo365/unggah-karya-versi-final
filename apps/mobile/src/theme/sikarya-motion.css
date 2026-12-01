@@ -705,8 +705,63 @@ ion-toast.sk-toast--primary {
   100% { opacity: 0; transform: rotate(calc(var(--i) * 36deg)) translateY(-58px) scale(0.4); }
 }
 
+/* ============================================================
+ * Sentuhan akhir global: kartu, fokus, gulir & muat
+ * ============================================================ */
+
+/* Gulir halus & tidak "memantul" ke halaman di belakangnya */
+ion-content::part(scroll) {
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
+
+/* Kartu yang bisa diketuk: menekan halus di HP */
+:where(.card, .stat, .baris, article[role='button']) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(article[role='button'], .stat, .baris):active {
+  transform: scale(0.985);
+}
+
+/* Di laptop: kartu sedikit terangkat saat disorot */
+@media (hover: hover) and (pointer: fine) {
+  :where(.card, .stat, .baris, article[role='button']) {
+    transition: transform 0.2s var(--sk-halus), box-shadow 0.2s var(--sk-halus);
+  }
+
+  :where(.card, .stat, .baris, article[role='button']):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  }
+}
+
+/* Cincin fokus yang jelas saat memakai keyboard */
+:where(button, a, input, select, textarea, [role='button'], [tabindex]):focus-visible {
+  outline: 2px solid #38a3f1;
+  outline-offset: 2px;
+}
+
+/* Teks "Memuat..." berdenyut lembut (pakai kelas .sk-memuat) */
+.sk-memuat {
+  animation: sk-denyut 1.2s ease-in-out infinite;
+}
+
+@keyframes sk-denyut {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
 /* Hormati pengaturan "kurangi gerakan" di HP */
 @media (prefers-reduced-motion: reduce) {
+  ion-content::part(scroll) {
+    scroll-behavior: auto;
+  }
+
+  .sk-memuat {
+    animation: none;
+  }
+
   .sk-alert *,
   .sk-sheet *,
   .sk-rayakan,

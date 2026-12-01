@@ -65,6 +65,7 @@ import LoginPimpinan from '../views/Pimpinan/LoginPimpinan.vue';
 // Halaman contoh (tersambung ke backend)
 import HomePage from '@/views/HomePage.vue';
 import LoginJuri from '../views/juri/LoginJuri.vue';
+import JuriLupaSandi from '../views/juri/JuriLupaSandi.vue';
 
 const routes = [
   { path: '/', redirect: '/onboarding' },
@@ -153,6 +154,11 @@ const routes = [
     path: '/loginjuri',
     name: 'LoginJuri',
     component: LoginJuri
+  },
+  {
+    path: '/jurilupasandi',
+    name: 'JuriLupaSandi',
+    component: JuriLupaSandi
   },
 
   // Guru

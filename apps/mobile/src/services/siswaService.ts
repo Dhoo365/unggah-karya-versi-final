@@ -53,7 +53,7 @@ export async function ambilAkunSiswa(): Promise<AkunSiswa> {
       .from('Siswa')
       .select(
         'nisn, jenjang, kelas, cabdin, tanggal_lahir, jenis_kelamin, status_akun, catatan_verifikasi, lokasi_kartu_pelajar, ' +
-          'diverifikasi_pada, batas_perbaikan, Profil_Pengguna!inner(nama_lengkap, email, no_wa), Sekolah(nama_sekolah)',
+          'diverifikasi_pada, batas_perbaikan, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap, email, no_wa), Sekolah(nama_sekolah)',
       )
       .maybeSingle(),
     supabase.rpc('nama_verifikator_saya'),
@@ -142,6 +142,19 @@ export interface DataDaftarSiswa {
  * Daftar akun baru. Profil_Pengguna & Siswa dibuat otomatis oleh trigger database
  * `tangani_pengguna_baru` dari metadata di bawah. Supabase mengirim kode OTP ke email.
  */
+type ErrorAuth = { status?: number; code?: string; message: string };
+
+/** Pesan ramah untuk kegagalan kirim email verifikasi; null jika bukan masalah email. */
+function pesanErrorEmail(e: ErrorAuth): string | null {
+  // Batas kirim email per jam terlampaui.
+  if (e.status === 429 || e.code === 'over_email_send_rate_limit' || /rate limit/i.test(e.message))
+    return 'Server sedang membatasi pengiriman email verifikasi. Data Anda belum tersimpan; silakan coba lagi sekitar 1 jam lagi.';
+  // Server email (SMTP) gagal mengirim, mis. pengaturan SMTP salah.
+  if (/sending .*email|smtp/i.test(e.message))
+    return 'Email verifikasi tidak dapat dikirim karena server email sedang bermasalah. Data Anda belum tersimpan; silakan coba lagi nanti atau hubungi operator.';
+  return null;
+}
+
 export async function daftarSiswa(data: DataDaftarSiswa) {
   const { data: hasil, error } = await supabase.auth.signUp({
     email: data.email,
@@ -155,6 +168,8 @@ export async function daftarSiswa(data: DataDaftarSiswa) {
   });
   if (error) {
     console.error(error);
+    const pesanEmail = pesanErrorEmail(error);
+    if (pesanEmail) throw new PesanError(pesanEmail);
     if (/already registered|already exists/i.test(error.message)) throw new PesanError('Email sudah terdaftar. Silakan masuk.');
     if (/database error/i.test(error.message))
       throw new PesanError('NISN sudah terdaftar atau sekolah tidak valid. Silakan masuk atau hubungi operator.');
@@ -187,7 +202,7 @@ export async function verifikasiOtp(kode: string) {
 /** Kirim ulang OTP. Saat ini hanya lewat email (WhatsApp belum didukung). */
 export async function kirimUlangOtp(lewat: 'whatsapp' | 'email') {
   const { error } = await supabase.auth.resend({ type: 'signup', email: emailPendaftar() });
-  if (error) throw new PesanError('Gagal mengirim ulang kode. Tunggu sebentar lalu coba lagi.');
+  if (error) throw new PesanError(pesanErrorEmail(error) ?? 'Gagal mengirim ulang kode. Tunggu sebentar lalu coba lagi.');
   return { ok: true, lewat: 'email' as const };
 }
 
@@ -218,19 +233,25 @@ export interface LombaSiswa {
   kategori: string;
   jenjang: string[];
   kuota: string;
+  /** Maksimal peserta per sekolah (null = tidak dibatasi). */
+  kuotaMaks: number | null;
   batas: string | null; // ISO timestamp batas pengumpulan
+  mulai: string | null; // YYYY-MM-DD pendaftaran dibuka
+  pengumuman: string | null; // ISO tanggal pengumuman hasil
   adaJuknis: boolean;
-  bidang: { id: number; nama: string }[];
+  bidang: { id: number; nama: string; deskripsi: string }[];
 }
 
 type BarisLomba = {
   id: number; nama_lomba: string; deskripsi: string | null; kategori: string | null; jenjang: string[] | null;
-  kuota: string | null; batas_pengumpulan: string | null; lokasi_juknis: string | null;
-  Bidang_Lomba: { id: number; nama_bidang: string | null }[];
+  kuota: string | null; kuota_maks: number | null; batas_pengumpulan: string | null; lokasi_juknis: string | null;
+  tanggal_mulai: string | null; tanggal_pengumuman: string | null;
+  Bidang_Lomba: { id: number; nama_bidang: string | null; deskripsi: string | null }[];
 };
 
 const KOLOM_LOMBA =
-  'id, nama_lomba, deskripsi, kategori, jenjang, kuota, batas_pengumpulan, lokasi_juknis, Bidang_Lomba(id, nama_bidang)';
+  'id, nama_lomba, deskripsi, kategori, jenjang, kuota, kuota_maks, batas_pengumpulan, tanggal_mulai, tanggal_pengumuman, lokasi_juknis, ' +
+  'Bidang_Lomba(id, nama_bidang, deskripsi)';
 
 function keLombaSiswa(l: BarisLomba): LombaSiswa {
   return {
@@ -240,9 +261,14 @@ function keLombaSiswa(l: BarisLomba): LombaSiswa {
     kategori: l.kategori ?? '',
     jenjang: l.jenjang ?? [],
     kuota: l.kuota ?? 'Terbuka',
+    kuotaMaks: l.kuota_maks,
     batas: l.batas_pengumpulan,
+    mulai: l.tanggal_mulai,
+    pengumuman: l.tanggal_pengumuman,
     adaJuknis: !!l.lokasi_juknis,
-    bidang: (l.Bidang_Lomba ?? []).map((b) => ({ id: b.id, nama: b.nama_bidang ?? '' })),
+    bidang: (l.Bidang_Lomba ?? [])
+      .map((b) => ({ id: b.id, nama: b.nama_bidang ?? '', deskripsi: b.deskripsi ?? '' }))
+      .sort((a, b) => a.id - b.id),
   };
 }
 
@@ -272,6 +298,35 @@ export async function ambilStatistikBeranda() {
   const data = pastikan(await supabase.rpc('statistik_beranda').single(), 'Gagal memuat statistik.');
   const s = data as { lomba_aktif: number; sekolah_terdaftar: number; total_karya: number };
   return { lombaAktif: s.lomba_aktif, sekolah: s.sekolah_terdaftar, totalKarya: s.total_karya };
+}
+
+export interface RingkasanBeranda {
+  lombaAktif: number;
+  sekolah: number;
+  peserta: number;
+  daftarSekolah: { nama: string; jenjang: string; peserta: number }[];
+  /** id bidang -> jumlah peserta (siswa unik). */
+  pesertaBidang: Record<string, number>;
+}
+
+/** Ringkasan beranda (RPC `ringkasan_beranda`); jatuh ke `statistik_beranda` bila migrasi 11 belum dijalankan. */
+export async function ambilRingkasanBeranda(): Promise<RingkasanBeranda> {
+  const { data, error } = await supabase.rpc('ringkasan_beranda');
+  if (!error && data) {
+    const d = data as {
+      lomba_aktif: number; sekolah_terdaftar: number; total_peserta: number;
+      sekolah: { nama: string; jenjang: string | null; peserta: number }[]; peserta_bidang: Record<string, number>;
+    };
+    return {
+      lombaAktif: d.lomba_aktif,
+      sekolah: d.sekolah_terdaftar,
+      peserta: d.total_peserta,
+      daftarSekolah: d.sekolah.map((s) => ({ nama: s.nama, jenjang: s.jenjang ?? '', peserta: s.peserta })),
+      pesertaBidang: d.peserta_bidang ?? {},
+    };
+  }
+  const s = await ambilStatistikBeranda();
+  return { lombaAktif: s.lombaAktif, sekolah: s.sekolah, peserta: s.totalKarya, daftarSekolah: [], pesertaBidang: {} };
 }
 
 /**
@@ -322,6 +377,7 @@ export async function kirimKarya(data: DataKaryaSiswa) {
     const pesan: Record<string, string> = {
       'Akun siswa belum aktif': 'Akun Anda belum diverifikasi. Karya belum dapat dikirim.',
       'Lomba tidak sedang dibuka': 'Pendaftaran lomba ini sudah ditutup.',
+      'Pendaftaran belum dibuka': 'Pendaftaran lomba ini belum dibuka. Cek jadwal di detail lomba.',
       'Batas pengumpulan sudah lewat': 'Batas pengumpulan karya sudah lewat.',
       'Karya untuk lomba ini sudah dikirim': 'Anda sudah mengirim karya untuk lomba ini.',
     };

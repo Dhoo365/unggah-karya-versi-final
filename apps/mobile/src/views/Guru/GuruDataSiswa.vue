@@ -103,7 +103,7 @@
             </div>
           </article>
 
-          <p v-if="memuat" class="empty">Memuat data siswa...</p>
+          <p v-if="memuat" class="empty sk-memuat">Memuat data siswa...</p>
           <p v-else-if="!siswa.length" class="empty">Belum ada siswa terverifikasi. Verifikasi pendaftar di menu Verifikasi Akun Siswa.</p>
           <p v-else-if="!tampil.length" class="empty">Tidak ada siswa yang cocok dengan pencarian.</p>
 

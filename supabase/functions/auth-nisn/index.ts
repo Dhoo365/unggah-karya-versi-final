@@ -49,11 +49,13 @@ async function akunDari(jenis: Jenis, nomor: string, peran: string): Promise<Aku
   }
   const tabel = jenis === "guru" ? "Guru" : "Siswa";
   const kolom = jenis === "guru" ? "nuptk" : "nisn";
-  const { data } = await admin
+  const { data, error } = await admin
     .from(tabel)
-    .select("Profil_Pengguna!inner(email)")
+    // Guru/Siswa punya 2 FK ke Profil_Pengguna (id_profil & diverifikasi_oleh): sebutkan FK-nya.
+    .select(`Profil_Pengguna!${tabel}_id_profil_fkey!inner(email)`)
     .eq(kolom, nomor)
     .maybeSingle();
+  if (error) console.error("akunDari", tabel, error.code, error.message); // tanpa data pribadi
   // deno-lint-ignore no-explicit-any
   const email = (data as any)?.Profil_Pengguna?.email ?? null;
   // Status akun siswa/guru diperiksa oleh aplikasi (halaman status), bukan di sini.

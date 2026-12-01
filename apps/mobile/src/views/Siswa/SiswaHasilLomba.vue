@@ -102,7 +102,7 @@
 
           <!-- Daftar Kartu Hasil Lomba -->
           <div class="achievement-list">
-            <p v-if="memuat" class="ach-card__desc">Memuat karya Anda...</p>
+            <p v-if="memuat" class="ach-card__desc sk-memuat">Memuat karya Anda...</p>
             <p v-else-if="!karyaTampil.length" class="ach-card__desc">
               {{ karya.length ? 'Tidak ada karya pada filter ini.' : 'Belum ada karya yang dikirim. Unggah karya pertama Anda dari menu Unggah Karya.' }}
             </p>

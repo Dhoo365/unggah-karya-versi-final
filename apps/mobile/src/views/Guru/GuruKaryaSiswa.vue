@@ -144,7 +144,7 @@
           </article>
         </TransitionGroup>
 
-        <p v-if="memuat" class="empty">Memuat karya siswa...</p>
+        <p v-if="memuat" class="empty sk-memuat">Memuat karya siswa...</p>
         <p v-else-if="!filtered.length" class="empty">Belum ada karya pada kategori ini.</p>
 
         <p class="note">

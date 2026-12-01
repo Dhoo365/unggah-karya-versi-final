@@ -59,6 +59,7 @@ const PESAN_UMUM: Record<string, string> = {
   'Siswa tidak ditemukan': 'Siswa tidak ditemukan di sekolah Anda.',
   'Siswa tidak aktif': 'Siswa belum aktif (akun belum diverifikasi atau status bukan Aktif).',
   'Lomba tidak sedang dibuka': 'Pendaftaran lomba ini tidak sedang dibuka.',
+  'Pendaftaran belum dibuka': 'Pendaftaran lomba ini belum dibuka sesuai jadwal.',
   'Batas pengumpulan sudah lewat': 'Batas pengumpulan karya sudah lewat.',
   'Karya untuk lomba ini sudah dikirim': 'Siswa ini sudah memiliki karya pada lomba tersebut.',
   'Siswa sudah terdaftar': 'Siswa sudah terdaftar pada lomba ini.',
@@ -91,7 +92,7 @@ export async function ambilSiswaAktif(): Promise<SiswaRingkas[]> {
   const data = pastikan(
     await supabase
       .from('Siswa')
-      .select('id, nisn, kelas, Profil_Pengguna!inner(nama_lengkap)')
+      .select('id, nisn, kelas, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap)')
       .eq('status_akun', 'aktif')
       .eq('status_siswa', 'aktif'),
     'Gagal memuat data siswa.',
@@ -124,7 +125,7 @@ export interface SiswaSekolah {
 }
 
 const KOLOM_SISWA =
-  'id, nisn, kelas, jenjang, status_siswa, Profil_Pengguna!inner(nama_lengkap), Sekolah(nama_sekolah), Keikutsertaan(Karya_Lomba(id))';
+  'id, nisn, kelas, jenjang, status_siswa, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap), Sekolah(nama_sekolah), Keikutsertaan(Karya_Lomba(id))';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function keSiswaSekolah(s: any): SiswaSekolah {
@@ -249,7 +250,7 @@ export async function ambilKaryaSekolah(): Promise<KaryaSekolah[]> {
       .from('Karya_Lomba')
       .select(
         'id, judul, status_validasi_berkass, catatan_validasi, batas_revisi, diunggah_pada, lokasi_berkas, ukuran_berkas_byte, lokasi_poster, berkas_pendukung, ' +
-          'Keikutsertaan!inner(Siswa!inner(nisn, kelas, Profil_Pengguna!inner(nama_lengkap)), Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))',
+          'Keikutsertaan!inner(Siswa!inner(nisn, kelas, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap)), Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))',
       )
       .order('diunggah_pada', { ascending: false }),
     supabase.rpc('progres_penilaian_sekolah'),
@@ -375,6 +376,7 @@ export interface LombaGuru {
   jenjang: string[];
   kuota: string;
   batas: string | null;
+  mulai: string | null; // YYYY-MM-DD pendaftaran dibuka
   adaJuknis: boolean;
   bidang: { id: number; nama: string }[];
   terdaftar: string[]; // NISN siswa sekolah ini yang sudah terdaftar
@@ -385,7 +387,7 @@ export async function ambilLombaGuru(): Promise<LombaGuru[]> {
   const [lomba, ikut] = await Promise.all([
     supabase
       .from('Lomba')
-      .select('id, nama_lomba, deskripsi, kategori, jenjang, kuota, status, batas_pengumpulan, lokasi_juknis, Bidang_Lomba(id, nama_bidang)')
+      .select('id, nama_lomba, deskripsi, kategori, jenjang, kuota, status, batas_pengumpulan, tanggal_mulai, lokasi_juknis, Bidang_Lomba(id, nama_bidang)')
       .in('status', ['dibuka', 'draf'])
       .order('batas_pengumpulan', { ascending: true }),
     supabase.from('Keikutsertaan').select('Siswa!inner(nisn), Bidang_Lomba!inner(id_lomba)'),
@@ -408,6 +410,7 @@ export async function ambilLombaGuru(): Promise<LombaGuru[]> {
     jenjang: l.jenjang ?? [],
     kuota: l.kuota ?? '',
     batas: l.batas_pengumpulan,
+    mulai: l.tanggal_mulai ?? null,
     adaJuknis: !!l.lokasi_juknis,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     bidang: (l.Bidang_Lomba ?? []).map((b: any) => ({ id: b.id, nama: b.nama_bidang ?? '' })),
@@ -456,7 +459,7 @@ export async function ambilAktivitasTerbaru(batas = 5): Promise<AktivitasGuru[]>
   const data = pastikan(
     await supabase
       .from('Riwayat_Status_Siswa')
-      .select('id, jenis, status_lama, status_baru, catatan, diubah_oleh, dibuat_pada, Siswa!inner(Profil_Pengguna!inner(nama_lengkap))')
+      .select('id, jenis, status_lama, status_baru, catatan, diubah_oleh, dibuat_pada, Siswa!inner(Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap))')
       .order('dibuat_pada', { ascending: false })
       .limit(batas),
     'Gagal memuat aktivitas.',
@@ -578,7 +581,7 @@ export async function ambilAkunGuru(): Promise<AkunGuru> {
   const r = pastikan(
     await supabase
       .from('Guru')
-      .select('nuptk, nip, mapel, cabdin, id_sekolah, status_akun, catatan_verifikasi, nomor_sk, lokasi_sk, Profil_Pengguna!inner(nama_lengkap, email, no_wa), Sekolah(nama_sekolah, jenjang)')
+      .select('nuptk, nip, mapel, cabdin, id_sekolah, status_akun, catatan_verifikasi, nomor_sk, lokasi_sk, Profil_Pengguna!Guru_id_profil_fkey!inner(nama_lengkap, email, no_wa), Sekolah(nama_sekolah, jenjang)')
       .maybeSingle(),
     'Gagal memuat data akun.',
   );
@@ -880,7 +883,7 @@ export async function ambilSiswaMenunggu(): Promise<PendaftarSiswa[]> {
   const data = pastikan(
     await supabase
       .from('Siswa')
-      .select('id, nisn, jenjang, kelas, dibuat_pada, diperbarui_data, lokasi_kartu_pelajar, catatan_siswa, diverifikasi_pada, Profil_Pengguna!inner(nama_lengkap, email, no_wa)')
+      .select('id, nisn, jenjang, kelas, dibuat_pada, diperbarui_data, lokasi_kartu_pelajar, catatan_siswa, diverifikasi_pada, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap, email, no_wa)')
       .eq('status_akun', 'menunggu')
       .order('dibuat_pada', { ascending: true }),
     'Gagal memuat daftar pendaftar.',

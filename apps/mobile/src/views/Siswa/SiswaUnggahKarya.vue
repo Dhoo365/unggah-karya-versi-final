@@ -256,8 +256,10 @@ async function muatLomba(): Promise<boolean> {
     toast('Lomba ini belum memiliki bidang lomba. Hubungi admin.', 'warning');
     return false;
   }
-  let bidang = l.bidang[0];
-  if (l.bidang.length > 1) {
+  // Dari detail lomba di Beranda: /unggahkarya?id=<lomba>&bidang=<bidang> langsung memilih bidangnya.
+  const dariQuery = l.bidang.find((b) => String(b.id) === String(route.query.bidang ?? ''));
+  let bidang = dariQuery ?? l.bidang[0];
+  if (!dariQuery && l.bidang.length > 1) {
     const p = await pilihRadio('Pilih Bidang Lomba', l.bidang.map((b) => ({ label: b.nama, value: String(b.id) })), 'Lanjut');
     if (!p) return false;
     bidang = l.bidang.find((b) => String(b.id) === p) ?? bidang;

@@ -42,7 +42,7 @@
           </div>
         </div>
 
-        <p v-if="memuat" class="empty">Memuat pendaftar...</p>
+        <p v-if="memuat" class="empty sk-memuat">Memuat pendaftar...</p>
 
         <TransitionGroup name="list">
           <article v-for="s in daftar" :key="s.id" class="card" :class="{ 'card--ulang': s.pernahDiperbaiki }">

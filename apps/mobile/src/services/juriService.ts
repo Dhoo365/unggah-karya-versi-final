@@ -39,7 +39,7 @@ export async function namaJuriSaya(): Promise<string> {
 export async function kirimResetSandi(idJuri: string) {
   await panggilFungsi('auth-nisn', {
     aksi: 'lupa-sandi', jenis: 'petugas', peran: 'juri', nomor: idJuri,
-    redirectTo: `${window.location.origin}/loginjuri`,
+    redirectTo: `${window.location.origin}/jurilupasandi`,
   });
   return { ok: true, tujuan: 'email terdaftar' };
 }

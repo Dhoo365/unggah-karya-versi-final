@@ -17,6 +17,7 @@ import type { JenisDokumenJuri } from '../services/juriService';
  */
 export const JURI_ROUTES = {
   login: '/loginjuri',
+  lupaSandi: '/jurilupasandi',
   portal: '/pilihakun',
   beranda: '/berandajuri',
   antrean: '/antreanjuri',

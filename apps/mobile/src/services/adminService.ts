@@ -146,6 +146,8 @@ export interface LombaAdmin {
   kuota: number | null;
   terisi: number;
   batas: string | null; // ISO
+  mulai: string | null; // YYYY-MM-DD, pendaftaran dibuka
+  pengumuman: string | null; // ISO
   juknis: string | null; // path di bucket dokumen-lomba
   bidang: { id: number; nama: string; peserta: number }[];
 }
@@ -153,6 +155,7 @@ export interface LombaAdmin {
 interface BarisLombaAdmin {
   id: number; nama_lomba: string; deskripsi: string | null; kategori: string | null; jenjang: string[] | null;
   status: string | null; kuota_maks: number | null; batas_pengumpulan: string | null; lokasi_juknis: string | null;
+  tanggal_mulai: string | null; tanggal_pengumuman: string | null;
   Bidang_Lomba: { id: number; nama_bidang: string | null; Keikutsertaan: { count: number }[] }[];
 }
 
@@ -161,7 +164,7 @@ export async function ambilDaftarLombaAdmin(): Promise<LombaAdmin[]> {
     await supabase
       .from('Lomba')
       .select(
-        'id, nama_lomba, deskripsi, kategori, jenjang, status, kuota_maks, batas_pengumpulan, lokasi_juknis, ' +
+        'id, nama_lomba, deskripsi, kategori, jenjang, status, kuota_maks, batas_pengumpulan, lokasi_juknis, tanggal_mulai, tanggal_pengumuman, ' +
           'Bidang_Lomba(id, nama_bidang, Keikutsertaan(count))',
       )
       .order('dibuat_pada', { ascending: false }),
@@ -181,6 +184,8 @@ export async function ambilDaftarLombaAdmin(): Promise<LombaAdmin[]> {
       kuota: l.kuota_maks,
       terisi: bidang.reduce((n, b) => n + b.peserta, 0),
       batas: l.batas_pengumpulan,
+      mulai: l.tanggal_mulai,
+      pengumuman: l.tanggal_pengumuman,
       juknis: l.lokasi_juknis,
       bidang,
     };
@@ -191,7 +196,9 @@ export interface DataLomba {
   judul: string;
   jenjang: string[];      // kode: SMA / SMK / SLB
   kuota: number | null;
-  batas: string;          // YYYY-MM-DD (batas pengumpulan, pukul 23.59 WITA)
+  batas: string;          // YYYY-MM-DD (batas pendaftaran & pengumpulan, pukul 23.59 WITA)
+  mulai?: string;         // YYYY-MM-DD (pendaftaran dibuka)
+  pengumuman?: string | null; // YYYY-MM-DD (pengumuman hasil), null = belum ditentukan
   bidang: string[];       // nama bidang / mata lomba
   kategori?: string;
   deskripsi?: string;
@@ -199,6 +206,7 @@ export interface DataLomba {
 }
 
 const akhirHariWita = (tgl: string) => `${tgl}T23:59:00+08:00`;
+const pagiWita = (tgl: string) => `${tgl}T08:00:00+08:00`;
 
 export async function buatLomba(data: DataLomba) {
   const dibuatOleh = await idProfilSaya();
@@ -210,6 +218,9 @@ export async function buatLomba(data: DataLomba) {
         jenjang: data.jenjang,
         kuota_maks: data.kuota,
         batas_pengumpulan: akhirHariWita(data.batas),
+        tanggal_mulai: data.mulai || null,
+        tanggal_selesai: data.batas,
+        tanggal_pengumuman: data.pengumuman ? pagiWita(data.pengumuman) : null,
         kategori: data.kategori || null,
         deskripsi: data.deskripsi || null,
         status: data.status ?? 'dibuka',
@@ -234,12 +245,17 @@ export async function buatLomba(data: DataLomba) {
 
 export async function ubahLomba(
   id: number,
-  data: Partial<Pick<DataLomba, 'judul' | 'kuota' | 'batas' | 'status' | 'jenjang' | 'kategori' | 'deskripsi'>>,
+  data: Partial<Pick<DataLomba, 'judul' | 'kuota' | 'batas' | 'mulai' | 'pengumuman' | 'status' | 'jenjang' | 'kategori' | 'deskripsi'>>,
 ) {
   const isi: Record<string, unknown> = { diperbarui_pada: new Date().toISOString() };
   if (data.judul !== undefined) isi.nama_lomba = data.judul;
   if (data.kuota !== undefined) isi.kuota_maks = data.kuota;
-  if (data.batas !== undefined) isi.batas_pengumpulan = akhirHariWita(data.batas);
+  if (data.batas !== undefined) {
+    isi.batas_pengumpulan = akhirHariWita(data.batas);
+    isi.tanggal_selesai = data.batas;
+  }
+  if (data.mulai !== undefined) isi.tanggal_mulai = data.mulai || null;
+  if (data.pengumuman !== undefined) isi.tanggal_pengumuman = data.pengumuman ? pagiWita(data.pengumuman) : null;
   if (data.status !== undefined) isi.status = data.status;
   if (data.jenjang !== undefined) isi.jenjang = data.jenjang;
   if (data.kategori !== undefined) isi.kategori = data.kategori || null;
@@ -581,7 +597,7 @@ export async function ambilGuruMenunggu(): Promise<GuruMenunggu[]> {
       .from('Guru')
       .select(
         'id, nuptk, nik, mapel, cabdin, nomor_sk, lokasi_sk, catatan_guru, dibuat_pada, diperbarui_pada, ' +
-          'Profil_Pengguna!inner(nama_lengkap, email, no_wa), Sekolah(nama_sekolah, jenjang)',
+          'Profil_Pengguna!Guru_id_profil_fkey!inner(nama_lengkap, email, no_wa), Sekolah(nama_sekolah, jenjang)',
       )
       .eq('status_akun', 'menunggu')
       .order('dibuat_pada', { ascending: true }),
@@ -646,7 +662,7 @@ export async function ambilKaryaMenunggu(): Promise<KaryaMenunggu[]> {
       .from('Karya_Lomba')
       .select(
         'id, judul, deskripsi, nama_tim, nama_guru_pembimbing, jenis_pengunggah, tautan_video, lokasi_berkas, lokasi_poster, berkas_pendukung, diunggah_pada, diperbarui_pada, ' +
-          'Keikutsertaan!inner(Siswa!inner(nisn, Profil_Pengguna!inner(nama_lengkap), Sekolah(nama_sekolah)), Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))',
+          'Keikutsertaan!inner(Siswa!inner(nisn, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap), Sekolah(nama_sekolah)), Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))',
       )
       .eq('status_validasi_berkass', 'menunggu')
       .order('diunggah_pada', { ascending: true }),
@@ -869,7 +885,7 @@ export interface SertifikatAdmin {
 
 const KOLOM_SERTIFIKAT =
   'id, judul, nama_lomba, tingkat_prestasi, peringkat, penyelenggara, tanggal_prestasi, lokasi_berkas, status_validasi, diunggah_pada, ' +
-  'Siswa!inner(nisn, Profil_Pengguna!inner(nama_lengkap), Sekolah(nama_sekolah))';
+  'Siswa!inner(nisn, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap), Sekolah(nama_sekolah))';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const keSertifikat = (s: any): SertifikatAdmin => ({

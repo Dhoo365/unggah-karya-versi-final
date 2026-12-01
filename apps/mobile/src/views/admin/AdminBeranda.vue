@@ -247,6 +247,7 @@ import {
   type PengumumanAdmin, type JuriAdmin,
 } from '../../services/adminService';
 import { namaBerkas, PesanError } from '../../lib/supabase';
+import { periodePendaftaran } from '../../lib/tanggal';
 
 const { buka, bukaNotifikasi, keluar, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, pilihBerkas, info, toast } = useAdminAksi();
 
@@ -351,7 +352,7 @@ const lombas = computed(() =>
       title: l.judul,
       meta: [
         l.jenjang.map((j) => LABEL_JENJANG[j] ?? j).join(', ') || 'Semua jenjang',
-        l.batas ? `Batas ${fmtTgl(l.batas)}` : 'Batas belum diatur',
+        `Pendaftaran ${periodePendaftaran(l.mulai, l.batas)}`,
         bidang ? `Bidang: ${bidang}` : 'Belum ada bidang lomba',
       ].join(' • '),
       quota: l.kuota
@@ -456,7 +457,27 @@ function keBuatLomba() {
   quickRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-const hariIni = () => new Date().toISOString().slice(0, 10);
+const hariIni = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+const tambahHari = (n: number) =>
+  new Date(Date.now() + n * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
+
+/** Tiga isian tanggal: pendaftaran dibuka, batas pendaftaran, pengumuman (opsional). */
+const inputJadwal = (mulai: string, batas: string, pengumuman: string) => [
+  { name: 'mulai', type: 'date' as const, value: mulai, attributes: { 'aria-label': 'Pendaftaran dibuka' } },
+  { name: 'batas', type: 'date' as const, value: batas, attributes: { 'aria-label': 'Batas pendaftaran' } },
+  { name: 'pengumuman', type: 'date' as const, value: pengumuman, attributes: { 'aria-label': 'Tanggal pengumuman' } },
+];
+
+const PESAN_JADWAL =
+  'Isian tanggal berurutan: (1) pendaftaran dibuka, (2) batas pendaftaran & pengumpulan karya pukul 23.59 WITA, (3) pengumuman hasil (boleh dikosongkan).';
+
+function cekJadwal(v: Record<string, string>): string {
+  if (!v.mulai) return 'Tanggal pendaftaran dibuka wajib diisi.';
+  if (!v.batas) return 'Tanggal batas pendaftaran wajib diisi.';
+  if (v.batas < v.mulai) return 'Batas pendaftaran tidak boleh sebelum tanggal dibuka.';
+  if (v.pengumuman && v.pengumuman < v.batas) return 'Tanggal pengumuman harus sesudah batas pendaftaran.';
+  return '';
+}
 const keTanggal = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' }) : '';
 
@@ -480,17 +501,16 @@ async function buatLombaBaru() {
       { name: 'judul', type: 'text', placeholder: 'Nama lomba, mis. FLS2N Seni Lukis 2026' },
       { name: 'bidang', type: 'textarea', placeholder: 'Bidang / mata lomba, pisahkan dengan koma. Mis. Tari Kreasi, Vokal Solo' },
       { name: 'kuota', type: 'number', placeholder: 'Kuota peserta (kosongkan jika tanpa batas)', min: 1 },
-      { name: 'batas', type: 'date', min: hariIni() },
+      ...inputJadwal(hariIni(), tambahHari(30), ''),
     ],
     'Buat',
     (v) => {
       if ((v.judul ?? '').trim().length < 5) return 'Nama lomba minimal 5 karakter.';
       if (!pisahBidang(v.bidang ?? '').length) return 'Isi minimal satu bidang lomba.';
       if (v.kuota && !(Number(v.kuota) > 0)) return 'Kuota harus lebih dari 0.';
-      if (!v.batas) return 'Tanggal batas pengumpulan wajib diisi.';
-      return '';
+      return cekJadwal(v);
     },
-    'Batas pengumpulan berlaku sampai pukul 23.59 WITA.',
+    PESAN_JADWAL,
   );
   if (!d) return;
 
@@ -498,7 +518,9 @@ async function buatLombaBaru() {
     judul: d.judul.trim(),
     jenjang: tingkat === 'semua' ? JENJANG_LOMBA.map((j) => j.kode) : [tingkat],
     kuota: d.kuota ? Number(d.kuota) : null,
+    mulai: d.mulai,
     batas: d.batas,
+    pengumuman: d.pengumuman || null,
     bidang: pisahBidang(d.bidang),
   };
   const r = await jalankan('Membuat lomba...', () => buatLomba(data), 'Lomba baru berhasil dibuat.');
@@ -519,7 +541,7 @@ async function pilihJuknis(idLomba: number) {
 
 async function editLomba(l: KartuLomba) {
   const p = await pilihMenu(l.title, [
-    { text: 'Ubah nama, kuota & batas', value: 'data' },
+    { text: 'Ubah nama, kuota & jadwal', value: 'data' },
     { text: 'Ubah status lomba', value: 'status' },
     { text: l.data.juknis ? 'Ganti juknis (PDF)' : 'Unggah juknis (PDF)', value: 'juknis' },
     { text: 'Tambah bidang lomba', value: 'bidang+' },
@@ -564,18 +586,24 @@ async function ubahDataLomba(l: KartuLomba) {
     [
       { name: 'judul', type: 'text', placeholder: 'Nama lomba', value: l.data.judul },
       { name: 'kuota', type: 'number', placeholder: 'Kuota (kosongkan jika tanpa batas)', value: l.data.kuota ?? '', min: 1 },
-      { name: 'batas', type: 'date', value: keTanggal(l.data.batas) },
+      ...inputJadwal(l.data.mulai ?? '', keTanggal(l.data.batas), keTanggal(l.data.pengumuman)),
     ],
     'Simpan',
     (v) => {
       if ((v.judul ?? '').trim().length < 5) return 'Nama lomba minimal 5 karakter.';
       if (v.kuota && Number(v.kuota) < l.data.terisi) return `Kuota tidak boleh kurang dari yang sudah terisi (${l.data.terisi}).`;
-      if (!v.batas) return 'Tanggal batas pengumpulan wajib diisi.';
-      return '';
+      return cekJadwal(v);
     },
+    PESAN_JADWAL,
   );
   if (!d) return;
-  const data = { judul: d.judul.trim(), kuota: d.kuota ? Number(d.kuota) : null, batas: d.batas };
+  const data = {
+    judul: d.judul.trim(),
+    kuota: d.kuota ? Number(d.kuota) : null,
+    mulai: d.mulai,
+    batas: d.batas,
+    pengumuman: d.pengumuman || null,
+  };
   const r = await jalankan('Menyimpan perubahan...', () => ubahLomba(l.id, data), 'Data lomba diperbarui.');
   if (r) await muat();
 }

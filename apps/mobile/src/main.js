@@ -26,8 +26,10 @@ import './theme/variables.css';
 /* Animasi tombol, dialog, toast & kartu sukses untuk semua halaman */
 import './theme/sikarya-motion.css';
 import { pasangEfekSentuh } from './composables/useAnimasi';
+import { transisiHalaman } from './composables/transisiHalaman';
 
-const app = createApp(App).use(IonicVue).use(router);
+// Transisi halaman ringan (geser pendek + pudar) untuk semua perpindahan halaman.
+const app = createApp(App).use(IonicVue, { navAnimation: transisiHalaman }).use(router);
 
 pasangEfekSentuh();
 

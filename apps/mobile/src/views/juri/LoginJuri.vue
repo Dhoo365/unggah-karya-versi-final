@@ -122,7 +122,7 @@ import {
 } from 'ionicons/icons';
 
 import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
-import { loginJuri, kirimResetSandi, aturSandiJuri, namaJuriSaya } from '../../services/juriService';
+import { loginJuri, aturSandiJuri, namaJuriSaya } from '../../services/juriService';
 import { perluAturSandi, selesaiPemulihanSandi, supabase } from '../../lib/supabase';
 
 const ionRouter = useIonRouter();
@@ -213,20 +213,9 @@ async function aturSandiDariEmail() {
   }
 }
 
-async function lupaSandi() {
-  const isian = await formAlert(
-    'Lupa Kata Sandi',
-    [{ name: 'id', type: 'text', placeholder: 'NIP / NIDN / ID Juri', value: nip.value }],
-    'Kirim Tautan',
-    (d) => ((d.id ?? '').trim().length < 5 ? 'Masukkan ID juri yang valid.' : ''),
-    'Tautan atur ulang kata sandi akan dikirim ke email juri yang terdaftar.',
-  );
-  if (!isian) return;
-  await jalankan(
-    'Mengirim tautan...',
-    () => kirimResetSandi(isian.id.trim()),
-    'Jika ID terdaftar, tautan atur ulang sudah dikirim ke email Anda.',
-  );
+function lupaSandi() {
+  const id = nip.value.trim();
+  ionRouter.navigate(id ? `${JURI_ROUTES.lupaSandi}?id=${encodeURIComponent(id)}` : JURI_ROUTES.lupaSandi, 'forward', 'push');
 }
 </script>
 

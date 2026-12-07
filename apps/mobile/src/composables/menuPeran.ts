@@ -66,6 +66,7 @@ function menuAdmin(): MenuPeran {
           { label: 'Tambah Juri Baru', ket: 'Buat akun & kirim undangan', icon: personAddOutline, to: ADMIN_ROUTES.juriBaru, warna: 'hijau' },
           { label: 'Buat Pengumuman', ket: 'Info resmi untuk siswa & guru', icon: megaphoneOutline, to: ADMIN_ROUTES.pengumumanBaru, warna: 'hijau' },
           { label: 'Buat Lomba Baru', ket: 'Isi jadwal, juknis & bidang', icon: addCircleOutline, to: ADMIN_ROUTES.lombaBaru, warna: 'hijau' },
+          { label: 'Template Sertifikat', ket: 'Desain sertifikat juara & partisipasi', icon: medalOutline, to: ADMIN_ROUTES.sertifikat, warna: 'emas' },
           { label: 'Laporan Rekapitulasi', ket: 'Sekolah berprestasi & tren', icon: statsChartOutline, to: ADMIN_ROUTES.laporan, warna: 'emas' },
           notifikasi('Kabar terbaru untuk admin'),
         ],

@@ -109,6 +109,61 @@
       </div>
     </ion-content>
 
+    <!-- Detail prestasi (panel bawah) -->
+    <Transition name="dt-latar">
+      <div v-if="detail" class="dt-latar" @click="detail = null"></div>
+    </Transition>
+    <Transition name="dt-panel">
+      <section v-if="detail" class="dt" role="dialog" aria-modal="true" :aria-label="'Detail prestasi ' + detail.name">
+        <i class="dt__pegangan" aria-hidden="true"></i>
+
+        <div class="dt__kepala">
+          <span class="dt__avatar" :class="'dt__avatar--' + detail.rankTone">{{ inisialTalenta(detail.name) }}</span>
+          <div class="dt__siapa">
+            <b>{{ detail.name }}</b>
+            <small>{{ detail.school }}{{ detail.data.jenjang ? ` (${detail.data.jenjang})` : '' }}</small>
+            <small>NISN {{ detail.data.nisn || '-' }}</small>
+          </div>
+          <span class="dt__rank">#{{ detail.rank }}</span>
+        </div>
+
+        <span class="talent__badge dt__status" :class="'talent__badge--' + detail.badgeTone">
+          <ion-icon :icon="detail.badgeIcon" /> {{ detail.badge }}
+        </span>
+
+        <div class="dt__angka">
+          <div><b>{{ detail.score }}</b><small>Skor tertinggi</small></div>
+          <div><b>{{ detail.data.jumlahJuara }}</b><small>Kali juara</small></div>
+          <div><b>{{ detail.data.sertifikatValid }}</b><small>Sertifikat valid</small></div>
+        </div>
+
+        <div class="dt__blok">
+          <span class="dt__label"><ion-icon :icon="trophyOutline" /> Prestasi terbaik</span>
+          <template v-if="detail.data.lomba">
+            <b class="dt__lomba">{{ detail.data.lomba }}</b>
+            <small class="dt__sub">
+              {{ detail.data.bidang || 'Bidang umum' }}
+              <template v-if="detail.data.peringkat"> • <span class="dt__juara">Peringkat {{ detail.data.peringkat }}</span></template>
+            </small>
+          </template>
+          <small v-else class="dt__sub">Belum ada nilai lomba. Talenta berasal dari sertifikat prestasi yang divalidasi.</small>
+        </div>
+
+        <div class="dt__blok">
+          <span class="dt__label"><ion-icon :icon="documentTextOutline" /> Catatan kurasi</span>
+          <p class="dt__catatan">{{ detail.data.catatan || 'Belum ada catatan.' }}</p>
+        </div>
+
+        <div class="dt__aksi">
+          <button class="btn btn--ghost" type="button" @click="detail = null">Tutup</button>
+          <button class="btn btn--primary" type="button" :disabled="detail.data.final" @click="putuskanDariDetail">
+            <ion-icon :icon="detail.data.final ? lockClosedOutline : checkmarkDoneOutline" />
+            {{ detail.data.final ? 'Kurasi sudah final' : 'Keputusan Kurasi' }}
+          </button>
+        </div>
+      </section>
+    </Transition>
+
     <AdminTabBar />
   </ion-page>
 </template>
@@ -253,18 +308,19 @@ async function pilihUrutan() {
   if (p) urut.value = p as typeof urut.value;
 }
 
+const detail = ref<KartuTalenta | null>(null);
+
 function lihatPortofolio(t: KartuTalenta) {
-  const d = t.data;
-  info(
-    d.nama,
-    [
-      `NISN ${d.nisn || '-'} • ${d.sekolah}${d.jenjang ? ` (${d.jenjang})` : ''}.`,
-      d.lomba ? `Nilai tertinggi ${d.skor?.toFixed(1) ?? '-'} pada ${d.lomba}${d.bidang ? ` — ${d.bidang}` : ''}.` : 'Belum ada nilai lomba.',
-      `${d.jumlahJuara} kali juara (peringkat 1–3), ${d.sertifikatValid} sertifikat prestasi valid.`,
-      `Status kurasi: ${BADGE[d.status].badge}${d.final ? ' (final)' : ''}.`,
-      d.catatan ? `Catatan: ${d.catatan}` : '',
-    ].filter(Boolean).join(' '),
-  );
+  detail.value = t;
+}
+
+const inisialTalenta = (nama: string) =>
+  nama.split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
+
+function putuskanDariDetail() {
+  const t = detail.value;
+  detail.value = null;
+  if (t) void putuskan(t);
 }
 
 async function putuskan(t: KartuTalenta) {
@@ -1052,4 +1108,49 @@ async function finalisasi() {
 .btn { line-height: 1.25; text-align: center; }
 .exec__btn { white-space: nowrap; }
 .exec__btn--primary { font-size: 11.5px; }
+
+/* ---------- Detail prestasi (panel bawah) ---------- */
+.dt-latar { position: fixed; inset: 0; z-index: 900; background: rgba(15, 23, 42, 0.45); }
+.dt {
+  position: fixed; right: 0; bottom: 0; left: 0; z-index: 901;
+  display: flex; flex-direction: column; gap: 12px; max-height: 88vh; overflow-y: auto; box-sizing: border-box;
+  padding: 10px 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  border-radius: 22px 22px 0 0; background: #fff; box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.18);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #191c1e;
+}
+:where(.dt) button { font-family: inherit; border: 0; cursor: pointer; }
+:where(.dt) button:disabled { opacity: 0.55; cursor: not-allowed; }
+.dt__pegangan { align-self: center; width: 40px; height: 4px; border-radius: 999px; background: #d5d9e0; }
+.dt__kepala { display: flex; align-items: center; gap: 12px; }
+.dt__avatar {
+  display: flex; flex: none; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%;
+  background: #e8f0fc; font-size: 17px; font-weight: 800; color: #003178;
+}
+.dt__avatar--gold { background: #fdf0c2; color: #7a5400; }
+.dt__avatar--amber { background: #f6dfcc; color: #7a3e12; }
+.dt__siapa { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.dt__siapa b { font-size: 17px; font-weight: 800; color: #003178; }
+.dt__siapa small { font-size: 12px; line-height: 17px; color: #64748b; }
+.dt__rank { flex: none; padding: 4px 10px; border-radius: 999px; background: #eef3ff; font-size: 13px; font-weight: 800; color: #003178; }
+.dt__status { align-self: flex-start; }
+.dt__angka { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dt__angka div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border: 1px solid #e3e7ee; border-radius: 14px; background: #f8fafc; text-align: center; }
+.dt__angka b { font-size: 22px; line-height: 1; font-weight: 800; color: #003178; }
+.dt__angka small { font-size: 11px; color: #64748b; }
+.dt__blok { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid #e3e7ee; border-radius: 14px; }
+.dt__label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #64748b; }
+.dt__label ion-icon { font-size: 15px; }
+.dt__lomba { font-size: 14px; color: #191c1e; }
+.dt__sub { font-size: 12.5px; line-height: 18px; color: #475569; }
+.dt__juara { font-weight: 800; color: #7a5400; }
+.dt__catatan { margin: 0; font-size: 13px; line-height: 19px; color: #334155; white-space: pre-line; }
+.dt__aksi { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 4px; }
+.dt__aksi .btn { justify-content: center; min-height: 46px; }
+.dt-latar-enter-active, .dt-latar-leave-active { transition: opacity 0.22s ease; }
+.dt-latar-enter-from, .dt-latar-leave-to { opacity: 0; }
+.dt-panel-enter-active, .dt-panel-leave-active { transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.dt-panel-enter-from, .dt-panel-leave-to { transform: translateY(100%); }
+@media (prefers-reduced-motion: reduce) {
+  .dt-panel-enter-active, .dt-panel-leave-active, .dt-latar-enter-active, .dt-latar-leave-active { transition: none; }
+}
 </style>

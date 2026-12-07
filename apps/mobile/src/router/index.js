@@ -109,6 +109,11 @@ const routes = [
     component: () => import('../views/admin/AdminPengumumanBaru.vue')
   },
   {
+    path: '/admin/sertifikat',
+    name: 'AdminTemplateSertifikat',
+    component: () => import('../views/admin/AdminTemplateSertifikat.vue')
+  },
+  {
     path: '/admin/laporan',
     name: 'AdminLaporan',
     component: () => import('../views/LaporanPrestasi.vue')

@@ -15,6 +15,7 @@ export const ADMIN_ROUTES = {
   lomba: '/admin/lomba',
   lombaBaru: '/admin/lomba/baru',
   pengumumanBaru: '/admin/pengumuman/baru',
+  sertifikat: '/admin/sertifikat',
   juri: '/juri',
   juriBaru: '/admin/juri/baru',
   kriteria: '/kriteria',

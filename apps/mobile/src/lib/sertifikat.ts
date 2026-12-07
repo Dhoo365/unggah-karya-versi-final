@@ -5,6 +5,9 @@
  * yang siap dicetak / disimpan sebagai PDF.
  */
 import { supabase, PesanError } from './supabase';
+import {
+  ambilTemplateUntuk, ISIAN, type JenisSertifikat, type KodeIsian, type TemplateSertifikat,
+} from '../services/sertifikatService';
 
 interface DataSertifikat {
   nomor: string;
@@ -19,6 +22,7 @@ interface DataSertifikat {
   peringkat: number | null;
   nilai: number | null;
   tanggal: string;
+  id_lomba?: number;
 }
 
 const esc = (t: unknown) =>
@@ -102,6 +106,67 @@ function halaman(d: DataSertifikat): string {
 </body></html>`;
 }
 
+/* ---------- Sertifikat dari template admin ---------- */
+
+const fmtTanggalPanjang = (iso: string) =>
+  new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
+
+/** Teks tiap isian untuk satu sertifikat. */
+function teksIsian(d: DataSertifikat): Record<KodeIsian, string> {
+  const juara = d.jenis === 'juara' && d.peringkat;
+  return {
+    nama: d.nama,
+    sekolah: d.sekolah,
+    predikat: juara ? `Juara ${d.peringkat}` : 'Peserta',
+    bidang: d.bidang ? `Bidang ${d.bidang}` : '',
+    lomba: d.lomba,
+    karya: d.judul_karya ? `“${d.judul_karya}”` : '',
+    nomor: `No. ${d.nomor}`,
+    tanggal: `Manado, ${fmtTanggalPanjang(d.tanggal)}`,
+  };
+}
+
+/** Halaman cetak: gambar template + tulisan di posisi yang diatur admin. */
+function halamanTemplate(t: TemplateSertifikat, teks: Record<KodeIsian, string>, judul: string): string {
+  const lebarMm = t.lebar >= t.tinggi ? 297 : 210;
+  const tinggiMm = +((lebarMm * t.tinggi) / t.lebar).toFixed(2);
+  const isian = ISIAN.map(({ kode }) => {
+    const gaya = t.tataLetak[kode];
+    const isi = teks[kode];
+    if (!gaya?.aktif || !isi) return '';
+    const ukuran = ((gaya.ukuran / 100) * lebarMm).toFixed(2);
+    return `<div class="isian" style="left:${gaya.x}%;top:${gaya.y}%;font-size:${ukuran}mm;color:${esc(gaya.warna)};font-weight:${gaya.tebal ? 700 : 400}">${esc(isi)}</div>`;
+  }).join('');
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8">
+<title>${esc(judul)}</title>
+<style>
+  @page{size:${lebarMm}mm ${tinggiMm}mm;margin:0}
+  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{margin:0;background:#e9edf3}
+  .lembar{position:relative;width:${lebarMm}mm;height:${tinggiMm}mm;margin:0 auto;overflow:hidden;background:#fff}
+  .lembar img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+  .isian{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;line-height:1.15;
+    font-family:'Plus Jakarta Sans','Segoe UI',Arial,sans-serif;text-align:center}
+  .alat{position:fixed;top:10px;right:10px;font-family:'Segoe UI',Arial,sans-serif;z-index:2}
+  .alat button{padding:10px 16px;border:0;border-radius:10px;background:#003178;color:#fff;font-weight:700;cursor:pointer}
+  @media print{html,body{background:#fff}.alat{display:none}}
+</style></head><body>
+<div class="alat"><button onclick="window.print()">Cetak / Simpan PDF</button></div>
+<div class="lembar"><img src="${esc(t.url)}" alt="">${isian}</div>
+</body></html>`;
+}
+
+/** Pratinjau template untuk admin dengan data contoh. */
+export function bukaContohTemplate(t: TemplateSertifikat, jenis: JenisSertifikat) {
+  const w = window.open('', '_blank');
+  if (!w) throw new PesanError('Jendela pratinjau diblokir browser. Izinkan pop-up lalu coba lagi.');
+  const teks = Object.fromEntries(ISIAN.map((i) => [i.kode, i.contoh])) as Record<KodeIsian, string>;
+  if (jenis === 'partisipasi') teks.predikat = 'Peserta';
+  w.document.open();
+  w.document.write(halamanTemplate(t, teks, 'Contoh sertifikat'));
+  w.document.close();
+}
+
 /**
  * Buka sertifikat di jendela baru. Jendela dibuka lebih dulu (sinkron dengan klik)
  * agar tidak diblokir browser, lalu diisi setelah data selesai dimuat.
@@ -116,7 +181,10 @@ export async function bukaSertifikat(idSertifikat: number | string): Promise<voi
     w.close();
     throw new PesanError('Sertifikat tidak ditemukan atau hasil lomba belum diumumkan.');
   }
+  const d = data as DataSertifikat;
+  // Pakai template buatan admin bila lomba ini punya; selain itu sertifikat bawaan.
+  const t = d.id_lomba ? await ambilTemplateUntuk(d.id_lomba, d.jenis) : null;
   w.document.open();
-  w.document.write(halaman(data as DataSertifikat));
+  w.document.write(t ? halamanTemplate(t, teksIsian(d), `Sertifikat ${d.nama} - ${d.nomor}`) : halaman(d));
   w.document.close();
 }

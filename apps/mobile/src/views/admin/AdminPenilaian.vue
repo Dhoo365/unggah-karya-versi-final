@@ -99,6 +99,9 @@
                 <ion-icon :icon="megaphoneOutline" /> Umumkan Hasil Lomba
               </button>
             </template>
+            <button type="button" class="btn btn--line" @click="buka(`${ADMIN_ROUTES.sertifikat}?lomba=${idLomba}`, 'Template sertifikat')">
+              <ion-icon :icon="ribbonOutline" /> Atur template sertifikat
+            </button>
           </section>
         </div>
       </div>
@@ -113,6 +116,7 @@ import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   timeOutline, alertCircleOutline, personAddOutline, podiumOutline, megaphoneOutline, checkmarkCircleOutline,
+  ribbonOutline,
 } from 'ionicons/icons';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {

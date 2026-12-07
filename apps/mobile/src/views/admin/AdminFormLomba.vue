@@ -252,6 +252,18 @@
             </button>
           </section>
 
+          <!-- 7. Sertifikat -->
+          <section id="bagian-sertifikat" class="kartu">
+            <h2 class="kartu__judul"><span class="no">7</span> Sertifikat <small class="opsional">opsional</small></h2>
+            <p class="kartu__sub">
+              Unggah desain sertifikat juara &amp; partisipasi buatan dinas. Nama siswa ditempel otomatis saat diunduh.
+              Tanpa template, siswa mendapat sertifikat bawaan SIKARYA.
+            </p>
+            <button type="button" class="btn btn--line" :disabled="!idLomba" @click="buka(`${ADMIN_ROUTES.sertifikat}?lomba=${idLomba}`, 'Template sertifikat')">
+              <ion-icon :icon="ribbonOutline" /> {{ idLomba ? 'Atur template sertifikat' : 'Simpan lomba terlebih dahulu' }}
+            </button>
+          </section>
+
           <p v-if="galat" class="galat galat--besar"><ion-icon :icon="alertCircleOutline" /> {{ galat }}</p>
 
           <small v-if="!lama || lama.status === 'draf'" class="hint hint--tengah">
@@ -281,6 +293,7 @@ import {
   lockClosedOutline, informationCircleOutline, checkmarkOutline, imageOutline, cloudUploadOutline, flashOutline,
   alertCircleOutline, trashOutline, peopleOutline, personOutline, hammerOutline, addCircleOutline, documentTextOutline,
   saveOutline, megaphoneOutline, trophyOutline, checkmarkCircle, ellipseOutline,
+  ribbonOutline,
 } from 'ionicons/icons';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {

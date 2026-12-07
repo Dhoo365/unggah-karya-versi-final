@@ -15,7 +15,7 @@
             <LogoSikarya />
           </div>
           <h1 class="head__title">Pilih Jenis Akun</h1>
-          <p class="intro">Pilih peran Anda untuk memulai pendaftaran akun resmi SIKARYA Dikda Sulut.</p>
+          <p class="intro">Pendaftaran akun hanya untuk siswa dan guru pembimbing. Akun juri, admin, dan pimpinan dibuat oleh admin.</p>
         </header>
 
         <!-- Kartu pendaftaran: hanya Siswa & Guru -->
@@ -52,17 +52,6 @@
           </div>
         </article>
 
-        <!-- Akun staf tidak mendaftar sendiri -->
-        <section class="staf">
-          <span class="staf__ikon"><ion-icon :icon="shieldCheckmarkOutline" /></span>
-          <div class="staf__teks">
-            <strong>Dewan Juri, Admin, atau Pimpinan?</strong>
-            <p>Akun Anda dibuat langsung oleh Admin Dikda Sulut, tidak perlu mendaftar. Silakan masuk melalui portal.</p>
-            <button class="staf__btn" type="button" @click="toLogin">
-              Masuk Portal <ion-icon :icon="arrowForwardOutline" />
-            </button>
-          </div>
-        </section>
       </div>
     </ion-content>
 
@@ -73,7 +62,7 @@
           <p>Akun baru akan diverifikasi terlebih dahulu: siswa oleh guru pembimbing, guru oleh admin Dikda Sulut.</p>
         </div>
         <p class="dock__login">
-          Sudah punya akun? <a :href="ROUTES.login" @click.prevent="toLogin">Masuk Portal</a>
+          Sudah punya akun? <a href="/pilihlogin" @click.prevent="toLogin">Masuk Portal</a>
         </p>
         <p v-if="adaHelpdesk" class="dock__help">
           <ion-icon :icon="helpCircleOutline" /> Butuh bantuan pendaftaran?
@@ -162,7 +151,8 @@ async function choose(r: Role) {
 }
 
 const goBack = () => back(ROUTES.slides[2]);
-const toLogin = () => go(ROUTES.login, 'root', 'replace');
+/** Sudah punya akun → halaman pilih peran untuk masuk. */
+const toLogin = () => go('/pilihlogin', 'forward', 'push');
 const openHelpdesk = () => window.open(opsiBantuan[0]!.value, '_blank', 'noopener');
 </script>
 
@@ -614,62 +604,4 @@ const openHelpdesk = () => window.open(opsiBantuan[0]!.value, '_blank', 'noopene
   text-decoration: none;
 }
 
-/* Catatan akun staf (juri, admin, pimpinan) */
-.staf {
-  display: flex;
-  gap: 12px;
-  margin-top: 14px;
-  padding: 14px;
-  border: 1px dashed #c3cde0;
-  border-radius: 16px;
-  background: #fff;
-}
-
-.staf__ikon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: #e8eef8;
-  font-size: 20px;
-  color: #003178;
-}
-
-.staf__teks strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.staf__teks p {
-  margin: 4px 0 10px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #5b6474;
-}
-
-.staf__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 10px;
-  background: #003178;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff;
-  cursor: pointer;
-}
-
-.staf__btn:active {
-  transform: scale(0.97);
-}
 </style>

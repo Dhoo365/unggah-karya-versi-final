@@ -29,7 +29,7 @@ const esc = (s: string) =>
 
 function html(subjek: string, isi: string, tautan: string | null): string {
   const app = (Deno.env.get("APP_URL") ?? "").replace(/\/$/, "");
-  const url = app ? app + (tautan ?? "/masuk") : "";
+  const url = app ? app + (tautan ?? "/pilihlogin") : "";
   const tombol = url
     ? `<p style="margin:24px 0"><a href="${esc(url)}" style="background:#003178;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Buka SIKARYA</a></p>`
     : "";

@@ -15,7 +15,7 @@ import type { JenisDokumenJuri } from '../services/juriService';
  * Alamat halaman juri. SESUAIKAN dengan path di src/router/index.js.
  */
 export const JURI_ROUTES = {
-  login: '/masuk', // halaman Masuk tunggal untuk semua peran
+  login: '/pilihlogin', // portal pilih peran (logout & kembali ke halaman masuk)
   lupaSandi: '/jurilupasandi',
   portal: '/pilihlogin',
   beranda: '/berandajuri',

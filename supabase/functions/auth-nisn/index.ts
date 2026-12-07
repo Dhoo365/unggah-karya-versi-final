@@ -132,7 +132,7 @@ async function tanganiOtomatis(body: { aksi?: string; nomor?: string; password?:
     const asal = /^https?:\/\/[^/\s]+$/i.test(String(body.asal ?? "")) ? String(body.asal) : "";
     for (const k of await kandidatOtomatis(nomor)) {
       if (!k.aktif) continue;
-      const redirectTo = asal ? asal + (TUJUAN_RESET[k.peran] ?? "/masuk") : undefined;
+      const redirectTo = asal ? asal + (TUJUAN_RESET[k.peran] ?? "/pilihlogin") : undefined;
       await anonClient().auth.resetPasswordForEmail(k.email, redirectTo ? { redirectTo } : undefined);
     }
     return json({ ok: true });

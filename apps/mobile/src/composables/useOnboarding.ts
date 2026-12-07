@@ -6,18 +6,16 @@ import { useIonRouter, useBackButton } from '@ionic/vue';
  */
 export const ROUTES = {
   slides: ['/onboarding', '/onboarding2', '/onboarding3'],
-  // "Sudah punya akun" → Portal pilih peran. Halaman Masuk tunggal (/masuk) tetap tersedia dari sana.
+  // "Sudah punya akun" → Portal pilih peran.
   login: '/pilihlogin',
   register: '/pilihakun',
 
 } as const;
 
-/** Tujuan tiap kartu di halaman Pilih Akun. Ganti setelah halaman daftar dibuat. */
+/** Tujuan tiap kartu di halaman Pilih Akun (pendaftaran hanya untuk siswa & guru). */
 export const ROLE_ROUTES: Record<string, string> = {
   siswa: '/siswaregister',
   guru: '/gurupendaftaran',
-  juri: '/masuk',
-  pimpinan: '/masuk',
 };
 
 const DONE_KEY = 'sikarya:onboarding-done';

@@ -95,8 +95,8 @@ const routes = [
   },
   {
     path: '/masuk',
-    name: 'Masuk',
-    component: () => import('../views/MasukPage.vue')
+    // Halaman Masuk tunggal sudah dihapus; tautan lama (mis. di email sekolah) diarahkan ke portal pilih peran.
+    redirect: '/pilihlogin'
   },
   {
     path: '/admin/laporan',

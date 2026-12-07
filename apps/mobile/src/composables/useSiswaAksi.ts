@@ -14,7 +14,7 @@ import type { JenisDokumenSiswa, StatusAkunSiswa } from '../services/siswaServic
  */
 export const SISWA_ROUTES = {
   portal: '/pilihakun',
-  login: '/masuk', // halaman Masuk tunggal untuk semua peran
+  login: '/pilihlogin', // portal pilih peran (logout & kembali ke halaman masuk)
   daftar: '/siswaregister',
   verifikasiOtp: '/siswaverifikasi',
   statusMenunggu: '/siswaverifikasistatus',

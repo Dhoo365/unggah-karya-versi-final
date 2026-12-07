@@ -40,7 +40,7 @@ export const GURU_ROUTES = {
   statusMenunggu: '/gurustatusakun',
   statusPerbaikan: '/gurustatusperbaikan',
   statusDitolak: '/guruditolak',
-  login: '/masuk', // halaman Masuk tunggal untuk semua peran
+  login: '/pilihlogin', // portal pilih peran (logout & kembali ke halaman masuk)
 };
 
 type Warna = 'success' | 'danger' | 'warning' | 'medium' | 'primary';

@@ -24,15 +24,17 @@
               <div class="stat-box">
                 <span class="stat-box__label">Total Capaian</span>
                 <div class="stat-box__val">
-                  <strong>{{ jumlahJuara }}</strong> <small>Prestasi Sah</small>
+                  <strong>{{ jumlahJuara }}</strong> <small>Juara</small>
                 </div>
+                <small class="stat-box__ket">Sepanjang menjadi peserta{{ juaraTahunIni ? ` • ${juaraTahunIni} tahun ${tahunIni}` : '' }}</small>
               </div>
 
               <div class="stat-box">
                 <span class="stat-box__label">Karya Terkirim</span>
                 <div class="stat-box__val">
-                  <strong>{{ karya.length }}</strong> <small>• {{ jumlahPenjurian }} penjurian</small>
+                  <strong>{{ karya.length }}</strong> <small>Karya</small>
                 </div>
+                <small class="stat-box__ket">{{ berjalan.length }} sedang berjalan • {{ karya.length - berjalan.length }} selesai</small>
               </div>
             </div>
 
@@ -46,70 +48,59 @@
           </section>
 
           <!-- Filter Tab -->
-          <div class="filter-tabs" role="tablist" aria-label="Filter Lomba">
+          <div class="filter-tabs" role="tablist" aria-label="Filter karya">
             <button
+              v-for="t in TABS"
+              :key="t.key"
               type="button"
               role="tab"
               class="filter-btn"
-              :class="{ 'filter-btn--active': filterAktif === 'semua' }"
-              :aria-selected="filterAktif === 'semua'"
-              @click="filterAktif = 'semua'"
+              :class="{ 'filter-btn--active': filterAktif === t.key }"
+              :aria-selected="filterAktif === t.key"
+              @click="pilihTab(t.key)"
             >
-              <ion-icon :icon="checkmark" />
-              Semua Lomba
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              class="filter-btn"
-              :class="{ 'filter-btn--active': filterAktif === 'diumumkan' }"
-              :aria-selected="filterAktif === 'diumumkan'"
-              @click="filterAktif = 'diumumkan'"
-            >
-              Diumumkan <span v-if="jumlahDiumumkan" class="filter-badge">{{ jumlahDiumumkan }}</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              class="filter-btn"
-              :class="{ 'filter-btn--active': filterAktif === 'penjurian' }"
-              :aria-selected="filterAktif === 'penjurian'"
-              @click="filterAktif = 'penjurian'"
-            >
-              Dalam Penjurian
+              <ion-icon v-if="filterAktif === t.key" :icon="checkmark" />
+              {{ t.label }} <span class="filter-badge">{{ jumlahTab(t.key) }}</span>
             </button>
           </div>
 
-          <!-- Daftar Kartu Hasil Lomba -->
+          <div class="tahun-bar">
+            <label class="tahun-pilih">
+              <ion-icon :icon="calendarOutline" />
+              <select v-model="tahunAktif" @change="halaman = 1">
+                <option value="semua">Semua tahun</option>
+                <option v-for="t in daftarTahun" :key="t" :value="t">Tahun {{ t }}</option>
+              </select>
+            </label>
+            <button type="button" class="tahun-bantu" @click="jelaskanStatus"><ion-icon :icon="helpCircleOutline" /> Arti status</button>
+          </div>
+          <p class="keterangan-tab">{{ KET_TAB[filterAktif] }}</p>
+
+          <!-- Daftar karya (terbaru di atas, 5 per halaman) -->
           <div class="achievement-list">
             <p v-if="memuat" class="ach-card__desc sk-memuat">Memuat karya Anda...</p>
-            <p v-else-if="!karyaTampil.length" class="ach-card__desc">
-              {{ karya.length ? 'Tidak ada karya pada filter ini.' : 'Belum ada karya yang dikirim. Unggah karya pertama Anda dari menu Unggah Karya.' }}
+            <p v-else-if="!karyaFilter.length" class="ach-card__desc">
+              {{ karya.length ? 'Tidak ada karya pada pilihan ini.' : 'Belum ada karya yang dikirim. Unggah karya pertama Anda dari menu Unggah Karya.' }}
             </p>
 
             <article
-              v-for="k in karyaTampil"
+              v-for="k in karyaHalaman"
               :key="k.idKaryaLomba"
               class="ach-card"
-              :class="{ 'ach-card--gold': k.status === 'diumumkan' && juara(k) }"
+              :class="{ 'ach-card--gold': k.tahap === 'diumumkan' && juara(k) }"
             >
               <div class="ach-card__top">
-                <span v-if="k.status === 'diumumkan'" class="status" :class="juara(k) ? 'status-amber' : 'status-blue'">
-                  <ion-icon :icon="juara(k) ? ribbonOutline : medalOutline" />
-                  {{ labelHasil(k) }}
-                </span>
-                <span v-else class="status status-amber-light">
-                  <ion-icon :icon="timeOutline" />
-                  Dalam Penjurian
+                <span class="status" :class="TAHAP[k.tahap].kelas">
+                  <ion-icon :icon="k.tahap === 'diumumkan' ? (juara(k) ? ribbonOutline : medalOutline) : TAHAP[k.tahap].ikon" />
+                  {{ k.tahap === 'diumumkan' ? labelHasil(k) : TAHAP[k.tahap].label }}
                 </span>
                 <small class="ach-card__meta-top">{{ [k.kategori, k.tahun].filter(Boolean).join(' • ') }}</small>
               </div>
               <h3>{{ k.lomba }}</h3>
               <p class="ach-card__desc">{{ k.bidang }} • Karya: "{{ k.judulKarya }}"</p>
+              <p class="ach-card__ket">{{ keteranganTahap(k) }}</p>
 
-              <template v-if="k.status === 'diumumkan'">
+              <template v-if="k.tahap === 'diumumkan'">
                 <div v-if="k.nilai !== null" class="score-box">
                   <span class="score-box__label">Nilai Akhir Dewan Juri</span>
                   <strong class="score-box__val">{{ k.nilai }} <small>/ 100</small></strong>
@@ -118,40 +109,42 @@
                   <ion-icon :icon="chatboxEllipsesOutline" />
                   <p>"{{ k.catatanJuri }}"</p>
                 </blockquote>
-                <div v-if="juara(k)" class="ach-card__actions">
-                  <button v-if="k.adaSk" type="button" class="btn-outline" @click="lihatSk(String(k.idLomba))">
+                <div v-if="k.idSertifikat" class="ach-card__actions" :class="{ 'ach-card__actions--single': !(juara(k) && k.adaSk) }">
+                  <button v-if="juara(k) && k.adaSk" type="button" class="btn-outline" @click="lihatSk(String(k.idLomba))">
                     <ion-icon :icon="documentTextOutline" />
                     Lihat SK
                   </button>
-                  <button v-if="k.idSertifikat" type="button" class="btn-primary-sm" @click="unduhSertifikat(String(k.idSertifikat))">
+                  <button type="button" class="btn-primary-sm" @click="unduhSertifikat(String(k.idSertifikat))">
                     <ion-icon :icon="cloudDownloadOutline" />
-                    Unduh E-Sertifikat
+                    {{ juara(k) ? 'Unduh E-Sertifikat Juara' : 'Unduh Sertifikat Partisipasi' }}
                   </button>
                 </div>
-                <div v-else-if="k.idSertifikat" class="ach-card__actions ach-card__actions--single">
-                  <button type="button" class="btn-light-blue" @click="unduhPartisipasi(String(k.idSertifikat))">
-                    <ion-icon :icon="documentAttachOutline" />
-                    Unduh Sertifikat Partisipasi (PDF)
-                  </button>
-                </div>
+                <button v-if="k.idSertifikat" type="button" class="lapor" @click="laporKesalahan(k)">
+                  Ada kesalahan data di sertifikat? Laporkan ke admin
+                </button>
               </template>
 
-              <template v-else>
-                <div class="schedule-box">
-                  <div class="schedule-box__icon">
-                    <ion-icon :icon="calendarOutline" />
-                  </div>
-                  <div class="schedule-box__text">
-                    <strong>Pengumuman Dijadwalkan:</strong>
-                    <span>{{ formatPengumuman(k.tanggalPengumuman) }}</span>
-                  </div>
-                </div>
-                <div class="pending-notice" role="button" @click="ingatkanPengumuman(k)">
-                  <ion-icon :icon="hourglassOutline" />
-                  <span>Hasil belum dirilis • notifikasi otomatis aktif</span>
-                </div>
-              </template>
+              <button type="button" class="detail-toggle" @click="toggleDetail(k.idKaryaLomba)">
+                <ion-icon :icon="dibuka.has(k.idKaryaLomba) ? chevronUpOutline : chevronDownOutline" />
+                {{ dibuka.has(k.idKaryaLomba) ? 'Tutup tahapan lomba' : 'Lihat tahapan lomba' }}
+              </button>
+              <ol v-if="dibuka.has(k.idKaryaLomba)" class="tahapan">
+                <li v-for="t in daftarTahap(k.jadwal)" :key="t.kode" :class="'tahapan--' + t.keadaan">
+                  <i></i>
+                  <div><b>{{ t.label }}</b><small>{{ t.rentang }}</small></div>
+                </li>
+              </ol>
             </article>
+
+            <!-- Halaman -->
+            <nav v-if="jumlahHalaman > 1" class="halaman" aria-label="Halaman karya">
+              <button type="button" :disabled="halaman === 1" @click="halaman--"><ion-icon :icon="chevronBackOutline" /> Sebelumnya</button>
+              <span>{{ halaman }} / {{ jumlahHalaman }}</span>
+              <button type="button" :disabled="halaman === jumlahHalaman" @click="halaman++">Berikutnya <ion-icon :icon="chevronForwardOutline" /></button>
+            </nav>
+            <small v-if="karyaFilter.length" class="halaman__info">
+              Menampilkan {{ (halaman - 1) * PER_HALAMAN + 1 }}–{{ Math.min(halaman * PER_HALAMAN, karyaFilter.length) }} dari {{ karyaFilter.length }} karya • terbaru di atas
+            </small>
           </div>
 
           <!-- Banner SNBP & Beasiswa -->
@@ -188,8 +181,10 @@ import { cetakPortofolio as cetakPortofolioPdf } from '../../lib/portofolio';
 import { bukaSertifikat } from '../../lib/sertifikat';
 import { ref, reactive, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
-import { ambilAkunSiswa, ambilKaryaSaya } from '../../services/siswaService';
-import type { KaryaSaya } from '../../services/siswaService';
+import { ambilAkunSiswa, ambilKaryaSaya, laporKesalahanSertifikat } from '../../services/siswaService';
+import type { KaryaSaya, TahapKarya } from '../../services/siswaService';
+import { daftarTahap } from '../../lib/tahapanLomba';
+import { fmtTanggal } from '../../lib/tanggal';
 import { PesanError } from '../../lib/supabase';
 import {
   arrowBack,
@@ -208,27 +203,109 @@ import {
   printOutline,
   cloudUploadOutline,
   folder,
-  personOutline
+  personOutline,
+  shieldCheckmarkOutline,
+  alertCircleOutline,
+  closeCircleOutline,
+  helpCircleOutline,
+  chevronDownOutline,
+  chevronUpOutline,
+  chevronBackOutline,
+  chevronForwardOutline,
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
 import SiswaTabbar from './SiswaTabbar.vue';
 
-const { kembali, ganti, buka, bukaDokumen, pilihMenu, info, toast } = useSiswaAksi();
+const { kembali, ganti, buka, bukaDokumen, pilihMenu, info, toast, formAlert, jalankan } = useSiswaAksi();
 
-const filterAktif = ref<'semua' | 'diumumkan' | 'penjurian'>('semua');
+type Tab = 'berjalan' | 'riwayat' | 'semua';
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'berjalan', label: 'Sedang Berjalan' },
+  { key: 'riwayat', label: 'Riwayat & Hasil' },
+  { key: 'semua', label: 'Semua' },
+];
+const KET_TAB: Record<Tab, string> = {
+  berjalan: 'Karya pada lomba yang hasilnya belum diumumkan: verifikasi berkas, penjurian, atau menunggu pengumuman.',
+  riwayat: 'Lomba yang hasilnya sudah diumumkan, dari yang terbaru. Sertifikat bisa langsung diunduh.',
+  semua: 'Semua karya yang pernah Anda kirim sepanjang menjadi peserta.',
+};
+const PER_HALAMAN = 5;
+
+const TAHAP: Record<TahapKarya, { label: string; kelas: string; ikon: string; arti: string }> = {
+  verifikasi: { label: 'Verifikasi Berkas', kelas: 'status-amber-light', ikon: shieldCheckmarkOutline, arti: 'Admin sedang memeriksa kelengkapan dan kesesuaian berkas karya.' },
+  revisi: { label: 'Perlu Revisi', kelas: 'status-red', ikon: alertCircleOutline, arti: 'Berkas perlu diperbaiki sebelum batas revisi; lihat catatan admin.' },
+  ditolak: { label: 'Tidak Lolos Verifikasi', kelas: 'status-red', ikon: closeCircleOutline, arti: 'Berkas tidak memenuhi syarat sehingga karya tidak dinilai juri.' },
+  penjurian: { label: 'Dalam Penjurian', kelas: 'status-amber-light', ikon: timeOutline, arti: 'Berkas lolos verifikasi; dewan juri sedang/akan menilai karya sesuai jadwal penjurian.' },
+  menunggu_pengumuman: { label: 'Menunggu Pengumuman', kelas: 'status-blue', ikon: hourglassOutline, arti: 'Penjurian selesai; admin merekap nilai semua juri lalu mengumumkan pemenang.' },
+  diumumkan: { label: 'Diumumkan', kelas: 'status-blue', ikon: medalOutline, arti: 'Hasil resmi sudah dirilis: nilai, peringkat, dan e-sertifikat tersedia.' },
+};
+
+const filterAktif = ref<Tab>('berjalan');
+const tahunAktif = ref('semua');
+const halaman = ref(1);
+const dibuka = reactive(new Set<number>());
 
 const siswa = reactive({ nama: '', nisn: '', sekolah: '' });
 const karya = ref<KaryaSaya[]>([]);
 const memuat = ref(true);
 
-const karyaTampil = computed(() =>
-  filterAktif.value === 'semua' ? karya.value : karya.value.filter((k) => k.status === filterAktif.value),
-);
+const tahunIni = String(new Date().getFullYear());
 const juara = (k: KaryaSaya) => k.peringkat !== null && k.peringkat >= 1 && k.peringkat <= 3;
-const jumlahJuara = computed(() => karya.value.filter((k) => k.status === 'diumumkan' && juara(k)).length);
-const jumlahDiumumkan = computed(() => karya.value.filter((k) => k.status === 'diumumkan').length);
-const jumlahPenjurian = computed(() => karya.value.filter((k) => k.status === 'penjurian').length);
+const berjalan = computed(() => karya.value.filter((k) => k.tahap !== 'diumumkan'));
+const jumlahJuara = computed(() => karya.value.filter((k) => k.tahap === 'diumumkan' && juara(k)).length);
+const juaraTahunIni = computed(() => karya.value.filter((k) => k.tahap === 'diumumkan' && juara(k) && k.tahun === tahunIni).length);
+const daftarTahun = computed(() => [...new Set(karya.value.map((k) => k.tahun).filter(Boolean))].sort().reverse());
+
+const cocokTab = (k: KaryaSaya, t: Tab) => (t === 'semua' ? true : t === 'berjalan' ? k.tahap !== 'diumumkan' : k.tahap === 'diumumkan');
+const jumlahTab = (t: Tab) => karya.value.filter((k) => cocokTab(k, t)).length;
+
+/** Terbaru di atas (tanggal unggah), sesuai tab & tahun. */
+const karyaFilter = computed(() =>
+  karya.value
+    .filter((k) => cocokTab(k, filterAktif.value) && (tahunAktif.value === 'semua' || k.tahun === tahunAktif.value))
+    .sort((a, b) => (b.diunggah || '').localeCompare(a.diunggah || '')),
+);
+const jumlahHalaman = computed(() => Math.max(1, Math.ceil(karyaFilter.value.length / PER_HALAMAN)));
+const karyaHalaman = computed(() => karyaFilter.value.slice((halaman.value - 1) * PER_HALAMAN, halaman.value * PER_HALAMAN));
+
+function pilihTab(t: Tab) {
+  filterAktif.value = t;
+  halaman.value = 1;
+}
+
+function toggleDetail(id: number) {
+  if (dibuka.has(id)) dibuka.delete(id);
+  else dibuka.add(id);
+}
+
+function keteranganTahap(k: KaryaSaya): string {
+  const j = k.jadwal;
+  switch (k.tahap) {
+    case 'verifikasi':
+      return 'Berkas sedang diperiksa admin.';
+    case 'revisi':
+      return `Perbaiki berkas${k.batasRevisi ? ` paling lambat ${fmtTanggal(k.batasRevisi)}` : ''}.${k.catatanValidasi ? ` Catatan admin: "${k.catatanValidasi}"` : ''}`;
+    case 'ditolak':
+      return k.catatanValidasi ? `Catatan admin: "${k.catatanValidasi}"` : 'Karya tidak lolos verifikasi berkas.';
+    case 'penjurian':
+      return j.mulaiPenjurian
+        ? `Penjurian ${fmtTanggal(j.mulaiPenjurian, true)}${j.selesaiPenjurian ? ` – ${fmtTanggal(j.selesaiPenjurian, true)}` : ''}. Pengumuman ${fmtTanggal(j.pengumuman) || 'menyusul'}.`
+        : `Pengumuman dijadwalkan ${formatPengumuman(k.tanggalPengumuman)}.`;
+    case 'menunggu_pengumuman':
+      return `Hasil diumumkan ${fmtTanggal(j.pengumuman) || 'segera'}. Anda akan mendapat notifikasi otomatis.`;
+    default:
+      return `Diumumkan${k.tanggalPengumuman ? ` ${fmtTanggal(k.tanggalPengumuman)}` : ''}.`;
+  }
+}
+
+function jelaskanStatus() {
+  info(
+    'Arti Status Karya',
+    (Object.values(TAHAP) as { label: string; arti: string }[]).map((t) => `${t.label}: ${t.arti}`).join(' • ') +
+      ' • Setelah diumumkan, karya pindah dari "Sedang Berjalan" ke "Riwayat & Hasil".',
+  );
+}
 
 function labelHasil(k: KaryaSaya) {
   if (juara(k)) return `Juara ${k.peringkat}`;
@@ -247,6 +324,9 @@ onIonViewWillEnter(async () => {
     const [akun, daftar] = await Promise.all([ambilAkunSiswa(), ambilKaryaSaya()]);
     Object.assign(siswa, { nama: akun.nama, nisn: akun.nisn, sekolah: akun.sekolah });
     karya.value = daftar;
+    // Tampilkan tab yang berisi: bila tidak ada yang sedang berjalan, buka riwayat.
+    if (!daftar.some((k) => k.tahap !== 'diumumkan') && daftar.length) filterAktif.value = 'riwayat';
+    halaman.value = 1;
   } catch (e) {
     console.error(e);
     toast(e instanceof PesanError ? e.message : 'Gagal memuat karya Anda.', 'danger');
@@ -277,7 +357,18 @@ async function unduhSertifikat(id: string) {
   }
 }
 
-const unduhPartisipasi = unduhSertifikat;
+async function laporKesalahan(k: KaryaSaya) {
+  if (!k.idSertifikat) return;
+  const d = await formAlert(
+    'Laporkan Kesalahan Sertifikat',
+    [{ name: 'pesan', type: 'textarea', placeholder: 'Mis. ejaan nama salah, seharusnya "...". Bidang lomba tertulis keliru.' }],
+    'Kirim',
+    (v) => ((v.pesan ?? '').trim().length < 10 ? 'Jelaskan kesalahannya (minimal 10 karakter).' : ''),
+    'Sertifikat Anda tetap bisa diunduh. Laporan ini hanya untuk meminta admin memperbaiki data yang keliru.',
+  );
+  if (!d) return;
+  await jalankan('Mengirim laporan...', () => laporKesalahanSertifikat(k.idSertifikat!, d.pesan.trim()), 'Laporan terkirim ke admin.');
+}
 
 function cetakPortofolio() {
   try {
@@ -290,19 +381,12 @@ function cetakPortofolio() {
 async function menuDokumen() {
   const p = await pilihMenu('Dokumen Prestasi', [
     { text: 'Cetak Portofolio Prestasi (PDF)', value: 'portofolio' },
-    { text: 'Ajukan Validasi Sertifikat Baru', value: 'validasi' },
+    { text: 'Ajukan Prestasi dari Luar SIKARYA', value: 'validasi' },
   ]);
   if (p === 'portofolio') cetakPortofolio();
   else if (p === 'validasi') buka(SISWA_ROUTES.validasi, 'Validasi sertifikat');
 }
 
-/** Hasil lomba otomatis dikirim lewat notifikasi (trigger notif_hasil di database). */
-function ingatkanPengumuman(k: KaryaSaya) {
-  info(
-    'Notifikasi Hasil Otomatis',
-    `Anda akan otomatis menerima notifikasi di SIKARYA saat hasil ${k.lomba} diumumkan. Tidak perlu mengaktifkan apa pun.`,
-  );
-}
 </script>
 
 <style scoped>
@@ -903,4 +987,33 @@ small {
 
 /* === Perbaikan ukuran tombol (otomatis) === */
 .btn-outline, .btn-primary-sm { white-space: nowrap; }
+/* Fase 3: status rinci, tahun, tahapan, halaman */
+.stat-box__ket { display: block; margin-top: 2px; font-size: 10px; line-height: 13px; color: #64748b; }
+.status-red { background: #fdecec; color: #b42318; }
+.tahun-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.tahun-pilih { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #c3c6d4; border-radius: 10px; background: #fff; color: #003178; }
+.tahun-pilih select { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #003178; outline: none; }
+.tahun-bantu { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #00639a; }
+.tahun-bantu ion-icon { font-size: 18px; }
+.keterangan-tab { margin: 6px 2px 0 !important; font-size: 12px; line-height: 17px; color: #64748b; }
+.ach-card__ket { margin-top: 6px !important; font-size: 12px; line-height: 17px; color: #434652; }
+.lapor { margin-top: 8px; font-size: 11px; font-weight: 600; text-decoration: underline; color: #64748b; }
+.detail-toggle { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; font-weight: 700; color: #003178; }
+.detail-toggle ion-icon { font-size: 16px; }
+.tahapan { display: flex; flex-direction: column; gap: 0; margin: 8px 0 0; padding: 0; list-style: none; }
+.tahapan li { position: relative; display: flex; gap: 10px; padding: 6px 0 6px 2px; }
+.tahapan li i { width: 10px; height: 10px; flex: none; margin-top: 4px; border-radius: 50%; background: #c3c6d4; }
+.tahapan li div { display: flex; flex-direction: column; }
+.tahapan li b { font-size: 12px; }
+.tahapan li small { font-size: 11px; color: #64748b; }
+.tahapan--selesai i { background: #94a3b8 !important; }
+.tahapan--berjalan i { background: #10b981 !important; box-shadow: 0 0 0 3px #d1fae5; }
+.tahapan--berjalan b { color: #047857; }
+.tahapan--nanti i { background: #3b6fd4 !important; }
+.halaman { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.halaman button { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border: 1px solid #c3c6d4; border-radius: 10px; background: #fff; font-size: 12px; font-weight: 700; color: #003178; }
+.halaman button:disabled { opacity: 0.4; cursor: not-allowed; }
+.halaman button ion-icon { font-size: 16px; }
+.halaman span { font-size: 12px; font-weight: 700; color: #434652; }
+.halaman__info { display: block; text-align: center; color: #64748b; }
 </style>

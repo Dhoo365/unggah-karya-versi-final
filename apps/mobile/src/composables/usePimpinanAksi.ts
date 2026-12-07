@@ -16,11 +16,12 @@ import type { JenisDokumenPimpinan } from '../services/pimpinanService';
  * Alamat halaman pimpinan. SESUAIKAN dengan path di src/router/index.js.
  */
 export const PIMPINAN_ROUTES = {
-  login: '/loginpimpinan',
+  login: '/masuk', // halaman Masuk tunggal untuk semua peran
   portal: '/pilihlogin',
   eksekutif: '/eksekutif',
   lomba: '/pantaulomba',
   prestasi: '/prestasi',
+  laporan: '/laporan',
   profil: '/profilpimpinan',
 };
 

@@ -137,6 +137,34 @@
               <ion-icon :icon="informationCircleOutline" />
               Daftar ini dipakai siswa &amp; guru saat mendaftar (wilayah Kota Manado).
             </p>
+
+            <!-- Email otomatis ke sekolah -->
+            <section class="email-box">
+              <div class="email-box__head">
+                <ion-icon :icon="mailOutline" />
+                <div>
+                  <b>Email otomatis ke sekolah</b>
+                  <small>{{ jumlahBerEmail }} dari {{ sekolah.length }} sekolah sudah punya email resmi</small>
+                </div>
+              </div>
+              <p class="email-box__ket">
+                Sekolah menerima email saat lomba dibuka, jadwal lomba berubah, hasil diumumkan (berisi juara dari sekolah tsb.),
+                dan pengumuman resmi diterbitkan — tanpa surat fisik.
+              </p>
+              <p v-if="!statusEmail.siap" class="email-box__warn">Jalankan migrasi 20261206000021 agar fitur email aktif.</p>
+              <template v-else>
+                <div class="email-box__stat">
+                  <span><b>{{ statusEmail.terkirim }}</b> terkirim</span>
+                  <span :class="{ amber: statusEmail.menunggu }"><b>{{ statusEmail.menunggu }}</b> menunggu</span>
+                  <span :class="{ red: statusEmail.gagal }"><b>{{ statusEmail.gagal }}</b> gagal</span>
+                </div>
+                <div class="email-box__aksi">
+                  <button type="button" @click="kirimSekarang"><ion-icon :icon="sendOutline" /> Kirim sekarang</button>
+                  <button type="button" @click="lihatRiwayatEmail"><ion-icon :icon="timeOutline" /> Riwayat</button>
+                  <button v-if="statusEmail.gagal" type="button" @click="ulangiGagal"><ion-icon :icon="refreshOutline" /> Ulangi gagal</button>
+                </div>
+              </template>
+            </section>
             <p v-if="memuat && !sekolah.length" class="empty">Memuat daftar sekolah...</p>
             <p v-else-if="!sekolahTampil.length" class="empty">
               {{ sekolah.length ? 'Tidak ada sekolah yang cocok.' : 'Belum ada sekolah. Tambahkan sekolah pertama.' }}
@@ -146,6 +174,9 @@
               <span class="row__text">
                 <b>{{ s.nama }}</b>
                 <small>{{ s.alamat || 'Alamat belum diisi' }}</small>
+                <small :class="s.email ? 'mail-ok' : 'mail-no'">
+                  <ion-icon :icon="mailOutline" /> {{ s.email || 'Email sekolah belum diisi' }}
+                </small>
               </span>
               <ion-icon :icon="chevronForwardOutline" />
             </button>
@@ -165,19 +196,20 @@ import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   arrowBackOutline, refreshOutline, personOutline, layersOutline, schoolOutline, informationCircleOutline,
   documentTextOutline, checkmarkOutline, createOutline, closeOutline, videocamOutline, searchOutline,
-  addCircleOutline, chevronForwardOutline,
+  addCircleOutline, chevronForwardOutline, mailOutline, sendOutline, timeOutline,
 } from 'ionicons/icons';
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi } from '../../composables/useAdminAksi';
 import {
   ambilGuruMenunggu, verifikasiAkunGuru, ambilKaryaMenunggu, validasiKarya, ambilUrlBerkasAdmin,
-  ambilSekolahAdmin, simpanSekolah, hapusSekolah,
+  ambilSekolahAdmin, simpanSekolah, hapusSekolah, simpanEmailSekolah, ambilStatusEmail, kirimEmailSekarang,
+  ulangiEmailGagal, ujiEmailSekolah, POLA_EMAIL, type StatusEmail,
   type GuruMenunggu, type KaryaMenunggu, type SekolahAdmin, type KeputusanGuru, type KeputusanKarya,
 } from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
 
 const route = useRoute();
-const { kembali, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast } = useAdminAksi();
+const { kembali, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast, info } = useAdminAksi();
 
 type Tab = 'guru' | 'karya' | 'sekolah';
 const TABS: { key: Tab; label: string; icon: string }[] = [
@@ -194,6 +226,8 @@ const karya = ref<KaryaMenunggu[]>([]);
 const sekolah = ref<SekolahAdmin[]>([]);
 const cari = ref('');
 const filterJenjang = ref('Semua');
+const statusEmail = ref<StatusEmail>({ menunggu: 0, terkirim: 0, gagal: 0, terbaru: [], siap: true });
+const jumlahBerEmail = computed(() => sekolah.value.filter((s) => s.email).length);
 
 const jumlah = computed<Record<Tab, number>>(() => ({
   guru: guru.value.length,
@@ -212,10 +246,11 @@ async function muat() {
   if (memuat.value) return;
   memuat.value = true;
   try {
-    const [g, k, s] = await Promise.all([ambilGuruMenunggu(), ambilKaryaMenunggu(), ambilSekolahAdmin()]);
+    const [g, k, s, e] = await Promise.all([ambilGuruMenunggu(), ambilKaryaMenunggu(), ambilSekolahAdmin(), ambilStatusEmail()]);
     guru.value = g;
     karya.value = k;
     sekolah.value = s;
+    statusEmail.value = e;
   } catch (e) {
     console.error(e);
     toast(e instanceof PesanError ? e.message : 'Gagal memuat data verifikasi.', 'danger');
@@ -333,14 +368,25 @@ async function formSekolah(s?: SekolahAdmin) {
     [
       { name: 'nama', type: 'text', placeholder: 'Nama sekolah, mis. SMA Negeri 1 Manado', value: s?.nama ?? '' },
       { name: 'alamat', type: 'textarea', placeholder: 'Alamat (opsional)', value: s?.alamat ?? '' },
+      { name: 'email', type: 'email', placeholder: 'Email resmi sekolah (untuk info lomba otomatis)', value: s?.email ?? '' },
     ],
     'Simpan',
-    (v) => ((v.nama ?? '').trim().length < 5 ? 'Nama sekolah minimal 5 karakter.' : ''),
+    (v) => {
+      if ((v.nama ?? '').trim().length < 5) return 'Nama sekolah minimal 5 karakter.';
+      const e = (v.email ?? '').trim();
+      if (e && !POLA_EMAIL.test(e)) return 'Format email sekolah tidak valid.';
+      return '';
+    },
   );
   if (!d) return;
+  const emailBaru = (d.email ?? '').trim();
   const r = await jalankan(
     'Menyimpan sekolah...',
-    () => simpanSekolah({ id: s?.id, nama: d.nama.trim(), jenjang: jenjang ?? '', alamat: (d.alamat ?? '').trim() }),
+    () => simpanSekolah({
+      id: s?.id, nama: d.nama.trim(), jenjang: jenjang ?? '', alamat: (d.alamat ?? '').trim(),
+      // Hanya simpan email bila diubah (agar tidak gagal sebelum migrasi 21 dijalankan).
+      email: emailBaru !== (s?.email ?? '') ? emailBaru : undefined,
+    }),
     s ? 'Data sekolah diperbarui.' : 'Sekolah ditambahkan.',
   );
   if (r) sekolah.value = await ambilSekolahAdmin();
@@ -353,17 +399,25 @@ async function ubahJenjang(s: SekolahAdmin) {
     'Simpan',
   );
   if (!j || j === s.jenjang) return;
-  const r = await jalankan('Menyimpan...', () => simpanSekolah({ ...s, jenjang: j }), 'Jenjang sekolah diperbarui.');
+  const r = await jalankan('Menyimpan...', () => simpanSekolah({ id: s.id, nama: s.nama, alamat: s.alamat, jenjang: j }), 'Jenjang sekolah diperbarui.');
   if (r) sekolah.value = await ambilSekolahAdmin();
 }
 
 async function menuSekolah(s: SekolahAdmin) {
   const p = await pilihMenu(s.nama, [
-    { text: 'Ubah nama & alamat', value: 'ubah' },
+    { text: 'Ubah nama, alamat & email', value: 'ubah' },
+    { text: s.email ? 'Ubah email sekolah' : 'Isi email sekolah', value: 'email' },
+    ...(s.email ? [{ text: 'Kirim email uji', value: 'uji' }] : []),
     { text: 'Ubah jenjang', value: 'jenjang' },
     { text: 'Hapus sekolah', value: 'hapus', danger: true },
   ]);
   if (p === 'ubah') formSekolah(s);
+  else if (p === 'email') aturEmail(s);
+  else if (p === 'uji') {
+    const r = await jalankan('Mengirim email uji...', () => ujiEmailSekolah(s.id));
+    if (r) toast(r.terkirim ? `Email uji terkirim ke ${s.email}.` : 'Email uji masuk antrean, tetapi belum terkirim. Periksa riwayat.', r.terkirim ? 'success' : 'warning');
+    statusEmail.value = await ambilStatusEmail();
+  }
   else if (p === 'jenjang') ubahJenjang(s);
   else if (p === 'hapus') {
     const ok = await konfirmasi('Hapus sekolah?', `"${s.nama}" akan dihapus dari daftar pendaftaran.`, 'Hapus', true);
@@ -371,6 +425,47 @@ async function menuSekolah(s: SekolahAdmin) {
     const r = await jalankan('Menghapus sekolah...', () => hapusSekolah(s.id), 'Sekolah dihapus.');
     if (r) sekolah.value = sekolah.value.filter((x) => x.id !== s.id);
   }
+}
+
+async function aturEmail(s: SekolahAdmin) {
+  const d = await formAlert(
+    'Email Resmi Sekolah',
+    [{ name: 'email', type: 'email', placeholder: 'mis. smansa.manado@gmail.com', value: s.email }],
+    'Simpan',
+    (v) => {
+      const e = (v.email ?? '').trim();
+      return e && !POLA_EMAIL.test(e) ? 'Format email tidak valid.' : '';
+    },
+    `${s.nama}. Kosongkan untuk berhenti mengirim email ke sekolah ini.`,
+  );
+  if (!d) return;
+  const r = await jalankan('Menyimpan email...', () => simpanEmailSekolah(s.id, d.email ?? ''), 'Email sekolah disimpan.');
+  if (r) sekolah.value = await ambilSekolahAdmin();
+}
+
+async function kirimSekarang() {
+  const r = await jalankan('Mengirim email antrean...', kirimEmailSekarang);
+  if (r) toast(`${r.terkirim} email terkirim${r.gagal ? `, ${r.gagal} gagal` : ''}${r.sisa ? `, ${r.sisa} masih antre` : ''}.`, r.gagal ? 'warning' : 'success');
+  statusEmail.value = await ambilStatusEmail();
+}
+
+async function ulangiGagal() {
+  const r = await jalankan('Mengulang email gagal...', ulangiEmailGagal);
+  if (r) toast(`${r.terkirim} email terkirim${r.gagal ? `, ${r.gagal} masih gagal` : ''}.`, r.gagal ? 'warning' : 'success');
+  statusEmail.value = await ambilStatusEmail();
+}
+
+function lihatRiwayatEmail() {
+  const label = { menunggu: 'Menunggu', proses: 'Diproses', terkirim: 'Terkirim', gagal: 'Gagal' };
+  const t = (iso: string) => new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' });
+  info(
+    'Riwayat Email (15 terakhir)',
+    statusEmail.value.terbaru.length
+      ? statusEmail.value.terbaru
+          .map((e) => `[${label[e.status]}] ${t(e.waktu)} — ${e.subjek} → ${e.ke}${e.galat ? ` (${e.galat.slice(0, 80)})` : ''}`)
+          .join(' • ')
+      : 'Belum ada email yang dikirim.',
+  );
 }
 </script>
 
@@ -834,4 +929,20 @@ async function menuSekolah(s: SekolahAdmin) {
   flex: none;
   color: #94a3b8;
 }
+/* Email otomatis sekolah */
+.email-box { margin: 4px 0 12px; padding: 14px; border: 1px solid #d6e3ff; border-radius: 14px; background: #f3f7ff; }
+.email-box__head { display: flex; align-items: center; gap: 10px; }
+.email-box__head > ion-icon { flex: none; font-size: 22px; color: #003178; }
+.email-box__head b { display: block; font-size: 14px; color: #003178; }
+.email-box__head small { font-size: 12px; color: #434652; }
+.email-box__ket { margin: 8px 0 0; font-size: 12px; line-height: 17px; color: #434652; }
+.email-box__warn { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: #b45309; }
+.email-box__stat { display: flex; gap: 12px; margin-top: 10px; font-size: 12px; color: #434652; }
+.email-box__stat .amber { color: #b45309; }
+.email-box__stat .red { color: #b42318; }
+.email-box__aksi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.email-box__aksi button { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border: 1px solid #c3c6d4; border-radius: 10px; background: #fff; font-size: 12px; font-weight: 700; color: #003178; }
+.mail-ok, .mail-no { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.mail-ok { color: #047857 !important; }
+.mail-no { color: #b45309 !important; }
 </style>

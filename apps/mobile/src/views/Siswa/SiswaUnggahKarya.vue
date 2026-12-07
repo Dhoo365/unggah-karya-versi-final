@@ -7,62 +7,131 @@
         </AppTopbar>
 
         <div class="body">
-          <!-- Tahapan -->
-          <section class="steps">
-            <div class="steps__head">
-              <span class="steps__eyebrow">Tahapan Pengiriman</span>
-              <span class="steps__count">Langkah {{ currentStep }} dari {{ steps.length }}</span>
-            </div>
-            <h2 class="steps__title">Unggah Berkas &amp; Karya</h2>
-            <div class="steps__bar">
-              <i class="steps__fill" :style="{ width: (currentStep / steps.length) * 100 + '%' }"></i>
-            </div>
-            <div class="steps__labels">
-              <span
-                v-for="(s, i) in steps"
-                :key="s"
-                class="steps__label"
-                :class="{ 'steps__label--done': i + 1 < currentStep, 'steps__label--active': i + 1 === currentStep }"
-              >{{ i + 1 }}. {{ s }}</span>
-            </div>
+          <!-- Tidak ada lomba yang sedang menerima karya -->
+          <section v-if="tutup" class="tutup">
+            <ion-icon :icon="calendarOutline" />
+            <h2>Belum ada periode unggah karya yang dibuka</h2>
+            <p>{{ tutup }}</p>
+            <button type="button" class="tutup__btn" @click="ganti(SISWA_ROUTES.beranda)">Lihat Jadwal Lomba</button>
           </section>
 
-          <!-- Info lomba -->
+          <template v-else>
+          <!-- Info lomba & ketentuan karya -->
           <section class="banner">
-            <span class="banner__eyebrow"><ion-icon :icon="starOutline" /> {{ lomba.tag }}</span>
+            <span class="banner__eyebrow"><ion-icon :icon="starOutline" /> {{ lomba.tag || 'Lomba' }}</span>
             <h2 class="banner__title">{{ lomba.title }}</h2>
-            <p class="banner__text">Batas Akhir Penerimaan Berkas: {{ lomba.deadline }}</p>
+            <p class="banner__text">Periode unggah: {{ lomba.periode }}</p>
+            <p class="banner__text">Batas akhir: {{ lomba.deadline }}</p>
+            <div v-if="lomba.idBidang" class="ketentuan">
+              <span class="ketentuan__chip"><ion-icon :icon="peopleOutline" /> {{ LABEL_JENIS_PESERTA[lomba.jenisPeserta] }}</span>
+              <span v-for="j in lomba.jenisKarya" :key="j" class="ketentuan__chip">
+                <ion-icon :icon="IKON_JENIS[j]" /> {{ LABEL_JENIS_KARYA[j] }}
+              </span>
+            </div>
+            <button v-if="adaPilihanLain" class="banner__ganti" type="button" @click="gantiLomba">Ganti lomba / bidang</button>
           </section>
 
-          <!-- Data identitas -->
+          <!-- Data peserta -->
           <section class="panel">
             <div class="panel__head">
               <div class="panel__icon"><ion-icon :icon="peopleOutline" /></div>
               <div class="panel__text">
-                <h2 class="panel__title">Data Identitas Peserta</h2>
-                <p class="panel__desc">Informasi tim perwakilan dan guru pendamping resmi</p>
+                <h2 class="panel__title">Data Peserta</h2>
+                <p class="panel__desc">{{ lomba.jenisPeserta === 'tim' ? 'Lomba beregu: isi nama tim Anda' : 'Lomba perorangan' }}</p>
               </div>
             </div>
 
             <div class="form">
-              <label v-for="f in identitas" :key="f.key" class="field">
-                <span class="field__label">{{ f.label }}</span>
-                <span class="field__box" :class="{ 'field__box--readonly': f.readonly }">
-                  <input v-model="form[f.key]" class="field__input" type="text" :readonly="f.readonly" />
-                  <ion-icon v-if="f.icon" class="field__icon" :icon="f.icon" />
+              <label v-if="lomba.jenisPeserta === 'tim'" class="field">
+                <span class="field__label">Nama Tim / Kelompok <i class="wajib">*</i></span>
+                <span class="field__box">
+                  <input v-model="form.namaTim" class="field__input" type="text" maxlength="100" placeholder="Contoh: Paduan Suara SMAN 7 Manado" />
+                  <ion-icon class="field__icon" :icon="idCardOutline" />
                 </span>
-                <small v-if="f.hint" class="field__hint">{{ f.hint }}</small>
+              </label>
+
+              <label class="field">
+                <span class="field__label">Asal Sekolah</span>
+                <span class="field__box field__box--readonly">
+                  <input :value="sekolah" class="field__input" type="text" readonly />
+                  <ion-icon class="field__icon" :icon="schoolOutline" />
+                </span>
+              </label>
+
+              <label class="field">
+                <span class="field__label">Guru Pembimbing <i class="wajib">*</i></span>
+                <span class="field__box">
+                  <select v-model.number="form.idGuru" class="field__input field__select">
+                    <option :value="0" disabled>{{ daftarGuru.length ? 'Pilih guru pembimbing' : 'Belum ada guru aktif di sekolah Anda' }}</option>
+                    <option v-for="g in daftarGuru" :key="g.id" :value="g.id">{{ g.nama }}{{ g.mapel ? ` (${g.mapel})` : '' }}</option>
+                  </select>
+                  <ion-icon class="field__icon" :icon="personOutline" />
+                </span>
+                <small class="field__hint">NIP/NUPTK guru diisi otomatis dari data akun guru.</small>
               </label>
             </div>
           </section>
 
-          <!-- Berkas persyaratan -->
+          <!-- Karya -->
+          <section class="panel">
+            <div class="panel__head">
+              <div class="panel__icon"><ion-icon :icon="IKON_JENIS[lomba.jenisKarya[0] ?? 'dokumen']" /></div>
+              <div class="panel__text">
+                <h2 class="panel__title">Karya</h2>
+                <p class="panel__desc">Bentuk karya: {{ ringkasJenis(lomba.jenisKarya) }}</p>
+              </div>
+            </div>
+
+            <div class="form">
+              <label class="field">
+                <span class="field__label">Judul Karya <i class="wajib">*</i></span>
+                <span class="field__box">
+                  <input v-model="form.judulKarya" class="field__input" type="text" maxlength="255" placeholder="Judul karya Anda" />
+                  <ion-icon class="field__icon" :icon="createOutline" />
+                </span>
+              </label>
+
+              <!-- Berkas karya utama (dokumen / gambar) -->
+              <div v-if="perluBerkas" class="field">
+                <span class="field__label">Berkas Karya <i class="wajib">*</i></span>
+                <div class="karya" :class="{ 'karya--ada': karyaFile }" role="button" @click="karyaInput?.click()">
+                  <div v-if="pratinjau" class="karya__gambar" :style="{ backgroundImage: `url(${pratinjau})` }"></div>
+                  <div v-else class="karya__ikon"><ion-icon :icon="karyaFile ? documentTextOutline : cloudUploadOutline" /></div>
+                  <div class="karya__teks">
+                    <b>{{ karyaFile ? karyaFile.name : 'Pilih berkas karya' }}</b>
+                    <small>{{ karyaFile ? formatSize(karyaFile.size) + ' • ketuk untuk mengganti' : `${ringkasJenis(lomba.jenisKarya.filter((j) => j !== 'video'))} • maks. ${MAKS_KARYA_MB} MB` }}</small>
+                  </div>
+                </div>
+                <input ref="karyaInput" class="hidden" type="file" :accept="acceptBerkas(lomba.jenisKarya)" @change="pilihKarya" />
+              </div>
+
+              <!-- Tautan video -->
+              <label v-if="perluVideo" class="field">
+                <span class="field__label">Tautan Video Karya (YouTube / Google Drive) <i class="wajib">*</i></span>
+                <span class="field__box">
+                  <ion-icon class="field__icon field__icon--left" :icon="linkOutline" />
+                  <input v-model="form.videoUrl" class="field__input" type="url" placeholder="https://" />
+                </span>
+                <small class="field__hint">Atur akses video ke "Tidak Publik (Unlisted)" atau "Siapa saja yang memiliki tautan".</small>
+              </label>
+
+              <label class="field">
+                <span class="field__row">
+                  <span class="field__label">{{ lomba.jenisKarya.includes('dokumen') ? 'Ringkasan / Pengantar Karya' : 'Deskripsi Karya' }} <i class="wajib">*</i></span>
+                  <small class="field__counter" :class="{ 'field__counter--over': jumlahKata > maxKata }">{{ jumlahKata }} / {{ maxKata }} Kata</small>
+                </span>
+                <textarea v-model="form.sinopsis" class="field__textarea" rows="5" placeholder="Ceritakan ide, makna, atau proses pembuatan karya (min. 20 kata)"></textarea>
+              </label>
+            </div>
+          </section>
+
+          <!-- Berkas administrasi -->
           <section class="panel">
             <div class="panel__head">
               <div class="panel__icon"><ion-icon :icon="documentAttachOutline" /></div>
               <div class="panel__text">
-                <h2 class="panel__title">Berkas Persyaratan Lomba</h2>
-                <p class="panel__desc">Format resmi dokumen PDF (Maks. 5 MB per berkas)</p>
+                <h2 class="panel__title">Berkas Administrasi</h2>
+                <p class="panel__desc">Format PDF, maks. 5 MB per berkas</p>
               </div>
               <span class="panel__count">{{ berkas.length }} Berkas</span>
             </div>
@@ -75,83 +144,31 @@
                     <b class="file__name">{{ b.name }}</b>
                     <span class="file__badge">{{ b.badge }}</span>
                   </div>
-                  <p v-if="b.fileName" class="file__meta">{{ b.fileName }} • {{ b.size }} • {{ b.info }}</p>
+                  <p v-if="berkasFile[i]" class="file__meta">{{ berkasFile[i]!.name }} • {{ formatSize(berkasFile[i]!.size) }}</p>
                   <p v-else class="file__meta">Belum ada berkas dipilih</p>
                 </div>
-                <button class="file__change" type="button" @click="pilihFile(i)">{{ b.fileName ? 'Ganti File' : 'Pilih File' }}</button>
+                <button class="file__change" type="button" @click="pilihFile(i)">{{ berkasFile[i] ? 'Ganti' : 'Pilih' }}</button>
               </div>
             </div>
             <input ref="fileInput" class="hidden" type="file" accept="application/pdf" @change="gantiFile" />
 
             <div class="notice">
               <ion-icon :icon="shieldCheckmarkOutline" />
-              <p v-if="berkasLengkap">Seluruh berkas administrasi sudah dipilih dan siap dikirim.</p>
-              <p v-else>Lengkapi seluruh berkas PDF sesuai format sah Dikda Sulut.</p>
-            </div>
-          </section>
-
-          <!-- Karya digital -->
-          <section class="panel">
-            <div class="panel__head">
-              <div class="panel__icon"><ion-icon :icon="filmOutline" /></div>
-              <div class="panel__text">
-                <h2 class="panel__title">Karya Digital &amp; Sinopsis</h2>
-                <p class="panel__desc">Tautan video dokumenter dan lembar ringkasan karya</p>
-              </div>
-            </div>
-
-            <div class="form">
-              <label class="field">
-                <span class="field__label">Tautan Video Karya (YouTube / Google Drive)</span>
-                <span class="field__box">
-                  <ion-icon class="field__icon field__icon--left" :icon="linkOutline" />
-                  <input v-model="form.videoUrl" class="field__input" type="url" placeholder="https://" />
-                </span>
-                <small class="field__hint">
-                  Pastikan pengaturan hak akses video disetel ke 'Tidak Publik (Unlisted)' atau 'Siapa saja yang memiliki tautan'
-                </small>
-              </label>
-
-              <label class="field">
-                <span class="field__row">
-                  <span class="field__label">Sinopsis Singkat Karya</span>
-                  <small class="field__counter" :class="{ 'field__counter--over': jumlahKata > maxKata }">
-                    {{ jumlahKata }} / {{ maxKata }} Kata
-                  </small>
-                </span>
-                <textarea v-model="form.sinopsis" class="field__textarea" rows="5"></textarea>
-              </label>
-
-              <div class="field">
-                <span class="field__label">Pratinjau Thumbnail Karya Resmi</span>
-                <div class="thumb" :style="thumbnail ? { backgroundImage: `url(${thumbnail})` } : {}">
-                  <ion-icon v-if="!thumbnail" class="thumb__placeholder" :icon="imageOutline" />
-                  <div class="thumb__overlay">
-                    <span class="thumb__res">Resolusi: 1920x1080 (HD)</span>
-                    <b class="thumb__title" role="button" @click="ubahJudul">{{ form.judulKarya }} <ion-icon :icon="createOutline" /></b>
-                  </div>
-                  <button class="thumb__btn" type="button" aria-label="Ganti poster" @click="posterInput?.click()">
-                    <ion-icon :icon="cameraOutline" />
-                  </button>
-                </div>
-                <input ref="posterInput" class="hidden" type="file" accept="image/*" @change="gantiPoster" />
-                <p class="thumb__note">
-                  <ion-icon :icon="checkmarkCircle" /> Format 16:9 sesuai pedoman teknis
-                  <button class="thumb__link" type="button" @click="posterInput?.click()">Unggah Ulang Poster</button>
-                </p>
-              </div>
+              <p v-if="berkasLengkap">Seluruh berkas administrasi sudah dipilih.</p>
+              <p v-else>Format surat orisinalitas dapat diunduh dari Dokumen Resmi di menu.</p>
             </div>
           </section>
 
           <!-- Aksi -->
           <div class="actions">
-            <button class="actions__btn actions__btn--primary" type="button" :disabled="jumlahKata > maxKata || mengirim" @click="kirim">
+            <button class="actions__btn actions__btn--primary" type="button" :disabled="jumlahKata > maxKata || mengirim || !lomba.idBidang" @click="kirim">
               <ion-icon :icon="sendOutline" /> {{ mengirim ? 'Mengirim Karya...' : 'Kirim Karya ke Penjurian' }}
             </button>
             <button class="actions__btn actions__btn--outline" type="button" @click="simpanDraf">
-              <ion-icon :icon="mailOutline" /> Simpan Draf Formulir
+              <ion-icon :icon="saveOutline" /> Simpan Draf Isian
             </button>
           </div>
+          </template>
         </div>
       </div>
     </ion-content>
@@ -166,36 +183,42 @@ import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   menuOutline,
-
   starOutline,
   peopleOutline,
+  personOutline,
   idCardOutline,
   schoolOutline,
   documentAttachOutline,
   documentTextOutline,
   shieldCheckmarkOutline,
-  filmOutline,
   linkOutline,
   imageOutline,
-  cameraOutline,
-  checkmarkCircle,
+  videocamOutline,
+  cloudUploadOutline,
   sendOutline,
-  mailOutline,
+  saveOutline,
   createOutline,
+  calendarOutline,
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { kirimKarya, simpanDrafKarya, ambilDaftarLomba, ambilLomba, ambilAkunSiswa } from '../../services/siswaService';
+import {
+  kirimKarya, ambilDaftarLomba, ambilAkunSiswa, ambilGuruPembimbing, ambilKaryaSaya, type LombaSiswa,
+} from '../../services/siswaService';
+import { sedangUnggah, hariIniWita } from '../../lib/tahapanLomba';
+import { fmtTanggal } from '../../lib/tanggal';
+import {
+  LABEL_JENIS_KARYA, LABEL_JENIS_PESERTA, acceptBerkas, butuhBerkas, cekBerkasKarya, ringkasJenis, POLA_VIDEO,
+  type JenisKarya, type JenisPeserta,
+} from '../../lib/jenisKarya';
 import SiswaTabbar from './SiswaTabbar.vue';
 
 const route = useRoute();
-const { bukaMenu, ganti, jalankan, toast, konfirmasi, formAlert, pilihRadio } = useSiswaAksi();
+const { bukaMenu, ganti, jalankan, toast, konfirmasi, pilihRadio } = useSiswaAksi();
 
-type FormKey = 'namaTim' | 'sekolah' | 'guru' | 'nip' | 'videoUrl' | 'sinopsis' | 'judulKarya';
-
-const steps = ['Identitas Awal', 'Unggah & Tautan', 'Finalisasi'];
-const currentStep = ref(2);
+const IKON_JENIS: Record<JenisKarya, string> = { dokumen: documentTextOutline, gambar: imageOutline, video: videocamOutline };
 const maxKata = 200;
+const MAKS_KARYA_MB = 20;
 const KUNCI_DRAF = 'sikarya_draf_karya';
 
 const lomba = reactive({
@@ -204,41 +227,85 @@ const lomba = reactive({
   tag: '',
   title: 'Memuat data lomba...',
   deadline: '-',
+  periode: '-',
+  jenisKarya: ['dokumen'] as JenisKarya[],
+  jenisPeserta: 'perorangan' as JenisPeserta,
 });
+const adaPilihanLain = ref(false);
+/** Pesan bila tidak ada lomba yang sedang menerima karya ('' = ada). */
+const tutup = ref('');
+let jenjangSaya = '';
+const sekolah = ref('');
+const daftarGuru = ref<{ id: number; nama: string; mapel: string }[]>([]);
 
-const form = reactive<Record<FormKey, string>>({
-  namaTim: '',
-  sekolah: '',
-  guru: '',
-  nip: '',
-  videoUrl: '',
-  sinopsis: '',
-  judulKarya: 'Judul karya (ketuk untuk mengubah)',
-});
+const form = reactive({ namaTim: '', idGuru: 0, videoUrl: '', sinopsis: '', judulKarya: '' });
+
+const perluBerkas = computed(() => butuhBerkas(lomba.jenisKarya));
+const perluVideo = computed(() => lomba.jenisKarya.includes('video'));
 
 const formatBatas = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA'
     : 'Belum ditentukan';
 
+function terapkanBidang(l: LombaSiswa, idBidang: number) {
+  const b = l.bidang.find((x) => x.id === idBidang) ?? l.bidang[0]!;
+  const bidangBerubah = lomba.idBidang !== b.id;
+  Object.assign(lomba, {
+    id: l.id,
+    idBidang: b.id,
+    tag: [l.kategori, b.nama].filter(Boolean).join(' • '),
+    title: l.nama,
+    deadline: formatBatas(l.batas),
+    periode: l.jadwal.mulaiUnggah && l.jadwal.batasUnggah
+      ? `${fmtTanggal(l.jadwal.mulaiUnggah, true)} – ${fmtTanggal(l.jadwal.batasUnggah, true)}`
+      : formatBatas(l.batas),
+    jenisKarya: b.jenisKarya,
+    jenisPeserta: b.jenisPeserta,
+  });
+  if (bidangBerubah) hapusKarya();
+}
+
 /** Pilih lomba (dari ?id= atau dari daftar) lalu bidangnya. */
-async function muatLomba(): Promise<boolean> {
-  let id = Number(route.query.id ?? 0);
+async function muatLomba(paksaPilih = false): Promise<boolean> {
+  let id = paksaPilih ? 0 : Number(route.query.id ?? 0);
+  const hasil = await jalankan('Memuat daftar lomba...', () => Promise.all([ambilDaftarLomba(), ambilKaryaSaya().catch(() => [])]));
+  if (!hasil) return false;
+  const [semua, karyaSaya] = hasil;
+  // Hanya lomba yang periode unggahnya sedang berjalan, sesuai jenjang, dan masih punya bidang yang belum dikirimi karya.
+  const sudah = new Set(karyaSaya.map((k) => k.idBidang));
+  const daftar = semua
+    .filter((l) => sedangUnggah(l.jadwal) && (!jenjangSaya || !l.jenjang.length || l.jenjang.includes(jenjangSaya)))
+    .map((l) => ({ ...l, bidang: l.bidang.filter((b) => !sudah.has(b.id)) }))
+    .filter((l) => l.bidang.length);
+  adaPilihanLain.value = daftar.reduce((n, l) => n + l.bidang.length, 0) > 1;
+  tutup.value = '';
+  if (!daftar.length) {
+    const hari = hariIniWita();
+    const berikut = semua
+      .map((l) => ({ l, mulai: l.jadwal.mulaiUnggah || l.jadwal.mulaiDaftar }))
+      .filter((x) => x.mulai && x.mulai > hari)
+      .sort((a, b) => a.mulai.localeCompare(b.mulai))[0];
+    tutup.value = semua.some((l) => sedangUnggah(l.jadwal))
+      ? 'Anda sudah mengirim karya untuk semua bidang lomba yang sedang dibuka. Pantau hasilnya di menu Karya Saya.'
+      : berikut
+        ? `Unggah karya berikutnya dibuka ${fmtTanggal(berikut.mulai)} untuk ${berikut.l.nama}.`
+        : 'Saat ini tidak ada lomba yang sedang menerima karya. Anda akan mendapat notifikasi saat lomba baru dibuka.';
+    return true;
+  }
+  if (id && !daftar.some((l) => l.id === id)) {
+    toast('Periode unggah lomba tersebut tidak sedang dibuka. Pilih lomba lain.', 'warning');
+    id = 0;
+  }
   if (!id) {
-    const daftar = await jalankan('Memuat daftar lomba...', ambilDaftarLomba);
-    if (!daftar) return false;
-    if (!daftar.length) {
-      toast('Belum ada lomba yang dibuka.', 'warning');
-      return false;
-    }
-    if (daftar.length === 1) id = daftar[0].id;
+    if (daftar.length === 1) id = daftar[0]!.id;
     else {
       const p = await pilihRadio('Pilih Lomba', daftar.map((l) => ({ label: l.nama, value: String(l.id) })), 'Lanjut');
       if (!p) return false;
       id = Number(p);
     }
   }
-  const l = await jalankan('Memuat data lomba...', () => ambilLomba(id));
+  const l = daftar.find((x) => x.id === id);
   if (!l) {
     toast('Lomba tidak ditemukan.', 'danger');
     return false;
@@ -247,68 +314,95 @@ async function muatLomba(): Promise<boolean> {
     toast('Lomba ini belum memiliki bidang lomba. Hubungi admin.', 'warning');
     return false;
   }
-  // Dari detail lomba di Beranda: /unggahkarya?id=<lomba>&bidang=<bidang> langsung memilih bidangnya.
-  const dariQuery = l.bidang.find((b) => String(b.id) === String(route.query.bidang ?? ''));
-  let bidang = dariQuery ?? l.bidang[0];
+  const dariQuery = paksaPilih ? undefined : l.bidang.find((b) => String(b.id) === String(route.query.bidang ?? ''));
+  let idBidang = dariQuery?.id ?? l.bidang[0]!.id;
   if (!dariQuery && l.bidang.length > 1) {
-    const p = await pilihRadio('Pilih Bidang Lomba', l.bidang.map((b) => ({ label: b.nama, value: String(b.id) })), 'Lanjut');
+    const p = await pilihRadio(
+      'Pilih Bidang Lomba',
+      l.bidang.map((b) => ({ label: `${b.nama} — ${ringkasJenis(b.jenisKarya)}`, value: String(b.id) })),
+      'Lanjut',
+    );
     if (!p) return false;
-    bidang = l.bidang.find((b) => String(b.id) === p) ?? bidang;
+    idBidang = Number(p);
   }
-  Object.assign(lomba, {
-    id: l.id,
-    idBidang: bidang.id,
-    tag: [l.kategori, bidang.nama].filter(Boolean).join(' • '),
-    title: l.nama,
-    deadline: formatBatas(l.batas),
-  });
+  terapkanBidang(l, idBidang);
   return true;
 }
 
-// Dari Beranda: /unggahkarya?id=<id lomba>. Draf tersimpan dimuat ulang jika ada.
-onIonViewWillEnter(async () => {
-  currentStep.value = 2;
-  const akun = await jalankan('Memuat data akun...', ambilAkunSiswa);
-  if (!akun) return ganti(SISWA_ROUTES.beranda);
-  form.sekolah = akun.sekolah;
-  if (!(await muatLomba())) return ganti(SISWA_ROUTES.beranda);
-  if (akun.status !== 'aktif') toast('Akun Anda belum diverifikasi. Karya belum dapat dikirim.', 'warning');
+async function gantiLomba() {
+  await muatLomba(true);
+  muatDraf();
+}
+
+function muatDraf() {
   try {
     const d = JSON.parse(localStorage.getItem(KUNCI_DRAF) ?? 'null');
-    if (d && d.idBidang === lomba.idBidang) Object.assign(form, { ...d.form, sekolah: form.sekolah });
+    if (d && d.idBidang === lomba.idBidang) Object.assign(form, d.form);
   } catch {
     /* abaikan */
   }
+}
+
+// Dari Beranda: /unggahkarya?id=<lomba>&bidang=<bidang>. Draf isian dimuat ulang jika ada.
+onIonViewWillEnter(async () => {
+  const akun = await jalankan('Memuat data akun...', ambilAkunSiswa);
+  if (!akun) return ganti(SISWA_ROUTES.beranda);
+  sekolah.value = akun.sekolah;
+  jenjangSaya = akun.jenjang ?? '';
+  if (!(await muatLomba())) return ganti(SISWA_ROUTES.beranda);
+  if (tutup.value) return;
+  if (akun.status !== 'aktif') toast('Akun Anda belum diverifikasi. Karya belum dapat dikirim.', 'warning');
+  try {
+    daftarGuru.value = await ambilGuruPembimbing();
+    if (daftarGuru.value.length === 1) form.idGuru = daftarGuru.value[0]!.id;
+  } catch {
+    daftarGuru.value = [];
+  }
+  muatDraf();
+  if (form.idGuru && !daftarGuru.value.some((g) => g.id === form.idGuru)) form.idGuru = 0;
 });
 
-const identitas: { key: FormKey; label: string; icon?: string; hint?: string; readonly?: boolean }[] = [
-  { key: 'namaTim', label: 'Nama Tim / Delegasi', icon: idCardOutline },
+/* ---------- Berkas karya utama ---------- */
+const karyaFile = ref<File | null>(null);
+const karyaInput = ref<HTMLInputElement | null>(null);
+const pratinjau = ref('');
+
+function hapusKarya() {
+  karyaFile.value = null;
+  if (pratinjau.value) URL.revokeObjectURL(pratinjau.value);
+  pratinjau.value = '';
+}
+
+function pilihKarya(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  const salah = cekBerkasKarya(file, lomba.jenisKarya, MAKS_KARYA_MB);
+  if (salah) return toast(salah, 'danger');
+  hapusKarya();
+  karyaFile.value = file;
+  if (file.type.startsWith('image/')) pratinjau.value = URL.createObjectURL(file);
+}
+
+onUnmounted(hapusKarya);
+
+/* ---------- Berkas administrasi ---------- */
+const berkas = computed(() => [
   {
-    key: 'sekolah', label: 'Asal Satuan Pendidikan', icon: schoolOutline, readonly: true,
-    hint: 'Terdaftar resmi di Dikda Sulut',
+    name: lomba.jenisPeserta === 'tim' ? 'Kartu Pelajar Seluruh Anggota Tim' : 'Kartu Pelajar',
+    badge: 'Wajib',
   },
-  { key: 'guru', label: 'Nama Guru Pembimbing' },
-  { key: 'nip', label: 'NIP / NUPTK Pembimbing' },
-];
-
-const berkas = ref([
-  { name: 'Kartu Pelajar Tim (Kolektif)', badge: 'Wajib', fileName: '', size: '', info: '' },
-  { name: 'Surat Pengantar Sekolah', badge: 'Wajib', fileName: '', size: '', info: '' },
-  { name: 'Surat Orisinalitas Bermaterai', badge: 'Materai 10K', fileName: '', size: '', info: '' },
+  { name: 'Surat Pengantar Sekolah', badge: 'Wajib' },
+  { name: 'Surat Pernyataan Orisinalitas', badge: 'Bermeterai' },
 ]);
-// Berkas asli yang dipilih siswa (null = belum dipilih)
-const berkasFile = ref<(File | null)[]>(berkas.value.map(() => null));
+const berkasFile = ref<(File | null)[]>([null, null, null]);
 const berkasLengkap = computed(() => berkasFile.value.every(Boolean));
-const posterFile = ref<File | null>(null);
-
 const fileInput = ref<HTMLInputElement | null>(null);
-const posterInput = ref<HTMLInputElement | null>(null);
 const fileIndex = ref(0);
-const thumbnail = ref('');
 const mengirim = ref(false);
 
 const jumlahKata = computed(() => form.sinopsis.trim().split(/\s+/).filter(Boolean).length);
-
 const formatSize = (bytes: number) => (bytes / 1024 / 1024).toFixed(1) + ' MB';
 
 const pilihFile = (i: number) => {
@@ -323,68 +417,30 @@ const gantiFile = (e: Event) => {
   if (!file) return;
   if (file.type !== 'application/pdf') return toast('Berkas harus berformat PDF.', 'danger');
   if (file.size > 5 * 1024 * 1024) return toast('Ukuran berkas maksimal 5 MB.', 'danger');
-  const item = berkas.value[fileIndex.value];
-  item.fileName = file.name;
-  item.size = formatSize(file.size);
-  item.info = 'Siap dikirim';
   berkasFile.value[fileIndex.value] = file;
-  toast(`${item.name} dipilih.`, 'success');
 };
-
-const gantiPoster = (e: Event) => {
-  const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file) return;
-  if (!file.type.startsWith('image/')) return toast('Poster harus berupa gambar.', 'danger');
-  if (file.size > 5 * 1024 * 1024) return toast('Ukuran poster maksimal 5 MB.', 'danger');
-  if (thumbnail.value) URL.revokeObjectURL(thumbnail.value);
-  thumbnail.value = URL.createObjectURL(file);
-  posterFile.value = file;
-};
-
-onUnmounted(() => {
-  if (thumbnail.value) URL.revokeObjectURL(thumbnail.value);
-});
-
-async function ubahJudul() {
-  const isian = await formAlert(
-    'Judul Karya',
-    [{ name: 'judul', type: 'text', value: form.judulKarya, placeholder: 'Judul karya' }],
-    'Simpan',
-    (d) => ((d.judul ?? '').trim().length < 5 ? 'Judul minimal 5 karakter.' : ''),
-  );
-  if (isian) form.judulKarya = isian.judul.trim();
-}
 
 /* ---------- Validasi & kirim ---------- */
-
 function cekForm(): string {
   if (!lomba.idBidang) return 'Data lomba belum dimuat.';
-  if (form.namaTim.trim().length < 3) return 'Nama tim / delegasi wajib diisi.';
-  if (form.guru.trim().length < 3) return 'Nama guru pembimbing wajib diisi.';
-  if (form.nip.replace(/\D/g, '').length < 16) return 'NIP / NUPTK pembimbing minimal 16 digit.';
-  if (!/^https:\/\/(www\.)?(youtu\.be|youtube\.com|drive\.google\.com)\//.test(form.videoUrl.trim()))
-    return 'Tautan video harus dari YouTube atau Google Drive (https://).';
-  if (jumlahKata.value < 20) return 'Sinopsis minimal 20 kata.';
-  if (jumlahKata.value > maxKata) return `Sinopsis maksimal ${maxKata} kata.`;
-  if (form.judulKarya.trim().length < 5 || form.judulKarya.startsWith('Judul karya (')) return 'Ketuk judul pada pratinjau untuk mengisi judul karya.';
+  if (lomba.jenisPeserta === 'tim' && form.namaTim.trim().length < 3) return 'Nama tim wajib diisi.';
+  if (!form.idGuru) return 'Pilih guru pembimbing.';
+  if (form.judulKarya.trim().length < 5) return 'Judul karya minimal 5 karakter.';
+  if (perluBerkas.value && !karyaFile.value) return 'Pilih berkas karya terlebih dahulu.';
+  if (perluVideo.value && !POLA_VIDEO.test(form.videoUrl.trim())) return 'Tautan video harus dari YouTube atau Google Drive (https://).';
+  if (jumlahKata.value < 20) return 'Deskripsi karya minimal 20 kata.';
+  if (jumlahKata.value > maxKata) return `Deskripsi karya maksimal ${maxKata} kata.`;
   const kurang = berkas.value.find((_, i) => !berkasFile.value[i]);
   if (kurang) return `Pilih berkas "${kurang.name}" terlebih dahulu.`;
   return '';
 }
 
-function dataDraf() {
-  return { idBidang: lomba.idBidang, ...form };
-}
-
-async function simpanDraf() {
-  const r = await jalankan('Menyimpan draf...', () => simpanDrafKarya(dataDraf()), 'Draf formulir tersimpan.');
-  if (!r) return;
+function simpanDraf() {
   try {
     localStorage.setItem(KUNCI_DRAF, JSON.stringify({ idBidang: lomba.idBidang, form: { ...form } }));
+    toast('Draf isian tersimpan di perangkat ini (berkas perlu dipilih ulang).', 'success');
   } catch {
-    /* abaikan */
+    toast('Draf tidak dapat disimpan di perangkat ini.', 'warning');
   }
 }
 
@@ -394,12 +450,11 @@ async function kirim() {
   if (err) return toast(err, 'danger');
   const ok = await konfirmasi(
     'Kirim karya ke penjurian?',
-    `"${form.judulKarya}" untuk ${lomba.title}. Setelah dikirim, karya tidak dapat diubah.`,
+    `"${form.judulKarya.trim()}" untuk ${lomba.title}. Setelah dikirim, karya tidak dapat diubah.`,
     'Kirim',
   );
   if (!ok) return;
   mengirim.value = true;
-  currentStep.value = 3;
   try {
     const r = await jalankan(
       'Mengunggah karya...',
@@ -407,25 +462,24 @@ async function kirim() {
         kirimKarya({
           idBidang: lomba.idBidang,
           namaTim: form.namaTim.trim(),
-          guru: form.guru.trim(),
-          nip: form.nip.trim(),
-          videoUrl: form.videoUrl.trim(),
+          idGuru: form.idGuru,
+          videoUrl: perluVideo.value ? form.videoUrl.trim() : '',
           sinopsis: form.sinopsis.trim(),
           judulKarya: form.judulKarya.trim(),
+          karya: perluBerkas.value ? karyaFile.value : null,
           berkas: berkas.value.map((b, i) => ({ nama: b.name, file: berkasFile.value[i] as File })),
-          poster: posterFile.value,
         }),
       'Karya berhasil dikirim ke penjurian.',
     );
-    if (!r) {
-      currentStep.value = 2;
-      return;
-    }
+    if (!r) return;
     try {
       localStorage.removeItem(KUNCI_DRAF);
     } catch {
       /* abaikan */
     }
+    hapusKarya();
+    berkasFile.value = [null, null, null];
+    Object.assign(form, { namaTim: '', videoUrl: '', sinopsis: '', judulKarya: '' });
     ganti(SISWA_ROUTES.hasil);
   } finally {
     mengirim.value = false;
@@ -1027,4 +1081,101 @@ async function kirim() {
   gap: 6px;
   cursor: pointer;
 }
+
+/* ---------- Ketentuan karya & berkas karya utama ---------- */
+.ketentuan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.ketentuan__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.banner__ganti {
+  margin-top: 12px;
+  padding: 6px 12px !important;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16) !important;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff !important;
+}
+
+.wajib {
+  font-style: normal;
+  color: #ba1a1a;
+}
+
+.field__select {
+  appearance: none;
+  cursor: pointer;
+}
+
+.karya {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1.5px dashed #9fb3d9;
+  border-radius: 14px;
+  background: #f4f7fd;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.karya--ada {
+  border-style: solid;
+  border-color: #003178;
+  background: #fff;
+}
+
+.karya__ikon,
+.karya__gambar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  background: #e1e9f7 center / cover no-repeat;
+  font-size: 28px;
+  color: #003178;
+}
+
+.karya__teks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.karya__teks b {
+  overflow: hidden;
+  font-size: 13.5px;
+  color: #191c1e;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.karya__teks small {
+  font-size: 11.5px;
+  color: #5b6474;
+}
+/* Tidak ada periode unggah */
+.tutup { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 20px; border: 1px dashed #c3c6d4; border-radius: 16px; background: #fff; text-align: center; }
+.tutup > ion-icon { font-size: 40px; color: #003178; }
+.tutup h2 { margin: 0; font-size: 17px; font-weight: 800; color: #003178; }
+.tutup p { margin: 0; font-size: 13px; line-height: 20px; color: #434652; }
+.tutup__btn { margin-top: 6px; padding: 12px 18px; border: 0; border-radius: 12px; background: #003178; font: inherit; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer; }
 </style>

@@ -10,6 +10,8 @@ import {
   supabase, PesanError, pastikan, panggilFungsi, pasangSesi, urlBerkas, namaBerkas, unggahBerkas,
 } from '../lib/supabase';
 import { urlDokumenResmi } from '../lib/dokumenResmi';
+import { keJenisKarya, keJenisPeserta, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
+import { jadwalDariBaris, KOLOM_JADWAL, type JadwalLomba } from '../lib/tahapanLomba';
 
 const BUCKET_DOKUMEN_LOMBA = 'dokumen-lomba';
 
@@ -148,6 +150,15 @@ export const JENJANG_LOMBA = [
 
 export type StatusLomba = 'draf' | 'dibuka' | 'ditutup' | 'selesai';
 
+export interface BidangAdmin {
+  id: number;
+  nama: string;
+  deskripsi: string;
+  peserta: number;
+  jenisKarya: JenisKarya[];
+  jenisPeserta: JenisPeserta;
+}
+
 export interface LombaAdmin {
   id: number;
   judul: string;
@@ -155,131 +166,191 @@ export interface LombaAdmin {
   kategori: string;
   jenjang: string[];
   status: StatusLomba;
+  /** Maksimal peserta per sekolah untuk setiap bidang (null = bebas). */
   kuota: number | null;
+  /** Maksimal peserta keseluruhan lomba (null = bebas). */
+  kuotaTotal: number | null;
   terisi: number;
-  batas: string | null; // ISO
+  batas: string | null; // ISO, batas unggah karya
   mulai: string | null; // YYYY-MM-DD, pendaftaran dibuka
   pengumuman: string | null; // ISO
+  jadwal: JadwalLomba;
   juknis: string | null; // path di bucket dokumen-lomba
-  bidang: { id: number; nama: string; peserta: number }[];
+  poster: string | null; // path di bucket dokumen-lomba
+  syarat: string[];
+  bidang: BidangAdmin[];
 }
 
 interface BarisLombaAdmin {
   id: number; nama_lomba: string; deskripsi: string | null; kategori: string | null; jenjang: string[] | null;
-  status: string | null; kuota_maks: number | null; batas_pengumpulan: string | null; lokasi_juknis: string | null;
-  tanggal_mulai: string | null; tanggal_pengumuman: string | null;
-  Bidang_Lomba: { id: number; nama_bidang: string | null; Keikutsertaan: { count: number }[] }[];
+  status: string | null; kuota_maks: number | null; kuota_total: number | null; batas_pengumpulan: string | null;
+  lokasi_juknis: string | null; lokasi_poster: string | null; syarat: string | null;
+  tanggal_mulai: string | null; tanggal_pengumuman: string | null; batas_pendaftaran: string | null; mulai_unggah: string | null;
+  mulai_verifikasi: string | null; selesai_verifikasi: string | null; mulai_penjurian: string | null; selesai_penjurian: string | null;
+  Bidang_Lomba: {
+    id: number; nama_bidang: string | null; deskripsi: string | null; jenis_karya: string[] | null; jenis_peserta: string | null;
+    Keikutsertaan: { count: number }[];
+  }[];
+}
+
+const KOLOM_LOMBA_ADMIN =
+  'id, nama_lomba, deskripsi, kategori, jenjang, status, kuota_maks, kuota_total, lokasi_juknis, lokasi_poster, syarat, ' +
+  KOLOM_JADWAL +
+  ', Bidang_Lomba(id, nama_bidang, deskripsi, jenis_karya, jenis_peserta, Keikutsertaan(count))';
+
+/** Pecah teks persyaratan (satu baris = satu syarat). */
+export const pecahSyarat = (teks: string | null | undefined) =>
+  (teks ?? '').split(/\r?\n/).map((s) => s.replace(/^\s*[-•*\d.)]+\s*/, '').trim()).filter(Boolean);
+
+function keLombaAdmin(l: BarisLombaAdmin): LombaAdmin {
+  const bidang = (l.Bidang_Lomba ?? [])
+    .map((b) => ({
+      id: b.id, nama: b.nama_bidang ?? '-', deskripsi: b.deskripsi ?? '', peserta: b.Keikutsertaan?.[0]?.count ?? 0,
+      jenisKarya: keJenisKarya(b.jenis_karya), jenisPeserta: keJenisPeserta(b.jenis_peserta),
+    }))
+    .sort((a, b) => a.id - b.id);
+  return {
+    id: l.id,
+    judul: l.nama_lomba,
+    deskripsi: l.deskripsi ?? '',
+    kategori: l.kategori ?? '',
+    jenjang: l.jenjang ?? [],
+    status: (l.status ?? 'draf') as StatusLomba,
+    kuota: l.kuota_maks,
+    kuotaTotal: l.kuota_total,
+    terisi: bidang.reduce((n, b) => n + b.peserta, 0),
+    batas: l.batas_pengumpulan,
+    mulai: l.tanggal_mulai,
+    pengumuman: l.tanggal_pengumuman,
+    jadwal: jadwalDariBaris(l),
+    juknis: l.lokasi_juknis,
+    poster: l.lokasi_poster,
+    syarat: pecahSyarat(l.syarat),
+    bidang,
+  };
 }
 
 export async function ambilDaftarLombaAdmin(): Promise<LombaAdmin[]> {
   const data = pastikan(
-    await supabase
-      .from('Lomba')
-      .select(
-        'id, nama_lomba, deskripsi, kategori, jenjang, status, kuota_maks, batas_pengumpulan, lokasi_juknis, tanggal_mulai, tanggal_pengumuman, ' +
-          'Bidang_Lomba(id, nama_bidang, Keikutsertaan(count))',
-      )
-      .order('dibuat_pada', { ascending: false }),
+    await supabase.from('Lomba').select(KOLOM_LOMBA_ADMIN).order('dibuat_pada', { ascending: false }),
     'Gagal memuat daftar lomba.',
   );
-  return (data as unknown as BarisLombaAdmin[]).map((l) => {
-    const bidang = (l.Bidang_Lomba ?? [])
-      .map((b) => ({ id: b.id, nama: b.nama_bidang ?? '-', peserta: b.Keikutsertaan?.[0]?.count ?? 0 }))
-      .sort((a, b) => a.id - b.id);
-    return {
-      id: l.id,
-      judul: l.nama_lomba,
-      deskripsi: l.deskripsi ?? '',
-      kategori: l.kategori ?? '',
-      jenjang: l.jenjang ?? [],
-      status: (l.status ?? 'draf') as StatusLomba,
-      kuota: l.kuota_maks,
-      terisi: bidang.reduce((n, b) => n + b.peserta, 0),
-      batas: l.batas_pengumpulan,
-      mulai: l.tanggal_mulai,
-      pengumuman: l.tanggal_pengumuman,
-      juknis: l.lokasi_juknis,
-      bidang,
-    };
-  });
+  return (data as unknown as BarisLombaAdmin[]).map(keLombaAdmin);
+}
+
+export async function ambilLombaAdmin(id: number): Promise<LombaAdmin | null> {
+  const data = pastikan(
+    await supabase.from('Lomba').select(KOLOM_LOMBA_ADMIN).eq('id', id).maybeSingle(),
+    'Gagal memuat data lomba.',
+  );
+  return data ? keLombaAdmin(data as unknown as BarisLombaAdmin) : null;
+}
+
+/** Galat dari aturan database (raise exception) diteruskan apa adanya ke admin. */
+function pastikanAturan<T>(hasil: { data: T; error: { message: string; code?: string } | null }, pesan: string): T {
+  if (hasil.error) {
+    console.error(hasil.error);
+    throw new PesanError(hasil.error.code === 'P0001' ? `${hasil.error.message}.` : pesan);
+  }
+  return hasil.data;
+}
+
+export interface DataBidang {
+  id?: number;
+  nama: string;
+  deskripsi: string;
+  jenisKarya: JenisKarya[];
+  jenisPeserta: JenisPeserta;
 }
 
 export interface DataLomba {
   judul: string;
-  jenjang: string[];      // kode: SMA / SMK / SLB
-  kuota: number | null;
-  batas: string;          // YYYY-MM-DD (batas pendaftaran & pengumpulan, pukul 23.59 WITA)
-  mulai?: string;         // YYYY-MM-DD (pendaftaran dibuka)
-  pengumuman?: string | null; // YYYY-MM-DD (pengumuman hasil), null = belum ditentukan
-  bidang: string[];       // nama bidang / mata lomba
-  kategori?: string;
-  deskripsi?: string;
-  status?: StatusLomba;
+  jenjang: string[];          // kode: SMA / SMK / SLB
+  kategori: string;
+  deskripsi: string;
+  kuota: number | null;       // per sekolah tiap bidang
+  kuotaTotal: number | null;  // keseluruhan lomba
+  jadwal: JadwalLomba;
+  syarat: string;             // satu baris = satu syarat
 }
 
 const akhirHariWita = (tgl: string) => `${tgl}T23:59:00+08:00`;
 const pagiWita = (tgl: string) => `${tgl}T08:00:00+08:00`;
 
+function kolomLomba(d: DataLomba): Record<string, unknown> {
+  const j = d.jadwal;
+  return {
+    nama_lomba: d.judul,
+    jenjang: d.jenjang,
+    kategori: d.kategori || null,
+    deskripsi: d.deskripsi || null,
+    kuota_maks: d.kuota,
+    kuota_total: d.kuotaTotal,
+    syarat: d.syarat.trim() || null,
+    tanggal_mulai: j.mulaiDaftar || null,
+    batas_pendaftaran: j.batasDaftar || null,
+    mulai_unggah: j.mulaiUnggah || null,
+    batas_pengumpulan: j.batasUnggah ? akhirHariWita(j.batasUnggah) : null,
+    tanggal_selesai: j.batasUnggah || null,
+    mulai_verifikasi: j.mulaiVerifikasi || null,
+    selesai_verifikasi: j.selesaiVerifikasi || null,
+    mulai_penjurian: j.mulaiPenjurian || null,
+    selesai_penjurian: j.selesaiPenjurian || null,
+    tanggal_pengumuman: j.pengumuman ? pagiWita(j.pengumuman) : null,
+  };
+}
+
+/** Lomba baru selalu disimpan sebagai draf; publikasikan lewat `aturStatusLomba`. */
 export async function buatLomba(data: DataLomba) {
   const dibuatOleh = await idProfilSaya();
-  const lomba = pastikan(
+  const lomba = pastikanAturan(
     await supabase
       .from('Lomba')
-      .insert({
-        nama_lomba: data.judul,
-        jenjang: data.jenjang,
-        kuota_maks: data.kuota,
-        batas_pengumpulan: akhirHariWita(data.batas),
-        tanggal_mulai: data.mulai || null,
-        tanggal_selesai: data.batas,
-        tanggal_pengumuman: data.pengumuman ? pagiWita(data.pengumuman) : null,
-        kategori: data.kategori || null,
-        deskripsi: data.deskripsi || null,
-        status: data.status ?? 'dibuka',
-        dibuat_oleh: dibuatOleh,
-      })
+      .insert({ ...kolomLomba(data), status: 'draf', dibuat_oleh: dibuatOleh })
       .select('id')
       .single(),
     'Gagal membuat lomba.',
   )!;
-  const bidang = data.bidang.map((b) => b.trim()).filter(Boolean);
-  if (bidang.length) {
-    const r = await supabase
-      .from('Bidang_Lomba')
-      .insert(bidang.map((nama) => ({ id_lomba: lomba.id, nama_bidang: nama })));
-    if (r.error) {
-      console.error(r.error);
-      throw new PesanError('Lomba dibuat, tetapi bidang lomba gagal disimpan. Tambahkan bidang lewat menu Ubah.');
-    }
-  }
   return { ok: true, id: lomba.id as number };
 }
 
-export async function ubahLomba(
-  id: number,
-  data: Partial<Pick<DataLomba, 'judul' | 'kuota' | 'batas' | 'mulai' | 'pengumuman' | 'status' | 'jenjang' | 'kategori' | 'deskripsi'>>,
-) {
-  const isi: Record<string, unknown> = { diperbarui_pada: new Date().toISOString() };
-  if (data.judul !== undefined) isi.nama_lomba = data.judul;
-  if (data.kuota !== undefined) isi.kuota_maks = data.kuota;
-  if (data.batas !== undefined) {
-    isi.batas_pengumpulan = akhirHariWita(data.batas);
-    isi.tanggal_selesai = data.batas;
-  }
-  if (data.mulai !== undefined) isi.tanggal_mulai = data.mulai || null;
-  if (data.pengumuman !== undefined) isi.tanggal_pengumuman = data.pengumuman ? pagiWita(data.pengumuman) : null;
-  if (data.status !== undefined) isi.status = data.status;
-  if (data.jenjang !== undefined) isi.jenjang = data.jenjang;
-  if (data.kategori !== undefined) isi.kategori = data.kategori || null;
-  if (data.deskripsi !== undefined) isi.deskripsi = data.deskripsi || null;
-  pastikan(await supabase.from('Lomba').update(isi).eq('id', id), 'Gagal menyimpan perubahan lomba.');
+export async function ubahLomba(id: number, data: DataLomba) {
+  pastikanAturan(
+    await supabase.from('Lomba').update({ ...kolomLomba(data), diperbarui_pada: new Date().toISOString() }).eq('id', id),
+    'Gagal menyimpan perubahan lomba.',
+  );
+  kirimEmailDiam(); // perubahan jadwal → email sekolah
   return { ok: true, id };
 }
 
-export async function tambahBidangLomba(idLomba: number, nama: string) {
-  const r = pastikan(
-    await supabase.from('Bidang_Lomba').insert({ id_lomba: idLomba, nama_bidang: nama.trim() }).select('id').single(),
-    'Gagal menambah bidang lomba.',
+export async function aturStatusLomba(id: number, status: StatusLomba) {
+  pastikanAturan(
+    await supabase.from('Lomba').update({ status, diperbarui_pada: new Date().toISOString() }).eq('id', id),
+    'Gagal mengubah status lomba.',
+  );
+  kirimEmailDiam(); // lomba dibuka → email sekolah
+  return { ok: true, id };
+}
+
+/** Tambah / perbarui bidang lomba. */
+export async function simpanBidang(idLomba: number, b: DataBidang) {
+  if (!b.jenisKarya.length) throw new PesanError(`Pilih minimal satu bentuk karya untuk bidang ${b.nama}.`);
+  const isi = {
+    nama_bidang: b.nama.trim(),
+    deskripsi: b.deskripsi.trim() || null,
+    jenis_karya: b.jenisKarya,
+    jenis_peserta: b.jenisPeserta,
+  };
+  if (b.id) {
+    pastikanAturan(
+      await supabase.from('Bidang_Lomba').update({ ...isi, diperbarui_pada: new Date().toISOString() }).eq('id', b.id),
+      `Gagal menyimpan bidang ${b.nama}.`,
+    );
+    return { ok: true, id: b.id };
+  }
+  const r = pastikanAturan(
+    await supabase.from('Bidang_Lomba').insert({ ...isi, id_lomba: idLomba }).select('id').single(),
+    `Gagal menambah bidang ${b.nama}.`,
   )!;
   return { ok: true, id: r.id as number };
 }
@@ -292,7 +363,7 @@ export async function hapusBidangLomba(idBidang: number) {
   if (count) throw new PesanError('Bidang ini sudah memiliki peserta, tidak bisa dihapus.');
   await supabase.from('Kriteria_Penilaian').delete().eq('id_bidang_lomba', idBidang);
   await supabase.from('Penugasan_Juri').delete().eq('id_bidang_lomba', idBidang);
-  pastikan(await supabase.from('Bidang_Lomba').delete().eq('id', idBidang), 'Gagal menghapus bidang lomba.');
+  pastikanAturan(await supabase.from('Bidang_Lomba').delete().eq('id', idBidang), 'Gagal menghapus bidang lomba.');
   return { ok: true };
 }
 
@@ -312,17 +383,33 @@ export async function hapusLomba(id: number) {
 /** Unggah juknis (PDF) ke bucket publik dokumen-lomba. */
 export async function unggahJuknis(idLomba: number, file: File) {
   if (file.type !== 'application/pdf') throw new PesanError('Juknis harus berformat PDF.');
+  if (file.size > 10 * 1024 * 1024) throw new PesanError('Ukuran juknis maksimal 10 MB.');
   const path = await unggahBerkas(`juknis/${idLomba}`, file, BUCKET_DOKUMEN_LOMBA);
-  pastikan(
+  pastikanAturan(
     await supabase.from('Lomba').update({ lokasi_juknis: path, diperbarui_pada: new Date().toISOString() }).eq('id', idLomba),
     'Gagal menyimpan juknis.',
   );
   return { ok: true, path, nama: namaBerkas(path) };
 }
 
+/** Unggah poster lomba (JPG/PNG, maks. 5 MB) ke bucket publik dokumen-lomba. */
+export async function unggahPoster(idLomba: number, file: File) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new PesanError('Poster harus berupa gambar JPG atau PNG.');
+  if (file.size > 5 * 1024 * 1024) throw new PesanError('Ukuran poster maksimal 5 MB.');
+  const path = await unggahBerkas(`poster/${idLomba}`, file, BUCKET_DOKUMEN_LOMBA);
+  pastikanAturan(
+    await supabase.from('Lomba').update({ lokasi_poster: path, diperbarui_pada: new Date().toISOString() }).eq('id', idLomba),
+    'Gagal menyimpan poster.',
+  );
+  return { ok: true, path };
+}
+
 export function urlJuknis(path: string): string {
   return supabase.storage.from(BUCKET_DOKUMEN_LOMBA).getPublicUrl(path).data.publicUrl;
 }
+
+/** URL publik berkas di bucket dokumen-lomba (poster, juknis). */
+export const urlDokumenLomba = urlJuknis;
 
 /** Kriteria penilaian dari bidang lomba terbaru yang sudah memiliki rubrik (ringkasan dashboard). */
 export async function ambilRingkasanKriteria() {
@@ -370,8 +457,9 @@ export async function umumkanHasil(idLomba: number) {
   const { data, error } = await supabase.rpc('umumkan_hasil', { p_id_lomba: idLomba });
   if (error) {
     console.error(error);
-    throw new PesanError(/belum ada/i.test(error.message) ? 'Belum ada hasil penilaian final untuk diumumkan.' : 'Gagal mengumumkan hasil.');
+    throw new PesanError(error.code === 'P0001' ? `${error.message}.` : 'Gagal mengumumkan hasil.');
   }
+  kirimEmailDiam(); // hasil → email sekolah peserta
   return { ok: true, jumlah: Number(data ?? 0) };
 }
 
@@ -408,8 +496,16 @@ export interface JuriAdmin {
   nomorSk: string;
   status: 'aktif' | 'nonaktif';
   paktaDisetujui: string | null;
-  tugas: { id: number; idBidang: number; label: string }[];
+  tugas: { id: number; idBidang: number; label: string; status: StatusPenugasan; alasan: string }[];
 }
+
+/** Kesediaan juri atas permintaan menilai: menunggu jawaban / bersedia / menolak. */
+export type StatusPenugasan = 'menunggu' | 'diterima' | 'ditolak';
+export const LABEL_PENUGASAN: Record<StatusPenugasan, string> = {
+  menunggu: 'Menunggu jawaban',
+  diterima: 'Bersedia',
+  ditolak: 'Menolak',
+};
 
 export async function ambilDaftarJuri(): Promise<JuriAdmin[]> {
   const data = pastikan(
@@ -418,7 +514,7 @@ export async function ambilDaftarJuri(): Promise<JuriAdmin[]> {
       .select(
         'id, id_profil, instansi, kategori, peran_juri, bidang_keahlian, nomor_sk, status, pakta_disetujui_pada, dibuat_pada, ' +
           'Profil_Pengguna!inner(nama_lengkap, email, nomor_induk), ' +
-          'Penugasan_Juri(id, id_bidang_lomba, Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))',
+          'Penugasan_Juri(id, id_bidang_lomba, status, alasan_tolak, Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))',
       )
       .order('dibuat_pada', { ascending: false }),
     'Gagal memuat daftar juri.',
@@ -437,9 +533,11 @@ export async function ambilDaftarJuri(): Promise<JuriAdmin[]> {
     nomorSk: j.nomor_sk ?? '',
     status: j.status === 'nonaktif' ? 'nonaktif' : 'aktif',
     paktaDisetujui: j.pakta_disetujui_pada,
-    tugas: (j.Penugasan_Juri ?? []).map((t: { id: number; id_bidang_lomba: number; Bidang_Lomba: { nama_bidang: string | null; Lomba: { nama_lomba: string } | null } | null }) => ({
+    tugas: (j.Penugasan_Juri ?? []).map((t: { id: number; id_bidang_lomba: number; status: string | null; alasan_tolak: string | null; Bidang_Lomba: { nama_bidang: string | null; Lomba: { nama_lomba: string } | null } | null }) => ({
       id: t.id,
       idBidang: t.id_bidang_lomba,
+      status: (t.status === 'diterima' || t.status === 'ditolak' ? t.status : 'menunggu') as StatusPenugasan,
+      alasan: t.alasan_tolak ?? '',
       label: `${t.Bidang_Lomba?.Lomba?.nama_lomba ?? 'Lomba'} — ${t.Bidang_Lomba?.nama_bidang ?? '-'}`,
     })),
   }));
@@ -515,13 +613,106 @@ export async function kirimUlangPakta(idJuri: number) {
   });
 }
 
+/**
+ * Kirim permintaan menilai ke juri (status 'menunggu'). Juri menerima notifikasi dan
+ * menyatakan bersedia / tidak di berandanya. Permintaan yang pernah ditolak bisa dikirim ulang.
+ */
 export async function tugaskanJuri(idJuri: number, idBidang: number) {
-  const { error } = await supabase.from('Penugasan_Juri').insert({ id_juri: idJuri, id_bidang_lomba: idBidang });
+  const kirim = () => supabase.from('Penugasan_Juri').insert({ id_juri: idJuri, id_bidang_lomba: idBidang, status: 'menunggu' });
+  let { error } = await kirim();
+  if (error?.code === '23505') {
+    const { data: lama } = await supabase
+      .from('Penugasan_Juri').select('id, status').eq('id_juri', idJuri).eq('id_bidang_lomba', idBidang).maybeSingle();
+    if (!lama || lama.status !== 'ditolak') {
+      throw new PesanError(lama?.status === 'diterima' ? 'Juri sudah bersedia menilai bidang ini.' : 'Permintaan ke juri ini masih menunggu jawaban.');
+    }
+    pastikan(await supabase.from('Penugasan_Juri').delete().eq('id', lama.id), 'Gagal mengirim ulang permintaan.');
+    ({ error } = await kirim());
+  }
   if (error) {
     console.error(error);
-    throw new PesanError(error.code === '23505' ? 'Juri sudah ditugaskan di bidang ini.' : 'Gagal menyimpan penugasan.');
+    throw new PesanError('Gagal mengirim permintaan ke juri.');
   }
   return { ok: true };
+}
+
+/* ---------- Pemantauan penilaian & hasil ---------- */
+
+export interface JuriBidangMonitor {
+  idPenugasan: number;
+  idJuri: number;
+  nama: string;
+  keahlian: string;
+  status: StatusPenugasan;
+  alasan: string;
+  aktif: boolean;
+  final: number; // karya yang nilainya sudah dikunci juri ini
+  draf: number;
+}
+
+export interface MonitorBidang {
+  idBidang: number;
+  bidang: string;
+  rubrikTerkunci: boolean;
+  karyaValid: number;
+  karyaMenungguValidasi: number;
+  karyaDinilai: number; // sudah punya nilai akhir (semua juri bersedia sudah mengunci)
+  hasilDiumumkan: number;
+  juri: JuriBidangMonitor[];
+}
+
+export async function ambilMonitorPenilaian(idLomba: number): Promise<MonitorBidang[]> {
+  const data = pastikan(await supabase.rpc('monitor_penilaian', { p_id_lomba: idLomba }), 'Gagal memuat progres penilaian.');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map((b) => ({
+    idBidang: b.id_bidang,
+    bidang: b.bidang ?? '-',
+    rubrikTerkunci: b.rubrik_terkunci === true,
+    karyaValid: Number(b.karya_valid ?? 0),
+    karyaMenungguValidasi: Number(b.karya_menunggu_validasi ?? 0),
+    karyaDinilai: Number(b.karya_dinilai ?? 0),
+    hasilDiumumkan: Number(b.hasil_diumumkan ?? 0),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    juri: ((b.juri ?? []) as any[]).map((j) => ({
+      idPenugasan: j.id_penugasan,
+      idJuri: j.id_juri,
+      nama: j.nama ?? '-',
+      keahlian: j.keahlian ?? '',
+      status: (j.status === 'diterima' || j.status === 'ditolak' ? j.status : 'menunggu') as StatusPenugasan,
+      alasan: j.alasan ?? '',
+      aktif: j.aktif !== false,
+      final: Number(j.final ?? 0),
+      draf: Number(j.draf ?? 0),
+    })),
+  }));
+}
+
+export interface HasilBidangAdmin {
+  idKarya: number;
+  judul: string;
+  siswa: string;
+  tim: string;
+  sekolah: string;
+  nilai: number | null;
+  peringkat: number | null;
+  status: string; // belum | draf | diumumkan
+  juriFinal: number;
+}
+
+export async function ambilHasilBidang(idBidang: number): Promise<HasilBidangAdmin[]> {
+  const data = pastikan(await supabase.rpc('hasil_bidang', { p_id_bidang: idBidang }), 'Gagal memuat hasil bidang.');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map((r) => ({
+    idKarya: r.id_karya,
+    judul: r.judul ?? '(tanpa judul)',
+    siswa: r.nama_siswa ?? '-',
+    tim: r.nama_tim ?? '',
+    sekolah: r.sekolah ?? '-',
+    nilai: r.nilai_akhir === null ? null : Number(r.nilai_akhir),
+    peringkat: r.peringkat === null ? null : Number(r.peringkat),
+    status: r.status_pengumuman ?? 'belum',
+    juriFinal: Number(r.juri_final ?? 0),
+  }));
 }
 
 export async function hapusPenugasan(idPenugasan: number) {
@@ -537,13 +728,15 @@ export interface PengumumanAdmin {
   ringkasan: string;
   status: 'draf' | 'terbit';
   waktu: string;
+  /** YYYY-MM-DD; setelah tanggal ini pengumuman masuk arsip. '' = tanpa batas. */
+  tampilSampai: string;
 }
 
 export async function ambilPengumumanAdmin(batas = 5): Promise<PengumumanAdmin[]> {
   const data = pastikan(
     await supabase
       .from('Pengumuman')
-      .select('id, judul, ringkasan, status, dibuat_pada, diterbitkan_pada')
+      .select('*') // '*' agar tetap jalan sebelum kolom tampil_sampai (migrasi 21) ada
       .order('dibuat_pada', { ascending: false })
       .limit(batas),
     'Gagal memuat pengumuman.',
@@ -554,11 +747,12 @@ export async function ambilPengumumanAdmin(batas = 5): Promise<PengumumanAdmin[]
     ringkasan: p.ringkasan ?? '',
     status: p.status === 'draf' ? 'draf' : 'terbit',
     waktu: p.diterbitkan_pada ?? p.dibuat_pada,
+    tampilSampai: p.tampil_sampai ?? '',
   }));
 }
 
 export async function rilisPengumuman(data: {
-  judul: string; ringkasan: string; draf?: boolean; tautanRapat?: string; lampiran?: File | null;
+  judul: string; ringkasan: string; draf?: boolean; tautanRapat?: string; lampiran?: File | null; tampilSampai?: string;
 }) {
   const dibuatOleh = await idProfilSaya();
   const tautan = (data.tautanRapat ?? '').trim();
@@ -578,12 +772,14 @@ export async function rilisPengumuman(data: {
         lokasi_lampiran: lokasiLampiran,
         status: data.draf ? 'draf' : 'terbit',
         diterbitkan_pada: data.draf ? null : new Date().toISOString(),
+        ...(data.tampilSampai ? { tampil_sampai: data.tampilSampai } : {}),
         dibuat_oleh: dibuatOleh,
       })
       .select('id')
       .single(),
     'Gagal menyimpan pengumuman.',
   )!;
+  if (!data.draf) kirimEmailDiam();
   return { ok: true, id: r.id as number };
 }
 
@@ -592,6 +788,7 @@ export async function terbitkanPengumuman(id: number) {
     await supabase.from('Pengumuman').update({ status: 'terbit', diterbitkan_pada: new Date().toISOString() }).eq('id', id),
     'Gagal menerbitkan pengumuman.',
   );
+  kirimEmailDiam();
   return { ok: true };
 }
 
@@ -745,28 +942,118 @@ export interface SekolahAdmin {
   jenjang: string;
   alamat: string;
   cabdin: string;
+  /** Email resmi sekolah untuk informasi otomatis ('' = belum diisi). */
+  email: string;
 }
 
 export async function ambilSekolahAdmin(): Promise<SekolahAdmin[]> {
-  const data = pastikan(
-    await supabase.from('Sekolah').select('id, nama_sekolah, jenjang, alamat, cabdin').order('nama_sekolah'),
-    'Gagal memuat daftar sekolah.',
-  );
-  return (data ?? []).map((s) => ({
+  const [data, kontak] = await Promise.all([
+    supabase.from('Sekolah').select('id, nama_sekolah, jenjang, alamat, cabdin').order('nama_sekolah'),
+    supabase.from('Kontak_Sekolah').select('id_sekolah, email, aktif'),
+  ]);
+  const baris = pastikan(data, 'Gagal memuat daftar sekolah.');
+  // Tabel Kontak_Sekolah ada setelah migrasi 21; sebelum itu email dianggap kosong.
+  const email = new Map((kontak.data ?? []).filter((k) => k.aktif).map((k) => [k.id_sekolah as number, k.email as string]));
+  return (baris ?? []).map((s) => ({
     id: s.id, nama: s.nama_sekolah, jenjang: s.jenjang ?? '', alamat: s.alamat ?? '', cabdin: s.cabdin ?? '',
+    email: email.get(s.id) ?? '',
   }));
 }
 
-export async function simpanSekolah(data: { id?: number; nama: string; jenjang: string; alamat: string }) {
+export const POLA_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export async function simpanSekolah(data: { id?: number; nama: string; jenjang: string; alamat: string; email?: string }) {
   const isi = { nama_sekolah: data.nama, jenjang: data.jenjang, alamat: data.alamat || null };
   const r = data.id
-    ? await supabase.from('Sekolah').update({ ...isi, diperbarui_pada: new Date().toISOString() }).eq('id', data.id)
-    : await supabase.from('Sekolah').insert(isi);
+    ? await supabase.from('Sekolah').update({ ...isi, diperbarui_pada: new Date().toISOString() }).eq('id', data.id).select('id').single()
+    : await supabase.from('Sekolah').insert(isi).select('id').single();
   if (r.error) {
     console.error(r.error);
     throw new PesanError(r.error.code === '23505' ? 'Nama sekolah sudah terdaftar.' : 'Gagal menyimpan data sekolah.');
   }
+  if (data.email !== undefined) await simpanEmailSekolah(r.data.id as number, data.email);
+  return { ok: true, id: r.data.id as number };
+}
+
+/** Simpan / hapus email resmi sekolah ('' = hapus). */
+export async function simpanEmailSekolah(idSekolah: number, email: string) {
+  const e = email.trim().toLowerCase();
+  if (e && !POLA_EMAIL.test(e)) throw new PesanError('Format email sekolah tidak valid.');
+  const r = e
+    ? await supabase.from('Kontak_Sekolah').upsert({ id_sekolah: idSekolah, email: e, aktif: true, diperbarui_pada: new Date().toISOString() })
+    : await supabase.from('Kontak_Sekolah').delete().eq('id_sekolah', idSekolah);
+  if (r.error) {
+    console.error(r.error);
+    throw new PesanError(r.error.code === '42P01' ? 'Jalankan migrasi email sekolah (20261206000021) terlebih dahulu.' : 'Gagal menyimpan email sekolah.');
+  }
   return { ok: true };
+}
+
+/* ---------- Email otomatis ke sekolah ---------- */
+
+export interface EmailTerkirim {
+  id: number;
+  ke: string;
+  subjek: string;
+  status: 'menunggu' | 'proses' | 'terkirim' | 'gagal';
+  galat: string;
+  waktu: string;
+}
+
+export interface StatusEmail {
+  menunggu: number;
+  terkirim: number;
+  gagal: number;
+  terbaru: EmailTerkirim[];
+  /** false bila tabel antrean belum ada (migrasi 21 belum dijalankan). */
+  siap: boolean;
+}
+
+export async function ambilStatusEmail(): Promise<StatusEmail> {
+  const hitung = (status: string) =>
+    supabase.from('Antrean_Email').select('id', { count: 'exact', head: true }).eq('status', status);
+  const [m, t, g, daftar] = await Promise.all([
+    hitung('menunggu'), hitung('terkirim'), hitung('gagal'),
+    supabase.from('Antrean_Email').select('id, ke, subjek, status, galat, dibuat_pada, terkirim_pada').order('id', { ascending: false }).limit(15),
+  ]);
+  if (daftar.error) return { menunggu: 0, terkirim: 0, gagal: 0, terbaru: [], siap: false };
+  return {
+    menunggu: m.count ?? 0,
+    terkirim: t.count ?? 0,
+    gagal: g.count ?? 0,
+    siap: true,
+    terbaru: (daftar.data ?? []).map((e) => ({
+      id: e.id, ke: e.ke, subjek: e.subjek, status: e.status, galat: e.galat ?? '', waktu: e.terkirim_pada ?? e.dibuat_pada,
+    })),
+  };
+}
+
+/** Jalankan pengiriman antrean sekarang (Edge Function `kirim-email`). */
+export async function kirimEmailSekarang() {
+  return panggilFungsi<{ terkirim: number; gagal: number; sisa: number }>('kirim-email', {});
+}
+
+/** Dipanggil setelah aksi yang memicu email; kegagalan diabaikan (antrean tetap tersimpan). */
+export function kirimEmailDiam() {
+  kirimEmailSekarang().catch(() => { /* dicoba lagi saat admin menekan "Kirim sekarang" / cron */ });
+}
+
+/** Kirim ulang email yang gagal (dikembalikan ke antrean). */
+export async function ulangiEmailGagal() {
+  pastikan(
+    await supabase.from('Antrean_Email').update({ status: 'menunggu', percobaan: 0, galat: null }).eq('status', 'gagal'),
+    'Gagal mengulang email.',
+  );
+  return kirimEmailSekarang();
+}
+
+export async function ujiEmailSekolah(idSekolah: number) {
+  const { error } = await supabase.rpc('uji_email_sekolah', { p_id_sekolah: idSekolah });
+  if (error) {
+    console.error(error);
+    throw new PesanError(error.code === 'P0001' ? `${error.message}.` : 'Gagal menyiapkan email uji.');
+  }
+  return kirimEmailSekarang();
 }
 
 export async function hapusSekolah(id: number) {

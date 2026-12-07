@@ -114,6 +114,13 @@
             </div>
           </div>
 
+          <!-- Tahapan baku lomba -->
+          <ul class="tahap">
+            <li v-for="t in l.tahap" :key="t.kode" :class="'tahap--' + t.keadaan">
+              <i></i><span>{{ t.label }}</span><b>{{ t.rentang }}</b>
+            </li>
+          </ul>
+
           <!-- Tombol -->
           <template v-if="l.status === 'dibuka'">
             <template v-if="l.layout === 'stack'">
@@ -184,7 +191,8 @@ import {
   type LombaGuru,
 } from '../../services/guruService';
 import { useAkunGuru } from '../../composables/useAkunGuru';
-import { periodePendaftaran } from '../../lib/tanggal';
+import { periodePendaftaran, fmtTanggal } from '../../lib/tanggal';
+import { daftarTahap, type BarisTahap } from '../../lib/tahapanLomba';
 
 const {
   kembali, bukaNotifikasi, bukaBantuan, formAlert, pilihMenu, pilihRadio, konfirmasi, jalankan, bukaUrl, toast,
@@ -217,6 +225,7 @@ type Lomba = {
   terdaftar: string[]; // NISN siswa yang sudah didaftarkan
   jenjangList: string[]; // jenjang lomba dari database (kosong = semua jenjang)
   bidangLomba: { id: number; nama: string }[];
+  tahap: BarisTahap[];
 };
 
 const { akun } = useAkunGuru();
@@ -272,8 +281,11 @@ function keKartu(l: LombaGuru, pengingat: number[]): Lomba {
     sisaHari: layout === 'stack' ? sisaHari(l.batas) : undefined,
     kuota: l.kuota || 'Terbuka',
     sisaKuota: -1,
-    catatan: l.status === 'segera' ? l.deskripsi || 'Detail lomba akan diumumkan panitia.' : undefined,
-    petunjuk: l.status === 'segera' ? 'Petunjuk Teknis sedang disiapkan Panitia Provinsi.' : undefined,
+    catatan: l.status === 'segera'
+      ? `Pendaftaran dibuka ${fmtTanggal(l.jadwal.mulaiDaftar)}. ${l.deskripsi || ''}`.trim()
+      : undefined,
+    petunjuk: l.status === 'segera' ? (l.adaJuknis ? 'Juknis sudah tersedia.' : 'Juknis sedang disiapkan panitia.') : undefined,
+    tahap: daftarTahap(l.jadwal),
     diingatkan: pengingat.includes(l.id),
     terdaftar: l.terdaftar,
     jenjangList: l.jenjang,
@@ -563,4 +575,14 @@ button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 .help:active {
   transform: scale(0.98);
 }
+/* Tahapan lomba */
+.tahap { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; padding: 0; list-style: none; }
+.tahap li { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #434652; }
+.tahap li i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: #c3c6d4; }
+.tahap li span { flex: 1; }
+.tahap li b { font-weight: 600; }
+.tahap--berjalan i { background: #10b981 !important; box-shadow: 0 0 0 3px #d1fae5; }
+.tahap--berjalan span, .tahap--berjalan b { color: #047857; font-weight: 700; }
+.tahap--selesai { opacity: 0.6; }
+.tahap--nanti i { background: #3b6fd4 !important; }
 </style>

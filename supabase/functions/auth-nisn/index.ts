@@ -5,7 +5,11 @@
 // Supabase Auth memakai email, jadi nomor induk dicari ke email di server
 // (dengan service role) agar email pengguna tidak pernah terekspos ke klien.
 //
-// Body: { aksi: 'login' | 'lupa-sandi', jenis?: 'siswa' | 'guru' | 'petugas',
+// Mode 'otomatis' (halaman Masuk tunggal): cukup { aksi, jenis: 'otomatis', nomor, password }.
+//   Server mencari nomor itu sebagai NISN, NUPTK, atau NIP/ID petugas, lalu mengembalikan peran
+//   akun yang cocok bersama token sesi.
+//
+// Body: { aksi: 'login' | 'lupa-sandi', jenis?: 'siswa' | 'guru' | 'petugas' | 'otomatis',
 //         nisn?, nuptk?, nomor?, peran? ('admin' | 'juri' | 'pimpinan'), password?, redirectTo? }
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -62,6 +66,80 @@ async function akunDari(jenis: Jenis, nomor: string, peran: string): Promise<Aku
   return email ? { email, aktif: true } : null;
 }
 
+/* ---------- Mode otomatis: satu kolom untuk semua peran ---------- */
+
+interface Kandidat { email: string; aktif: boolean; peran: string }
+
+const TUJUAN_RESET: Record<string, string> = {
+  siswa: "/siswaubahsandi",
+  guru: "/gurukatasandi",
+  admin: "/adminlogin",
+  juri: "/jurilupasandi",
+  pimpinan: "/loginpimpinan",
+};
+
+async function kandidatOtomatis(nomor: string): Promise<Kandidat[]> {
+  const hasil: Kandidat[] = [];
+  if (JENIS.siswa.pola.test(nomor)) {
+    const a = await akunDari("siswa", nomor, "");
+    if (a) hasil.push({ ...a, peran: "siswa" });
+  }
+  if (JENIS.guru.pola.test(nomor)) {
+    const a = await akunDari("guru", nomor, "");
+    if (a) hasil.push({ ...a, peran: "guru" });
+  }
+  if (JENIS.petugas.pola.test(nomor)) {
+    const { data } = await admin
+      .from("Profil_Pengguna")
+      .select("email, status_aktif, peran")
+      .eq("nomor_induk", nomor)
+      .in("peran", PERAN_PETUGAS as unknown as string[]);
+    for (const p of data ?? []) {
+      if (p.email) hasil.push({ email: p.email, aktif: p.status_aktif === true, peran: p.peran });
+    }
+  }
+  // Satu email bisa muncul dua kali (mis. NUPTK sama dengan nomor_induk): ambil yang pertama.
+  return hasil.filter((k, i) => hasil.findIndex((x) => x.email === k.email) === i);
+}
+
+async function tanganiOtomatis(body: { aksi?: string; nomor?: string; password?: string; asal?: string }) {
+  const nomor = String(body.nomor ?? "").trim().replace(/\s+/g, "").toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9.\-]{4,29}$/.test(nomor)) return json({ error: "Nomor induk tidak valid" }, 400);
+  const salah = "Nomor induk atau kata sandi salah";
+
+  if (body.aksi === "login") {
+    const password = String(body.password ?? "");
+    if (!password) return json({ error: "Kata sandi wajib diisi" }, 400);
+    const daftar = await kandidatOtomatis(nomor);
+    for (const k of daftar) {
+      const { data, error } = await anonClient().auth.signInWithPassword({ email: k.email, password });
+      if (error || !data.session) {
+        if (error?.code === "email_not_confirmed") {
+          return json({ error: "Email belum dikonfirmasi. Periksa kotak masuk email Anda." }, 403);
+        }
+        continue;
+      }
+      if (!k.aktif) {
+        await admin.auth.admin.signOut(data.session.access_token).catch(() => {});
+        return json({ error: "Akun Anda dinonaktifkan. Hubungi administrator SIKARYA." }, 403);
+      }
+      return json({ access_token: data.session.access_token, refresh_token: data.session.refresh_token, peran: k.peran });
+    }
+    return json({ error: salah }, 401);
+  }
+
+  if (body.aksi === "lupa-sandi") {
+    const asal = /^https?:\/\/[^/\s]+$/i.test(String(body.asal ?? "")) ? String(body.asal) : "";
+    for (const k of await kandidatOtomatis(nomor)) {
+      if (!k.aktif) continue;
+      const redirectTo = asal ? asal + (TUJUAN_RESET[k.peran] ?? "/masuk") : undefined;
+      await anonClient().auth.resetPasswordForEmail(k.email, redirectTo ? { redirectTo } : undefined);
+    }
+    return json({ ok: true });
+  }
+  return json({ error: "Aksi tidak dikenal" }, 400);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Metode tidak didukung" }, 405);
@@ -75,6 +153,8 @@ Deno.serve(async (req) => {
   } catch {
     return json({ error: "Permintaan tidak valid" }, 400);
   }
+
+  if (body.jenis === "otomatis") return await tanganiOtomatis(body as { aksi?: string; nomor?: string; password?: string; asal?: string });
 
   const jenis: Jenis = body.jenis === "guru" ? "guru" : body.jenis === "petugas" ? "petugas" : "siswa";
   const j = JENIS[jenis];

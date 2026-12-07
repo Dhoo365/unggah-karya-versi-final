@@ -63,6 +63,9 @@
               </div>
 
               <h3>{{ item.judul }}</h3>
+              <small v-if="item.tampilSampai" class="news-sampai">
+                {{ kedaluwarsa(item) ? 'Diarsipkan' : 'Berlaku' }} s.d. {{ fmtTanggal(item.tampilSampai) }}
+              </small>
 
               <p class="news-org">
                 <ion-icon :icon="businessOutline" />
@@ -122,6 +125,7 @@ import {
   downloadOutline,
   videocamOutline,
   documentAttachOutline,
+  archiveOutline,
 } from 'ionicons/icons';
 
 import GuruTabbar from './GuruTabbar.vue';
@@ -129,6 +133,7 @@ import { useGuruAksi } from '../../composables/useGuruAksi';
 import { ambilPengumumanGuru, type PengumumanGuru } from '../../services/guruService';
 import { PesanError } from '../../lib/supabase';
 import { fmtTanggal } from '../../lib/tanggal';
+import { hariIniWita } from '../../lib/tahapanLomba';
 
 const { kembali, pilihMenu, bukaUrl, toast } = useGuruAksi();
 
@@ -138,6 +143,7 @@ const kategoriList = [
   { key: 'baru', label: '7 Hari Terakhir', icon: calendarOutline },
   { key: 'lampiran', label: 'Ada Lampiran', icon: documentAttachOutline },
   { key: 'rapat', label: 'Rapat Daring', icon: videocamOutline },
+  { key: 'arsip', label: 'Arsip', icon: archiveOutline },
 ];
 
 const semua = ref<PengumumanGuru[]>([]);
@@ -145,12 +151,16 @@ const memuat = ref(true);
 
 const baru = (iso: string) => Date.now() - new Date(iso).getTime() < 7 * 24 * 3600 * 1000;
 
+/** Pengumuman yang masa tampilnya sudah lewat pindah ke Arsip (tetap bisa dibaca). */
+const kedaluwarsa = (p: PengumumanGuru) => !!p.tampilSampai && p.tampilSampai < hariIniWita();
 const tampil = computed(() => {
+  if (kategori.value === 'arsip') return semua.value.filter(kedaluwarsa);
+  const aktif = semua.value.filter((p) => !kedaluwarsa(p));
   switch (kategori.value) {
-    case 'baru': return semua.value.filter((p) => baru(p.waktu));
-    case 'lampiran': return semua.value.filter((p) => p.lampiran);
-    case 'rapat': return semua.value.filter((p) => p.tautanRapat);
-    default: return semua.value;
+    case 'baru': return aktif.filter((p) => baru(p.waktu));
+    case 'lampiran': return aktif.filter((p) => p.lampiran);
+    case 'rapat': return aktif.filter((p) => p.tautanRapat);
+    default: return aktif;
   }
 });
 
@@ -717,4 +727,5 @@ p {
   transform: scale(.98);
 }
 
+.news-sampai { display: block; margin-top: 2px; font-size: 11px; font-weight: 600; color: #64748b; }
 </style>

@@ -86,7 +86,13 @@
                 <h2 class="section-head__title section-head__title--big">Lomba Aktif</h2>
                 <p class="section-head__desc">Ketuk lomba untuk melihat bidang &amp; persyaratannya</p>
               </div>
-              <button class="section-head__filter" type="button" aria-label="Urutkan" @click="pilihUrutan"><ion-icon :icon="optionsOutline" /></button>
+            </div>
+
+            <div class="search">
+              <ion-icon class="search__icon" :icon="searchOutline" />
+              <input v-model="query" class="search__input" type="search" placeholder="Cari lomba, bidang, atau kategori..." />
+              <button v-if="query" class="search__clear" type="button" aria-label="Hapus pencarian" @click="query = ''"><ion-icon :icon="closeCircle" /></button>
+              <button class="search__filter" type="button" aria-label="Urutkan" @click="pilihUrutan"><ion-icon :icon="optionsOutline" /></button>
             </div>
 
             <div class="list">
@@ -125,7 +131,18 @@
               <p v-else-if="gagalMuat" class="empty">
                 Gagal memuat daftar lomba. <a href="#" @click.prevent="muat">Coba lagi</a>
               </p>
-              <p v-else-if="!filteredLomba.length" class="empty">Belum ada lomba untuk jenjang ini.</p>
+              <p v-else-if="!filteredLomba.length" class="empty">
+                {{ query.trim() ? `Tidak ada lomba yang cocok dengan "${query.trim()}".` : 'Belum ada lomba yang sedang membuka pendaftaran untuk jenjang ini.' }}
+              </p>
+            </div>
+
+            <!-- Lomba yang sudah diumumkan tetapi pendaftarannya belum dibuka -->
+            <div v-if="lombaSegera.length" class="segera">
+              <h3 class="segera__judul"><ion-icon :icon="hourglassOutline" /> Segera Dibuka</h3>
+              <button v-for="l in lombaSegera" :key="l.id" type="button" class="segera__item" @click="bukaDetail(l)">
+                <span class="segera__nama">{{ l.title }}</span>
+                <small>Pendaftaran mulai {{ fmtTanggal(l.data.mulai) }}</small>
+              </button>
             </div>
           </section>
 
@@ -201,6 +218,7 @@
 
             <!-- Detail satu lomba -->
             <template v-else-if="lembar === 'detail' && dipilih">
+              <img v-if="dipilih.data.poster" class="detail-poster" :src="dipilih.data.poster" :alt="'Poster ' + dipilih.title" />
               <span class="card__level" :class="'card__level--' + dipilih.tone">{{ dipilih.level }}</span>
               <h2 class="lembar__judul lembar__judul--detail">{{ dipilih.title }}</h2>
               <p v-if="dipilih.field" class="lembar__sub">{{ dipilih.field }}</p>
@@ -233,10 +251,13 @@
                 <div class="bidang__teks">
                   <b>{{ b.nama }}</b>
                   <small>{{ b.deskripsi || 'Ketentuan teknis lengkap ada di juknis lomba.' }}</small>
+                  <small class="bidang__jenis">
+                    <ion-icon :icon="documentAttachOutline" /> {{ ringkasJenis(b.jenisKarya) }} • {{ LABEL_JENIS_PESERTA[b.jenisPeserta] }}
+                  </small>
                   <small class="bidang__peserta"><ion-icon :icon="peopleOutline" /> {{ ringkasan.pesertaBidang[b.id] ?? 0 }} peserta</small>
                 </div>
-                <button type="button" class="bidang__btn" :disabled="dipilih.belumBuka" @click="daftarBidang(dipilih, b.id)">
-                  {{ dipilih.belumBuka ? 'Segera' : 'Daftar' }}
+                <button type="button" class="bidang__btn" :disabled="dipilih.belumBuka || !jenjangCocok(dipilih)" @click="daftarBidang(dipilih, b.id)">
+                  {{ dipilih.belumBuka ? 'Segera' : !jenjangCocok(dipilih) ? 'Bukan jenjang Anda' : 'Daftar' }}
                 </button>
               </div>
               <p v-if="!dipilih.data.bidang.length" class="empty">Bidang lomba belum ditentukan admin.</p>
@@ -284,14 +305,18 @@ import {
   cloudUploadOutline,
   hourglassOutline,
   searchOutline,
+  closeCircle,
   shieldCheckmarkOutline,
+  documentAttachOutline
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { LABEL_JENIS_PESERTA, ringkasJenis } from '../../lib/jenisKarya';
 import { ambilUrlJuknis, ambilDaftarLomba, ambilRingkasanBeranda, ambilAkunSiswa, ambilKaryaSaya, inisialNama } from '../../services/siswaService';
 import type { LombaSiswa, RingkasanBeranda, AkunSiswa, KaryaSaya } from '../../services/siswaService';
 import SiswaTabbar from './SiswaTabbar.vue';
 import { fmtTanggal, periodePendaftaran, belumDibuka } from '../../lib/tanggal';
+import { daftarTahap, hariIniWita } from '../../lib/tahapanLomba';
 
 const ionRouter = useIonRouter();
 const { bukaMenu, bukaBantuan, bukaUrl, jalankan, pilihMenu, info } = useSiswaAksi();
@@ -348,7 +373,7 @@ function keKartu(l: LombaSiswa): Lomba {
     deadline: formatTanggal(l.batas),
     urut: l.batas ? new Date(l.batas).getTime() : Number.MAX_SAFE_INTEGER,
     data: l,
-    periode: periodePendaftaran(l.mulai, l.batas),
+    periode: periodePendaftaran(l.mulai, l.jadwal.batasDaftar || l.batas),
     belumBuka: belumDibuka(l.mulai),
     ...gaya(l.kategori),
   };
@@ -378,10 +403,23 @@ onIonViewWillEnter(muat);
 const activeJenjang = ref('semua');
 const urutan = ref<'tenggat' | 'judul'>('tenggat');
 
+const query = ref('');
+
+/** Lomba yang pendaftarannya belum dibuka: tidak dicampur dengan lomba aktif. */
+const lombaSegera = computed(() =>
+  lomba.value
+    .filter((l) => l.belumBuka && (activeJenjang.value === 'semua' || !l.jenjang.length || l.jenjang.includes(activeJenjang.value)))
+    .sort((a, b) => (a.data.mulai ?? '').localeCompare(b.data.mulai ?? '')),
+);
+
 const filteredLomba = computed(() => {
-  const list = activeJenjang.value === 'semua'
+  const q = query.value.trim().toLowerCase();
+  const list = (activeJenjang.value === 'semua'
     ? [...lomba.value]
-    : lomba.value.filter((l) => !l.jenjang.length || l.jenjang.includes(activeJenjang.value));
+    : lomba.value.filter((l) => !l.jenjang.length || l.jenjang.includes(activeJenjang.value))
+  ).filter((l) => !l.belumBuka && !(l.data.jadwal.batasUnggah && l.data.jadwal.batasUnggah < hariIniWita())).filter(
+    (l) => !q || [l.title, l.field, l.desc, l.level, ...l.data.bidang.map((b) => b.nama)].some((t) => (t ?? '').toLowerCase().includes(q)),
+  );
   return list.sort((a, b) => (urutan.value === 'judul' ? a.title.localeCompare(b.title) : a.urut - b.urut));
 });
 
@@ -461,21 +499,11 @@ function bukaDetail(l: Lomba) {
 
 /** Tahapan jadwal lomba dengan keadaan: selesai / berjalan / nanti. */
 function jadwalLomba(l: Lomba) {
-  const d = l.data;
-  const sekarang = Date.now();
-  const lewat = (iso: string | null) => !!iso && new Date(iso).getTime() < sekarang;
-  const dibuka = !l.belumBuka;
-  const ditutup = lewat(d.batas);
-  return [
-    { label: 'Pendaftaran dibuka', tanggal: fmtTanggal(d.mulai) || 'Sudah dibuka', keadaan: dibuka ? 'selesai' : 'nanti' },
-    {
-      label: 'Batas pendaftaran & unggah karya',
-      tanggal: d.batas ? `${fmtTanggal(d.batas)}, 23.59 WITA` : 'Belum ditentukan',
-      keadaan: ditutup ? 'selesai' : dibuka ? 'berjalan' : 'nanti',
-    },
-    { label: 'Validasi & penilaian juri', tanggal: 'Setelah pendaftaran ditutup', keadaan: ditutup ? 'berjalan' : 'nanti' },
-    { label: 'Pengumuman hasil', tanggal: fmtTanggal(d.pengumuman) || 'Akan diumumkan panitia', keadaan: lewat(d.pengumuman) ? 'selesai' : 'nanti' },
-  ];
+  return daftarTahap(l.data.jadwal).map((t) => ({
+    label: t.label,
+    tanggal: t.kode === 'unggah' && t.selesai ? `${t.rentang}, batas 23.59 WITA` : t.rentang,
+    keadaan: t.keadaan === 'kosong' ? 'nanti' : t.keadaan,
+  }));
 }
 
 function syaratLomba(l: Lomba): string[] {
@@ -486,8 +514,17 @@ function syaratLomba(l: Lomba): string[] {
     'Didampingi guru pembimbing dari sekolah asal.',
     d.kuotaMaks ? `Maksimal ${d.kuotaMaks} peserta per sekolah untuk setiap bidang.` : 'Tidak ada batas jumlah peserta per sekolah.',
     'Satu siswa hanya dapat mengirim satu karya pada setiap bidang.',
-    `Pendaftaran & unggah karya ${l.data.mulai ? `mulai ${fmtTanggal(l.data.mulai)} ` : ''}paling lambat ${l.deadline} pukul 23.59 WITA.`,
+    ...d.bidang.map((b) => `Bidang ${b.nama}: karya berupa ${ringkasJenis(b.jenisKarya).toLowerCase()}, ${LABEL_JENIS_PESERTA[b.jenisPeserta].toLowerCase()}.`),
+    ...(d.kuotaTotal ? [`Kuota total lomba ${d.kuotaTotal} peserta (siapa cepat dia dapat).`] : []),
+    ...d.syarat,
+    `Pendaftaran paling lambat ${fmtTanggal(d.jadwal.batasDaftar) || l.deadline}; unggah karya paling lambat ${l.deadline} pukul 23.59 WITA.`,
   ];
+}
+
+/** Lomba terbuka untuk jenjang sekolah siswa? (diperiksa ulang di database saat mengirim karya) */
+function jenjangCocok(l: Lomba): boolean {
+  const j = akun.value?.jenjang;
+  return !j || !l.data.jenjang.length || l.data.jenjang.includes(j);
 }
 
 function daftarBidang(l: Lomba, idBidang: number) {
@@ -655,6 +692,73 @@ async function pilihUrutan() {
   font-weight: 600;
   color: #003178;
   text-decoration: none;
+}
+
+/* Pencarian lomba (gaya sama dengan role lain) */
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.search__icon {
+  position: absolute;
+  left: 14px;
+  font-size: 22px;
+  color: #434652;
+  pointer-events: none;
+}
+
+.search__input {
+  width: 100%;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 84px 0 48px;
+  border: 1px solid #c3c6d4;
+  border-radius: 14px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: #191c1e;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search__input::placeholder {
+  color: rgba(67, 70, 82, 0.7);
+}
+
+.search__input:focus {
+  border-color: #00639a;
+  box-shadow: 0 0 0 1px #00639a;
+}
+
+.search__clear,
+.search__filter {
+  position: absolute;
+  display: flex;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.search__clear {
+  right: 48px;
+  font-size: 20px;
+  color: #9aa0ad;
+}
+
+.search__filter {
+  right: 14px;
+  font-size: 22px;
+  color: #737783;
 }
 
 .section-head__filter {
@@ -1312,6 +1416,14 @@ async function pilihUrutan() {
   color: #475569;
 }
 
+.bidang__jenis {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: #5b3f00 !important;
+}
+
 .bidang__peserta {
   display: inline-flex;
   align-items: center;
@@ -1656,4 +1768,11 @@ async function pilihUrutan() {
 .jadwal__item--berjalan .jadwal__teks b {
   color: #003178;
 }
+.detail-poster { display: block; width: 100%; max-height: 320px; margin-bottom: 12px; border-radius: 14px; object-fit: cover; }
+/* Segera dibuka */
+.segera { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding: 12px; border: 1px dashed #c3c6d4; border-radius: 14px; background: #fff; }
+.segera__judul { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 800; color: #7a3e00; }
+.segera__item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 0; border-radius: 10px; background: #f7f9fb; font: inherit; text-align: left; cursor: pointer; }
+.segera__nama { font-size: 13px; font-weight: 700; color: #191c1e; }
+.segera__item small { font-size: 11px; color: #64748b; }
 </style>

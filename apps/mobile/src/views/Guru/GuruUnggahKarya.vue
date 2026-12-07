@@ -162,17 +162,21 @@
               <small class="tag">{{ cabang.lomba || 'Lomba' }}</small>
             </div>
 
-            <div class="field">
+            <p v-if="cabang.idBidang" class="help">
+              Bentuk karya lomba ini: <b>{{ ringkasJenis(cabang.jenisKarya) }}</b> • {{ LABEL_JENIS_PESERTA[cabang.jenisPeserta] }}
+            </p>
+
+            <div v-if="perluBerkas" class="field">
               <div class="label-row label-row--top">
-                <span class="label">Berkas Utama Karya (Poster/Desain) <b>*</b></span>
-                <small class="hint">PDF/PNG maks 25 MB</small>
+                <span class="label">Berkas Utama Karya <b>*</b></span>
+                <small class="hint">{{ ringkasJenis(cabang.jenisKarya.filter((j) => j !== 'video')) }} maks 25 MB</small>
               </div>
 
               <input
                 ref="utamaInput"
                 type="file"
                 class="sr-only"
-                accept=".pdf,.png,application/pdf,image/png"
+                :accept="acceptBerkas(cabang.jenisKarya)"
                 @change="pilihUtama"
               />
 
@@ -205,7 +209,7 @@
               >
                 <ion-icon :icon="cloudUploadOutline" />
                 <strong>Pilih Berkas Utama Karya</strong>
-                <small>PDF atau High-Res PNG, maksimal 25 MB</small>
+                <small>{{ ringkasJenis(cabang.jenisKarya.filter((j) => j !== 'video')) }}, maksimal 25 MB</small>
               </button>
 
               <p v-if="show('berkas')" class="error" role="alert">{{ show('berkas') }}</p>
@@ -253,7 +257,10 @@
             </div>
 
             <div class="field">
-              <label for="tautan">Tautan Pendukung / Video Proses Karya <i>(Opsional)</i></label>
+              <label for="tautan">
+                {{ perluVideo ? 'Tautan Video Karya (YouTube / Google Drive)' : 'Tautan Pendukung / Video Proses Karya' }}
+                <b v-if="perluVideo">*</b><i v-else>(Opsional)</i>
+              </label>
 
               <div class="input" :class="{ 'input--error': show('tautan') }">
                 <ion-icon :icon="linkOutline" class="input__lead" />
@@ -262,14 +269,14 @@
                   v-model.trim="form.tautan"
                   type="url"
                   inputmode="url"
-                  placeholder="https://youtu.be/proses-karya-bunaken"
+                  placeholder="https://youtu.be/..."
                   :aria-invalid="!!show('tautan')"
                   @blur="touched.tautan = true"
                 />
               </div>
 
               <p v-if="show('tautan')" class="error" role="alert">{{ show('tautan') }}</p>
-              <p class="help">Tautan video timelapse pembuatan atau demonstrasi presentasi karya.</p>
+              <p class="help">{{ perluVideo ? 'Atur akses video ke Unlisted / siapa saja yang memiliki tautan.' : 'Tautan video timelapse pembuatan atau demonstrasi presentasi karya.' }}</p>
             </div>
           </section>
 
@@ -382,6 +389,10 @@ import {
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
 import { kirimKaryaLengkap, ambilSiswaAktif, ambilBidangDibuka, type SiswaRingkas, type BidangDibuka } from '../../services/guruService';
+import {
+  LABEL_JENIS_PESERTA, acceptBerkas, butuhBerkas, cekBerkasKarya, ringkasJenis, POLA_VIDEO,
+  type JenisKarya, type JenisPeserta,
+} from '../../lib/jenisKarya';
 import { useAkunGuru } from '../../composables/useAkunGuru';
 
 const route = useRoute();
@@ -416,25 +427,36 @@ const cabang = reactive({
   idBidang: 0,
   lomba: '',
   nama: 'Belum ada cabang lomba dipilih',
-  batas: '-'
+  batas: '-',
+  jenisKarya: ['dokumen'] as JenisKarya[],
+  jenisPeserta: 'perorangan' as JenisPeserta,
 });
+const perluBerkas = computed(() => butuhBerkas(cabang.jenisKarya));
+const perluVideo = computed(() => cabang.jenisKarya.includes('video'));
 
 function setCabang(b: BidangDibuka) {
   Object.assign(cabang, {
     idBidang: b.idBidang,
     lomba: b.lomba,
     nama: `${b.lomba} – ${b.bidang}`,
+    jenisKarya: b.jenisKarya,
+    jenisPeserta: b.jenisPeserta,
     batas: b.batas
       ? new Date(b.batas).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
       : 'ditentukan panitia'
   });
+  // Berkas yang sudah dipilih tetapi tidak sesuai jenis karya lomba baru dihapus.
+  if (berkasUtama.value && cekBerkasKarya(berkasUtama.value, b.jenisKarya, 25)) {
+    berkasUtama.value = null;
+    pesanBerkas.berkas = '';
+  }
 }
 
 async function pilihCabang() {
   if (!daftarBidang.value.length) return toast('Belum ada lomba yang sedang dibuka.', 'warning');
   const p = await pilihRadio(
     'Pilih Cabang Lomba',
-    daftarBidang.value.map((b) => ({ label: `${b.lomba} • ${b.bidang}`, value: String(b.idBidang) })),
+    daftarBidang.value.map((b) => ({ label: `${b.lomba} • ${b.bidang} (${ringkasJenis(b.jenisKarya)})`, value: String(b.idBidang) })),
     'Pilih'
   );
   const b = daftarBidang.value.find((x) => String(x.idBidang) === p);
@@ -499,16 +521,9 @@ function pilihUtama(e: Event) {
   const file = input.files?.[0];
   pesanBerkas.berkas = '';
   if (file) {
-    const tipeOk = ['application/pdf', 'image/png'].includes(file.type);
-    if (!tipeOk) {
-      berkasUtama.value = null;
-      pesanBerkas.berkas = 'Format berkas harus PDF atau PNG.';
-    } else if (file.size > 25 * MB) {
-      berkasUtama.value = null;
-      pesanBerkas.berkas = 'Ukuran berkas maksimum 25 MB.';
-    } else {
-      berkasUtama.value = file;
-    }
+    const salah = cekBerkasKarya(file, cabang.jenisKarya, 25);
+    berkasUtama.value = salah ? null : file;
+    pesanBerkas.berkas = salah;
   }
   input.value = '';
 }
@@ -583,15 +598,16 @@ const errors = computed<Record<string, string>>(() => ({
       : jumlahKata.value > 300
         ? 'Deskripsi melebihi 300 kata.'
         : '',
-  berkas: pesanBerkas.berkas || (berkasUtama.value ? '' : 'Berkas utama karya wajib diunggah.'),
+  berkas: !perluBerkas.value ? '' : pesanBerkas.berkas || (berkasUtama.value ? '' : 'Berkas utama karya wajib diunggah.'),
   orisinalitas:
     pesanBerkas.orisinalitas ||
     (dokumenAdmin[0].file ? '' : 'Surat Orisinalitas wajib diunggah.'),
   rekomendasi:
     pesanBerkas.rekomendasi ||
     (dokumenAdmin[1].file ? '' : 'Surat Rekomendasi wajib diunggah.'),
-  tautan:
-    form.tautan && !/^https?:\/\/\S+\.\S+/.test(form.tautan)
+  tautan: perluVideo.value
+    ? POLA_VIDEO.test(form.tautan) ? '' : 'Tautan video karya wajib dari YouTube atau Google Drive (https://).'
+    : form.tautan && !/^https?:\/\/\S+\.\S+/.test(form.tautan)
       ? 'Tautan harus diawali http:// atau https://.'
       : '',
   orisinal: form.orisinal ? '' : 'Pernyataan orisinalitas harus disetujui.',
@@ -646,7 +662,7 @@ async function kirim() {
         judul: form.judul.trim(),
         deskripsi: form.deskripsi.trim(),
         tautan: form.tautan || undefined,
-        berkasUtama: berkasUtama.value as File,
+        berkasUtama: perluBerkas.value ? berkasUtama.value : null,
         suratOrisinalitas: dokumenAdmin[0].file as File,
         suratRekomendasi: dokumenAdmin[1].file as File
       }),

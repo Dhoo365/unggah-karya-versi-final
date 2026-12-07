@@ -6,17 +6,18 @@ import { useIonRouter, useBackButton } from '@ionic/vue';
  */
 export const ROUTES = {
   slides: ['/onboarding', '/onboarding2', '/onboarding3'],
-  // Pilih peran dulu, lalu ke halaman login peran tersebut.
-  login: '/pilihlogin',
-  register: '/pilihakun',
+  // Halaman Masuk tunggal (peran dideteksi dari nomor induk). Pilih peran manual tetap di /pilihlogin.
+  login: '/masuk',
+  register: '/pilihakun',
+
 } as const;
 
 /** Tujuan tiap kartu di halaman Pilih Akun. Ganti setelah halaman daftar dibuat. */
 export const ROLE_ROUTES: Record<string, string> = {
   siswa: '/siswaregister',
   guru: '/gurupendaftaran',
-  juri: '/loginjuri',
-  pimpinan: '/loginpimpinan',
+  juri: '/masuk',
+  pimpinan: '/masuk',
 };
 
 const DONE_KEY = 'sikarya:onboarding-done';

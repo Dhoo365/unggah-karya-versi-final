@@ -28,11 +28,6 @@
                 <div class="recap__value"><b>{{ data.length }}</b><span>Karya</span></div>
                 <small class="recap__note">Nilai final terkunci</small>
               </div>
-              <div class="recap__card">
-                <span class="recap__label"><ion-icon :icon="statsChartOutline" /> Rata-rata Skor</span>
-                <div class="recap__value recap__value--gold"><b>{{ rataRata }}</b><span>/ 100</span></div>
-                <small class="recap__note">{{ data.length ? predikat(Number(rataRata)) : 'Belum ada nilai' }}</small>
-              </div>
             </div>
             <div class="recap__foot">
               <span class="recap__tte" role="button" @click="infoTte"><ion-icon :icon="shieldCheckmarkOutline" /> Nilai Terkunci di Server SIKARYA</span>
@@ -70,10 +65,8 @@
               <div class="card__info">
                 <h3 class="card__title">{{ r.title }}</h3>
                 <p class="card__peserta">
-                  <ion-icon :icon="personOutline" />
-                  <b>{{ r.name }}</b>
-                  <i class="card__sep"></i>
-                  <span>{{ r.school }}</span>
+                  <ion-icon :icon="eyeOffOutline" />
+                  <span>Identitas peserta disamarkan</span>
                 </p>
               </div>
               <div class="score">
@@ -139,12 +132,11 @@ import {
   ribbonOutline,
   printOutline,
   checkboxOutline,
-  statsChartOutline,
   shieldCheckmarkOutline,
   checkmarkOutline,
   checkmarkCircleOutline,
   lockClosedOutline,
-  personOutline,
+  eyeOffOutline,
   chatboxEllipsesOutline,
   trophyOutline,
   archiveOutline,
@@ -196,8 +188,6 @@ interface Riwayat {
   lock: 'ttd' | 'locked';
   lockLabel: string;
   title: string;
-  name: string;
-  school: string;
   score: string;
   grade: string;
   breakdown?: { k: string; name: string; value: string; weight: number }[];
@@ -221,8 +211,6 @@ const riwayat = computed<Riwayat[]>(() => {
     lock: 'locked',
     lockLabel: `Skor Terkunci • ${fmtWaktu(r.waktu)}`,
     title: r.judul,
-    name: r.siswa,
-    school: r.sekolah,
     score: r.skor.toFixed(2),
     grade: predikat(r.skor),
     breakdown: r.rincian.map((b, i) => ({ k: `K${i + 1}`, name: b.nama, value: b.nilai.toFixed(2), weight: b.bobot })),
@@ -232,10 +220,6 @@ const riwayat = computed<Riwayat[]>(() => {
 });
 
 const tampil = computed(() => (active.value === 'semua' ? riwayat.value : riwayat.value.filter((r) => r.kategori === active.value)));
-
-const rataRata = computed(() =>
-  data.value.length ? (data.value.reduce((n, r) => n + r.skor, 0) / data.value.length).toFixed(1) : '0.0',
-);
 
 function unduhCsv(daftar: RiwayatJuri[], nama: string) {
   if (!daftar.length) return toast('Belum ada nilai final untuk direkap.', 'warning');
@@ -254,7 +238,6 @@ function rekapPdf() {
 function lihatNilai(r: Riwayat) {
   const rincian = r.breakdown?.map((b) => `${b.name} ${b.value} (bobot ${b.weight}%)`).join(' • ');
   const bagian = [
-    `${r.name} — ${r.school}.`,
     `Skor akhir Anda ${r.score}, ${r.grade}.`,
     rincian ? `Rincian: ${rincian}.` : '',
     r.quote ? `Catatan juri: "${r.quote}"` : '',
@@ -463,7 +446,7 @@ function kirimPleno() {
 
 .recap__grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 12px;
   margin-top: 14px;
 }

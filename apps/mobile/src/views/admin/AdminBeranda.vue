@@ -55,7 +55,11 @@
               <div class="create__ico"><ion-icon :icon="antreanVerifikasi ? alertCircleOutline : shieldHalfOutline" /></div>
               <div>
                 <h3>Verifikasi Data</h3>
-                <p>{{ stat.guruMenunggu }} akun guru • {{ stat.karyaMenunggu }} berkas karya • {{ stat.sekolah }} sekolah</p>
+                <ul class="verif-list">
+                  <li><span>Akun guru menunggu</span><b>{{ stat.guruMenunggu }}</b></li>
+                  <li><span>Berkas karya menunggu</span><b>{{ stat.karyaMenunggu }}</b></li>
+                  <li><span>Sekolah terdaftar</span><b>{{ stat.sekolah }}</b></li>
+                </ul>
               </div>
             </div>
             <button class="create__btn" type="button" @click="buka(ADMIN_ROUTES.verifikasi, 'Halaman Verifikasi')">
@@ -66,7 +70,7 @@
           <section id="quick" ref="quickRef" class="create">
             <div class="create__left">
               <div class="create__ico"><ion-icon :icon="addCircleOutline" /></div>
-              <div><h3>Buat Lomba Baru</h3><p>Unggah juknis, atur kuota, dan tanggal seleksi</p></div>
+              <div><h3>Buat Lomba Baru</h3><p>Tahapan &amp; tanggal, bidang, kuota, juknis, dan poster sekaligus</p></div>
             </div>
             <button class="create__btn" type="button" @click="buatLombaBaru">+ Buat</button>
           </section>
@@ -74,10 +78,21 @@
           <section class="stack12">
             <div class="sec-head sec-head--top">
               <div>
-                <h2 class="lg">Data Lomba Terkini</h2>
-                <p class="muted">Kelola status kuota kecamatan/sub-rayon, jadwal &amp; juknis</p>
+                <h2 class="lg">{{ modeLomba === 'arsip' ? 'Arsip Lomba' : 'Data Lomba Terkini' }}</h2>
+                <p class="muted">{{ modeLomba === 'arsip'
+                  ? `Lomba selesai lebih dari ${ARSIP_HARI} hari setelah pengumuman. Data tetap tersimpan.`
+                  : 'Kelola kuota per sekolah, bentuk karya, jadwal & juknis' }}</p>
               </div>
-              <a class="manage" href="#" @click.prevent="buka(ADMIN_ROUTES.lomba, 'Halaman semua lomba')">Kelola Semua</a>
+              <a class="manage" href="#" @click.prevent="buka(ADMIN_ROUTES.laporan, 'Laporan prestasi')">Laporan</a>
+            </div>
+
+            <div class="arsip-tab">
+              <button type="button" :class="{ on: modeLomba === 'aktif' }" @click="modeLomba = 'aktif'">Berjalan &amp; terbaru ({{ jumlahMode.aktif }})</button>
+              <button type="button" :class="{ on: modeLomba === 'arsip' }" @click="modeLomba = 'arsip'">Arsip ({{ jumlahMode.arsip }})</button>
+              <select v-if="modeLomba === 'arsip' && tahunArsip.length" v-model="tahunPilih" aria-label="Tahun arsip">
+                <option value="">Semua tahun</option>
+                <option v-for="t in tahunArsip" :key="t" :value="t">{{ t }}</option>
+              </select>
             </div>
 
             <article v-for="l in lombaTampil" :key="l.id" class="card stack12">
@@ -92,29 +107,37 @@
                 </div>
               </div>
 
-              <div>
-                <h3 class="lg">{{ l.title }}</h3>
-                <p class="muted">{{ l.meta }}</p>
+              <div class="lomba-info">
+                <img v-if="l.data.poster" class="lomba-info__poster" :src="urlDokumenLomba(l.data.poster)" alt="" />
+                <div>
+                  <h3 class="lg">{{ l.title }}</h3>
+                  <p class="muted">{{ l.jenjangTeks }}</p>
+                </div>
               </div>
 
-              <template v-if="l.quota">
-                <div class="stack4">
-                  <div class="between top small">
-                    <span class="muted2">{{ l.quota.label }}</span>
-                    <b :class="'c-' + l.quota.tone">{{ l.quota.value }}</b>
-                  </div>
-                  <div class="track"><div :class="'bg-' + l.quota.tone" :style="{ width: l.quota.pct + '%' }"></div></div>
-                </div>
-                <div class="card__foot">
-                  <span class="card__file" :class="l.foot.tone" role="button" tabindex="0" @click="bukaFileLomba(l)"><ion-icon :icon="l.foot.icon" />{{ l.foot.text }}</span>
-                  <button class="more" type="button" @click="aksiFoot(l)">{{ l.foot.btn }} <ion-icon :icon="chevronForwardOutline" /></button>
-                </div>
-              </template>
-              <div v-else class="between top small">
-                <span class="muted2">Peserta Terdaftar: <strong>{{ l.data.terisi }} Siswa</strong></span>
-                <button class="link" type="button" @click="kelolaKuota(l)">Rincian per Bidang</button>
+              <p class="tahap-kini" :class="{ 'tahap-kini--kosong': !l.tahapKini.tahap }">
+                <ion-icon :icon="timeOutline" /> {{ l.tahapKini.teks }}
+              </p>
+
+              <ul class="jadwal-mini">
+                <li v-for="t in l.tahap" :key="t.kode" :class="'jadwal-mini--' + t.keadaan">
+                  <span>{{ t.label }}</span><b>{{ t.rentang }}</b>
+                </li>
+              </ul>
+
+              <div class="bidang-chip">
+                <span v-for="b in l.data.bidang" :key="b.id">{{ b.nama }} <small>{{ b.peserta }}</small></span>
+                <span v-if="!l.data.bidang.length" class="bidang-chip--kosong">Belum ada bidang lomba</span>
               </div>
-              <div v-if="!l.quota" class="card__foot">
+
+              <div class="between top small">
+                <span class="muted2">Peserta: <strong>{{ l.data.terisi }}{{ l.data.kuotaTotal ? ` / ${l.data.kuotaTotal}` : '' }} siswa</strong></span>
+                <span class="muted2">{{ l.data.kuota ? `Maks. ${l.data.kuota}/sekolah/bidang` : 'Tanpa batas per sekolah' }}</span>
+              </div>
+              <button v-if="l.data.status !== 'draf'" class="pantau" type="button" @click="bukaPantau(l)">
+                <ion-icon :icon="hammerOutline" /> Pantau penilaian juri &amp; hasil <ion-icon :icon="chevronForwardOutline" />
+              </button>
+              <div class="card__foot">
                 <span class="card__file" :class="l.foot.tone" role="button" tabindex="0" @click="bukaFileLomba(l)"><ion-icon :icon="l.foot.icon" />{{ l.foot.text }}</span>
                 <button class="more" type="button" @click="aksiFoot(l)">{{ l.foot.btn }} <ion-icon :icon="chevronForwardOutline" /></button>
               </div>
@@ -222,21 +245,22 @@
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, reactive, ref } from 'vue';
-import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, menuOutline, closeOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, ribbonOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, businessOutline, gridOutline, statsChartOutline, settingsOutline, logOutOutline, shieldHalfOutline, alertCircleOutline } from 'ionicons/icons';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
+import { shieldCheckmarkOutline, notificationsOutline, menuOutline, closeOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, ribbonOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, businessOutline, gridOutline, statsChartOutline, settingsOutline, logOutOutline, shieldHalfOutline, alertCircleOutline, timeOutline } from 'ionicons/icons';
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
-  buatLomba, ubahLomba, hapusLomba, rilisPengumuman, terbitkanPengumuman, ambilUrlDokumenAdmin,
+  aturStatusLomba, hapusLomba, rilisPengumuman, terbitkanPengumuman, ambilUrlDokumenAdmin,
   ambilAkunAdmin, ambilStatistikAdmin, ambilDaftarLombaAdmin, ambilPengumumanAdmin, ambilDaftarJuri,
-  ambilRingkasanKriteria, unggahJuknis, urlJuknis, tambahBidangLomba, hapusBidangLomba, ambilProgresPenilaian, umumkanHasil,
+  ambilRingkasanKriteria, urlJuknis, urlDokumenLomba,
   JENJANG_LOMBA, type LombaAdmin, type StatusLomba, type AkunAdmin, type StatistikAdmin,
   type PengumumanAdmin, type JuriAdmin,
 } from '../../services/adminService';
 import { namaBerkas, PesanError } from '../../lib/supabase';
-import { periodePendaftaran } from '../../lib/tanggal';
+import { daftarTahap, tahapSekarang, diarsipkan, tahunLomba, ARSIP_HARI, hariIniWita, tambahHari } from '../../lib/tahapanLomba';
 
-const { buka, bukaNotifikasi, keluar, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, pilihBerkas, info, toast } = useAdminAksi();
+const { buka, bukaNotifikasi, keluar, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, pilihBerkas, toast } = useAdminAksi();
+const ionRouter = useIonRouter();
 
 const drawer = ref(false);
 const query = ref('');
@@ -327,8 +351,6 @@ const lombas = computed(() =>
     const kode = l.jenjang[0] ?? '';
     const level = l.jenjang.length > 1 ? 'Multi-jenjang' : LABEL_JENJANG[kode] ?? 'Semua Jenjang';
     const st = STATUS[l.status] ?? STATUS.draf;
-    const pct = l.kuota ? Math.min(100, Math.round((l.terisi / l.kuota) * 100)) : 0;
-    const bidang = l.bidang.map((b) => b.nama).join(', ');
     return {
       id: l.id,
       data: l,
@@ -337,29 +359,39 @@ const lombas = computed(() =>
       status: st.label,
       statusTone: st.tone,
       title: l.judul,
-      meta: [
-        l.jenjang.map((j) => LABEL_JENJANG[j] ?? j).join(', ') || 'Semua jenjang',
-        `Pendaftaran ${periodePendaftaran(l.mulai, l.batas)}`,
-        bidang ? `Bidang: ${bidang}` : 'Belum ada bidang lomba',
-      ].join(' • '),
-      quota: l.kuota
-        ? { label: 'Kuota Terisi:', value: `${l.terisi} / ${l.kuota} Peserta`, pct, tone: pct >= 90 ? 'sec' : 'pri' }
-        : null,
+      jenjangTeks: [l.kategori, l.jenjang.map((j) => LABEL_JENJANG[j] ?? j).join(', ') || 'Semua jenjang'].filter(Boolean).join(' • '),
+      tahap: daftarTahap(l.jadwal),
+      tahapKini: tahapSekarang(l.jadwal),
+      cari: `${l.judul} ${l.kategori} ${l.bidang.map((b) => b.nama).join(' ')} ${l.juknis ?? ''}`,
       foot: l.juknis
         ? { icon: documentTextOutline, text: namaBerkas(l.juknis), tone: 'file', btn: 'Kelola Lomba' }
-        : { icon: cloudUploadOutline, text: 'Unggah juknis (PDF)', tone: 'file', btn: 'Kelola Lomba' },
+        : { icon: cloudUploadOutline, text: 'Juknis belum diunggah', tone: 'file', btn: 'Kelola Lomba' },
     };
   }),
 );
 type KartuLomba = (typeof lombas.value)[number];
+
+/* Arsip: lomba selesai > ARSIP_HARI hari setelah pengumuman pindah ke tab Arsip (tidak dihapus). */
+const modeLomba = ref<'aktif' | 'arsip'>('aktif');
+const tahunPilih = ref('');
+const arsipKah = (l: KartuLomba) => diarsipkan(l.data.status, l.data.jadwal);
+const jumlahMode = computed(() => {
+  const arsip = lombas.value.filter(arsipKah).length;
+  return { arsip, aktif: lombas.value.length - arsip };
+});
+const tahunArsip = computed(() =>
+  [...new Set(lombas.value.filter(arsipKah).map((l) => tahunLomba(l.data.jadwal)).filter(Boolean))].sort().reverse(),
+);
 
 const lombaTampil = computed(() => {
   const q = query.value.trim().toLowerCase();
   const kode = KODE_JENJANG[active.value];
   return lombas.value.filter(
     (l) =>
+      (modeLomba.value === 'arsip') === arsipKah(l) &&
+      (modeLomba.value !== 'arsip' || !tahunPilih.value || tahunLomba(l.data.jadwal) === tahunPilih.value) &&
       (active.value === jenjang[0] || l.data.jenjang.includes(kode)) &&
-      (!q || `${l.title} ${l.meta} ${l.foot.text}`.toLowerCase().includes(q)),
+      (!q || l.cari.toLowerCase().includes(q)),
   );
 });
 
@@ -408,8 +440,9 @@ const pengumuman = computed(() =>
     id: p.id,
     status: p.status,
     title: p.judul,
-    sub: p.status === 'terbit' ? `Diterbitkan • ${fmtTgl(p.waktu)}` : `Draf • dibuat ${fmtTgl(p.waktu)}`,
-    badge: p.status === 'terbit' ? 'Diterbitkan' : 'Draf',
+    sub: (p.status === 'terbit' ? `Diterbitkan • ${fmtTgl(p.waktu)}` : `Draf • dibuat ${fmtTgl(p.waktu)}`)
+      + (p.tampilSampai ? ` • tampil s.d. ${fmtTgl(p.tampilSampai)}` : ' • tampil tanpa batas'),
+    badge: p.status !== 'terbit' ? 'Draf' : p.tampilSampai && p.tampilSampai < hariIniWita() ? 'Diarsipkan' : 'Diterbitkan',
     icon: p.status === 'terbit' ? megaphoneOutline : createOutline,
     box: p.status === 'terbit' ? 'ann--solid' : 'ann--dashed',
     tone: p.status === 'terbit' ? 'tone-green' : 'tone-amber',
@@ -444,190 +477,46 @@ function keBuatLomba() {
   quickRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-const hariIni = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
-const tambahHari = (n: number) =>
-  new Date(Date.now() + n * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' });
-
-/** Tiga isian tanggal: pendaftaran dibuka, batas pendaftaran, pengumuman (opsional). */
-const inputJadwal = (mulai: string, batas: string, pengumuman: string) => [
-  { name: 'mulai', type: 'date' as const, value: mulai, attributes: { 'aria-label': 'Pendaftaran dibuka' } },
-  { name: 'batas', type: 'date' as const, value: batas, attributes: { 'aria-label': 'Batas pendaftaran' } },
-  { name: 'pengumuman', type: 'date' as const, value: pengumuman, attributes: { 'aria-label': 'Tanggal pengumuman' } },
-];
-
-const PESAN_JADWAL =
-  'Isian tanggal berurutan: (1) pendaftaran dibuka, (2) batas pendaftaran & pengumpulan karya pukul 23.59 WITA, (3) pengumuman hasil (boleh dikosongkan).';
-
-function cekJadwal(v: Record<string, string>): string {
-  if (!v.mulai) return 'Tanggal pendaftaran dibuka wajib diisi.';
-  if (!v.batas) return 'Tanggal batas pendaftaran wajib diisi.';
-  if (v.batas < v.mulai) return 'Batas pendaftaran tidak boleh sebelum tanggal dibuka.';
-  if (v.pengumuman && v.pengumuman < v.batas) return 'Tanggal pengumuman harus sesudah batas pendaftaran.';
-  return '';
-}
-const keTanggal = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' }) : '';
-
-const pisahBidang = (teks: string) =>
-  teks.split(/[,\n;]+/).map((b) => b.trim()).filter(Boolean);
-
-async function buatLombaBaru() {
-  const tingkat = await pilihRadio(
-    'Jenjang Lomba',
-    [
-      { label: 'Semua jenjang (SMA, SMK, SLB)', value: 'semua' },
-      ...JENJANG_LOMBA.map((j) => ({ label: j.label, value: j.kode })),
-    ],
-    'Lanjut',
-  );
-  if (!tingkat) return;
-
-  const d = await formAlert(
-    'Buat Lomba Baru',
-    [
-      { name: 'judul', type: 'text', placeholder: 'Nama lomba, mis. FLS2N Seni Lukis 2026' },
-      { name: 'bidang', type: 'textarea', placeholder: 'Bidang / mata lomba, pisahkan dengan koma. Mis. Tari Kreasi, Vokal Solo' },
-      { name: 'kuota', type: 'number', placeholder: 'Kuota peserta (kosongkan jika tanpa batas)', min: 1 },
-      ...inputJadwal(hariIni(), tambahHari(30), ''),
-    ],
-    'Buat',
-    (v) => {
-      if ((v.judul ?? '').trim().length < 5) return 'Nama lomba minimal 5 karakter.';
-      if (!pisahBidang(v.bidang ?? '').length) return 'Isi minimal satu bidang lomba.';
-      if (v.kuota && !(Number(v.kuota) > 0)) return 'Kuota harus lebih dari 0.';
-      return cekJadwal(v);
-    },
-    PESAN_JADWAL,
-  );
-  if (!d) return;
-
-  const data = {
-    judul: d.judul.trim(),
-    jenjang: tingkat === 'semua' ? JENJANG_LOMBA.map((j) => j.kode) : [tingkat],
-    kuota: d.kuota ? Number(d.kuota) : null,
-    mulai: d.mulai,
-    batas: d.batas,
-    pengumuman: d.pengumuman || null,
-    bidang: pisahBidang(d.bidang),
-  };
-  const r = await jalankan('Membuat lomba...', () => buatLomba(data), 'Lomba baru berhasil dibuat.');
-  if (!r) return;
-  active.value = jenjang[0];
-  await muat();
-
-  const unggah = await konfirmasi('Unggah juknis sekarang?', 'Juknis (PDF) akan tampil di halaman lomba siswa & guru.', 'Pilih Berkas');
-  if (unggah) await pilihJuknis(r.id);
+function buatLombaBaru() {
+  ionRouter.navigate(ADMIN_ROUTES.lombaBaru, 'forward');
 }
 
-async function pilihJuknis(idLomba: number) {
-  const file = await pilihBerkas('application/pdf', 10);
-  if (!file) return;
-  const r = await jalankan('Mengunggah juknis...', () => unggahJuknis(idLomba, file), 'Juknis berhasil diunggah.');
-  if (r) await muat();
+function bukaForm(l: KartuLomba) {
+  ionRouter.navigate(`/admin/lomba/${l.id}`, 'forward');
 }
 
 async function editLomba(l: KartuLomba) {
   const p = await pilihMenu(l.title, [
-    { text: 'Ubah nama, kuota & jadwal', value: 'data' },
+    { text: 'Ubah data lomba (tahapan, bidang, kuota, juknis, poster)', value: 'data' },
     { text: 'Ubah status lomba', value: 'status' },
-    { text: l.data.juknis ? 'Ganti juknis (PDF)' : 'Unggah juknis (PDF)', value: 'juknis' },
-    { text: 'Tambah bidang lomba', value: 'bidang+' },
-    ...(l.data.status !== 'selesai' ? [{ text: 'Umumkan hasil penilaian', value: 'umumkan' }] : []),
-    ...(l.data.bidang.length ? [{ text: 'Hapus bidang lomba', value: 'bidang-', danger: true }] : []),
+    ...(l.data.status !== 'draf' ? [{ text: 'Pantau penilaian juri, hasil & pengumuman', value: 'pantau' }] : []),
   ]);
-  if (p === 'data') ubahDataLomba(l);
+  if (p === 'data') bukaForm(l);
   else if (p === 'status') ubahStatusLomba(l);
-  else if (p === 'juknis') pilihJuknis(l.id);
-  else if (p === 'bidang+') tambahBidang(l);
-  else if (p === 'bidang-') hapusBidang(l);
-  else if (p === 'umumkan') umumkan(l);
+  else if (p === 'pantau') bukaPantau(l);
 }
 
-async function umumkan(l: KartuLomba) {
-  const pr = await jalankan('Memeriksa progres penilaian...', () => ambilProgresPenilaian(l.id));
-  if (!pr) return;
-  if (!pr.hasilDraf) {
-    return info(
-      'Belum Bisa Diumumkan',
-      `${pr.karyaSelesai} dari ${pr.karyaValid} karya valid sudah memiliki nilai akhir. Nilai akhir muncul setelah semua juri di bidangnya mengunci nilai.`,
-    );
-  }
-  const belum = pr.karyaValid - pr.karyaSelesai;
-  const ok = await konfirmasi(
-    'Umumkan hasil lomba?',
-    `${pr.hasilDraf} hasil akan tampil ke siswa & guru, dan status lomba menjadi "Selesai".` +
-      (belum > 0 ? ` Perhatian: ${belum} karya valid belum selesai dinilai semua juri.` : ''),
-    'Umumkan',
-    belum > 0,
-  );
-  if (!ok) return;
-  const r = await jalankan('Mengumumkan hasil...', () => umumkanHasil(l.id));
-  if (!r) return;
-  toast(`${r.jumlah} hasil lomba diumumkan.`, 'success');
-  await muat();
+function bukaPantau(l: KartuLomba) {
+  ionRouter.navigate(`/admin/penilaian/${l.id}`, 'forward');
 }
 
-async function ubahDataLomba(l: KartuLomba) {
-  const d = await formAlert(
-    'Ubah Lomba',
-    [
-      { name: 'judul', type: 'text', placeholder: 'Nama lomba', value: l.data.judul },
-      { name: 'kuota', type: 'number', placeholder: 'Kuota (kosongkan jika tanpa batas)', value: l.data.kuota ?? '', min: 1 },
-      ...inputJadwal(l.data.mulai ?? '', keTanggal(l.data.batas), keTanggal(l.data.pengumuman)),
-    ],
-    'Simpan',
-    (v) => {
-      if ((v.judul ?? '').trim().length < 5) return 'Nama lomba minimal 5 karakter.';
-      if (v.kuota && Number(v.kuota) < l.data.terisi) return `Kuota tidak boleh kurang dari yang sudah terisi (${l.data.terisi}).`;
-      return cekJadwal(v);
-    },
-    PESAN_JADWAL,
-  );
-  if (!d) return;
-  const data = {
-    judul: d.judul.trim(),
-    kuota: d.kuota ? Number(d.kuota) : null,
-    mulai: d.mulai,
-    batas: d.batas,
-    pengumuman: d.pengumuman || null,
-  };
-  const r = await jalankan('Menyimpan perubahan...', () => ubahLomba(l.id, data), 'Data lomba diperbarui.');
-  if (r) await muat();
-}
+const KET_STATUS: Record<StatusLomba, string> = {
+  draf: ' (belum terlihat sekolah & siswa)',
+  dibuka: ' (pendaftaran & unggah karya)',
+  ditutup: ' (juri menilai)',
+  selesai: ' (hasil diumumkan)',
+};
 
 async function ubahStatusLomba(l: KartuLomba) {
   const st = await pilihRadio(
     'Status Lomba',
     (Object.keys(STATUS) as StatusLomba[])
       .sort((a, b) => (a === l.data.status ? -1 : b === l.data.status ? 1 : 0))
-      .map((k) => ({ label: STATUS[k].label + (k === 'dibuka' ? ' (siswa bisa mendaftar)' : ''), value: k })),
+      .map((k) => ({ label: STATUS[k].label + KET_STATUS[k], value: k })),
     'Simpan',
   );
   if (!st || st === l.data.status) return;
-  const r = await jalankan('Menyimpan status...', () => ubahLomba(l.id, { status: st as StatusLomba }), 'Status lomba diperbarui.');
-  if (r) await muat();
-}
-
-async function tambahBidang(l: KartuLomba) {
-  const d = await formAlert(
-    'Tambah Bidang Lomba',
-    [{ name: 'nama', type: 'text', placeholder: 'Nama bidang, mis. Tari Kreasi' }],
-    'Tambah',
-    (v) => ((v.nama ?? '').trim().length < 3 ? 'Nama bidang minimal 3 karakter.' : ''),
-  );
-  if (!d) return;
-  const r = await jalankan('Menambah bidang...', () => tambahBidangLomba(l.id, d.nama), 'Bidang lomba ditambahkan.');
-  if (r) await muat();
-}
-
-async function hapusBidang(l: KartuLomba) {
-  const id = await pilihRadio(
-    'Hapus Bidang',
-    l.data.bidang.map((b) => ({ label: `${b.nama} (${b.peserta} peserta)`, value: String(b.id) })),
-    'Hapus',
-  );
-  if (!id) return;
-  const r = await jalankan('Menghapus bidang...', () => hapusBidangLomba(Number(id)), 'Bidang lomba dihapus.');
+  const r = await jalankan('Menyimpan status...', () => aturStatusLomba(l.id, st as StatusLomba), 'Status lomba diperbarui.');
   if (r) await muat();
 }
 
@@ -644,18 +533,12 @@ async function hapus(l: KartuLomba) {
 }
 
 function aksiFoot(l: KartuLomba) {
-  editLomba(l);
-}
-
-function kelolaKuota(l: KartuLomba) {
-  const rincian = l.data.bidang.map((b) => `${b.nama}: ${b.peserta}`).join(', ') || 'belum ada bidang';
-  const kuota = l.data.kuota ? ` dari kuota ${l.data.kuota}` : ' (tanpa batas kuota)';
-  info('Peserta per Bidang', `${l.title}. Total ${l.data.terisi} peserta${kuota}. ${rincian}.`);
+  bukaForm(l);
 }
 
 function bukaFileLomba(l: KartuLomba) {
   if (l.data.juknis) bukaUrl(urlJuknis(l.data.juknis));
-  else pilihJuknis(l.id);
+  else bukaForm(l);
 }
 
 async function bukaDok(jenis: string, pesan: string) {
@@ -672,14 +555,17 @@ async function rilis() {
       { name: 'judul', type: 'text', placeholder: 'Judul pengumuman' },
       { name: 'ringkasan', type: 'textarea', placeholder: 'Isi pengumuman' },
       { name: 'tautan', type: 'url', placeholder: 'Tautan rapat daring (opsional, https://...)' },
+      { name: 'sampai', type: 'date', value: tambahHari(hariIniWita(), 30), min: hariIniWita() },
     ],
     'Lanjut',
     (v) => {
       if ((v.judul ?? '').trim().length < 5) return 'Judul minimal 5 karakter.';
       const t = (v.tautan ?? '').trim();
       if (t && !/^https?:\/\/\S+$/i.test(t)) return 'Tautan rapat harus diawali https://';
+      if (v.sampai && v.sampai < hariIniWita()) return 'Tanggal tampil tidak boleh sebelum hari ini.';
       return '';
     },
+    'Kolom tanggal = tampil sampai (default 30 hari). Setelah itu pengumuman otomatis masuk arsip, tetap bisa dibuka. Kosongkan bila tanpa batas. Email juga dikirim ke sekolah yang emailnya terdaftar.',
   );
   if (!d) return;
 
@@ -705,7 +591,7 @@ async function rilis() {
     cara === 'terbit' ? 'Menerbitkan pengumuman...' : 'Menyimpan draf...',
     () => rilisPengumuman({
       judul: d.judul.trim(), ringkasan: (d.ringkasan ?? '').trim(), draf: cara === 'draf',
-      tautanRapat: d.tautan ?? '', lampiran,
+      tautanRapat: d.tautan ?? '', lampiran, tampilSampai: d.sampai ?? '',
     }),
     cara === 'terbit' ? 'Pengumuman berhasil diterbitkan.' : 'Draf pengumuman disimpan.',
   );
@@ -1933,4 +1819,38 @@ h1, h2, h3, p {
 .more { min-height: 32px; padding: 6px 12px; }
 .mini { min-width: 34px; min-height: 34px; align-items: center; justify-content: center; }
 .assign { min-height: 32px; }
+/* Verifikasi: rincian terpisah per baris */
+.create--verif { align-items: flex-start; }
+.create--verif .create__left { flex: 1; align-items: flex-start; }
+.create--verif .create__left > div:last-child { flex: 1; }
+.verif-list { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.verif-list li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 16px; color: #5c3a00; }
+.verif-list b { font-weight: 800; color: #3d2600; }
+
+/* Kartu lomba: informasi terstruktur */
+.lomba-info { display: flex; align-items: center; gap: 12px; }
+.lomba-info__poster { width: 52px; height: 68px; flex: none; border-radius: 10px; object-fit: cover; border: 1px solid #e0e3e5; }
+.tahap-kini { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #e6f7ee; font-size: 12px; font-weight: 700; color: #047857; }
+.tahap-kini--kosong { background: #f2f4f6; color: #64748b; }
+.tahap-kini ion-icon { font-size: 16px; }
+.jadwal-mini { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; border: 1px solid #eceef0; border-radius: 10px; overflow: hidden; }
+.jadwal-mini li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; font-size: 12px; color: #434652; }
+.jadwal-mini li + li { border-top: 1px solid #eceef0; }
+.jadwal-mini li b { font-weight: 600; text-align: right; color: #191c1e; }
+.jadwal-mini--berjalan { background: #f3fbf7; }
+.jadwal-mini--berjalan span, .jadwal-mini--berjalan b { color: #047857 !important; font-weight: 800; }
+.jadwal-mini--selesai { color: #9aa0ad !important; }
+.jadwal-mini--selesai b { color: #9aa0ad !important; }
+.jadwal-mini--kosong b { color: #b42318 !important; font-weight: 600; }
+.bidang-chip { display: flex; flex-wrap: wrap; gap: 6px; }
+.bidang-chip span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #eef3fd; font-size: 11px; font-weight: 600; color: #003178; }
+.bidang-chip small { padding: 0 6px; border-radius: 999px; background: #fff; font-size: 10px; font-weight: 800; }
+.bidang-chip--kosong { background: #fdecec !important; color: #b42318 !important; }
+.pantau { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: 1px solid #c9d6f2 !important; border-radius: 12px; background: #eef3fd !important; font-size: 12px; font-weight: 700; color: #003178; }
+.pantau ion-icon:last-child { margin-left: auto; }
+/* Arsip lomba */
+.arsip-tab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.arsip-tab button { padding: 7px 12px; border: 1px solid #c3c6d4; border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; color: #434652; }
+.arsip-tab button.on { border-color: #003178; background: #003178; color: #fff; }
+.arsip-tab select { padding: 6px 10px; border: 1px solid #c3c6d4; border-radius: 10px; background: #fff; font: inherit; font-size: 12px; color: #003178; }
 </style>

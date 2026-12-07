@@ -103,13 +103,13 @@
 import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, personCircleOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline } from 'ionicons/icons';
+import { shieldCheckmarkOutline, notificationsOutline, personCircleOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline, hourglassOutline, closeCircleOutline } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi } from '../../composables/useAdminAksi';
 import {
   tambahJuri, ubahJuri, aturStatusJuri, kirimUlangPakta, tugaskanJuri, hapusPenugasan, ambilUrlDokumenAdmin,
-  ambilDaftarJuri, ambilBidangUntukPenugasan, type JuriAdmin, type KategoriJuri,
+  ambilDaftarJuri, ambilBidangUntukPenugasan, LABEL_PENUGASAN, type JuriAdmin, type KategoriJuri,
 } from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
 
@@ -160,9 +160,16 @@ const juri = computed(() =>
     const chips: { label: string; tone: string; icon: string }[] = [];
     if (!aktif) chips.push({ label: 'Nonaktif', tone: 'gray', icon: banOutline });
     else if (!j.paktaDisetujui) chips.push({ label: 'Menunggu Aktivasi & Pakta', tone: 'amber', icon: removeCircleOutline });
-    else if (j.tugas.length) chips.push({ label: 'Aktif Menilai', tone: 'green', icon: checkmarkCircleOutline });
+    else if (j.tugas.some((t) => t.status === 'diterima')) chips.push({ label: 'Aktif Menilai', tone: 'green', icon: checkmarkCircleOutline });
+    else if (j.tugas.some((t) => t.status === 'menunggu')) chips.push({ label: 'Menunggu Jawaban Juri', tone: 'amber', icon: hourglassOutline });
     else chips.push({ label: 'Siap Tugas (Cadangan)', tone: 'blue', icon: shieldOutline });
-    for (const t of j.tugas) chips.push({ label: t.label, tone: 'blue', icon: ribbonOutline });
+    for (const t of j.tugas) {
+      chips.push({
+        label: `${t.label} • ${LABEL_PENUGASAN[t.status]}`,
+        tone: t.status === 'diterima' ? 'blue' : t.status === 'menunggu' ? 'amber' : 'red',
+        icon: t.status === 'diterima' ? ribbonOutline : t.status === 'menunggu' ? hourglassOutline : closeCircleOutline,
+      });
+    }
     if (j.bidangKeahlian) chips.push({ label: j.bidangKeahlian, tone: 'gray', icon: documentTextOutline });
     return {
       id: j.id,
@@ -287,10 +294,16 @@ async function kirimUlang(j: KartuJuri) {
 
 async function detailTugas(j: KartuJuri) {
   const p = await pilihMenu(`Penugasan ${j.name}`, [
-    { text: 'Tugaskan ke bidang lomba', value: 'tambah' },
-    ...(j.data.tugas.length ? [{ text: 'Cabut penugasan', value: 'cabut', danger: true }] : []),
+    { text: 'Kirim permintaan menilai bidang lomba', value: 'tambah' },
+    ...(j.data.tugas.some((t) => t.status === 'ditolak') ? [{ text: 'Lihat alasan penolakan', value: 'alasan' }] : []),
+    ...(j.data.tugas.length ? [{ text: 'Batalkan permintaan / cabut penugasan', value: 'cabut', danger: true }] : []),
   ]);
-  if (p === 'tambah') tambahTugas(j);
+  if (p === 'alasan') {
+    info(
+      'Alasan Penolakan',
+      j.data.tugas.filter((t) => t.status === 'ditolak').map((t) => `${t.label}: "${t.alasan || 'tanpa alasan'}"`).join(' • '),
+    );
+  } else if (p === 'tambah') tambahTugas(j);
   else if (p === 'cabut') cabutTugas(j);
 }
 
@@ -298,20 +311,25 @@ async function tambahTugas(j: KartuJuri) {
   if (j.data.status !== 'aktif') return toast('Aktifkan juri terlebih dahulu.', 'danger');
   const semua = await jalankan('Memuat bidang lomba...', ambilBidangUntukPenugasan);
   if (!semua) return;
-  const sudah = new Set(j.data.tugas.map((t) => t.idBidang));
+  // Bidang yang pernah ditolak boleh dimintakan ulang.
+  const sudah = new Set(j.data.tugas.filter((t) => t.status !== 'ditolak').map((t) => t.idBidang));
   const opsi = semua.filter((b) => !sudah.has(b.id)).map((b) => ({ label: b.label, value: String(b.id) }));
   if (!opsi.length) return info('Penugasan', 'Tidak ada bidang lomba lain yang bisa ditugaskan. Buat lomba & bidangnya di Dashboard.');
-  const id = await pilihRadio(`Tugaskan ${j.name}`, opsi, 'Tugaskan');
+  const id = await pilihRadio(`Minta ${j.name} menilai`, opsi, 'Kirim Permintaan');
   if (!id) return;
   const label = opsi.find((o) => o.value === id)?.label ?? 'bidang lomba';
-  const r = await jalankan('Menyimpan penugasan...', () => tugaskanJuri(j.id, Number(id)), `${j.name} ditugaskan ke ${label}.`);
+  const r = await jalankan(
+    'Mengirim permintaan...',
+    () => tugaskanJuri(j.id, Number(id)),
+    `Permintaan dikirim. ${j.name} perlu menyatakan bersedia untuk ${label}.`,
+  );
   if (r) await muat();
 }
 
 async function cabutTugas(j: KartuJuri) {
   const id = await pilihRadio(
     'Cabut Penugasan',
-    j.data.tugas.map((t) => ({ label: t.label, value: String(t.id) })),
+    j.data.tugas.map((t) => ({ label: `${t.label} (${LABEL_PENUGASAN[t.status]})`, value: String(t.id) })),
     'Cabut',
   );
   if (!id) return;
@@ -958,4 +976,5 @@ async function menuJuri(j: KartuJuri) {
 
 /* === Perbaikan ukuran tombol (otomatis) === */
 .card__detail { flex: none; white-space: nowrap; }
+.chip--red { border-color: #f1b4b4; background: #fdecec; color: #b42318; }
 </style>

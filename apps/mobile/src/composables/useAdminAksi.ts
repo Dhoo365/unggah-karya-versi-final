@@ -7,11 +7,12 @@ import { keluarAdmin } from '../services/adminService';
  * Halaman yang belum dibuat tetap aman: tombolnya menampilkan pesan "belum tersedia".
  */
 export const ADMIN_ROUTES = {
-  login: '/adminlogin',
+  login: '/masuk', // halaman Masuk tunggal untuk semua peran
   portal: '/pilihlogin', // pilih peran untuk masuk
   dashboard: '/beranda',
   verifikasi: '/adminverifikasi',
   lomba: '/admin/lomba',
+  lombaBaru: '/admin/lomba/baru',
   juri: '/juri',
   kriteria: '/kriteria',
   peserta: '/peserta',

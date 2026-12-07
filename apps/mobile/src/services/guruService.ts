@@ -10,6 +10,8 @@ import {
   supabase, pastikan, PesanError, panggilFungsi, pasangSesi, gantiSandiAkun, unggahBerkas, urlBerkas, namaBerkas, keDaftar,
 } from '../lib/supabase';
 import { urlDokumenResmi } from '../lib/dokumenResmi';
+import { keJenisKarya, keJenisPeserta, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
+import { jadwalDariBaris, KOLOM_JADWAL, hariIniWita, type JadwalLomba } from '../lib/tahapanLomba';
 
 
 /* ---------- Tipe data ---------- */
@@ -54,12 +56,20 @@ function pesanRpc(error: { message: string } | null, peta: Record<string, string
 }
 
 const PESAN_UMUM: Record<string, string> = {
+  'Jenjang tidak sesuai': 'Lomba ini tidak dibuka untuk jenjang sekolah siswa.',
+  'Kuota lomba sudah penuh': 'Kuota peserta lomba ini sudah penuh.',
+  'Berkas karya wajib diunggah': 'Berkas karya wajib diunggah untuk lomba ini.',
+  'Format berkas tidak sesuai': 'Format berkas karya tidak sesuai dengan ketentuan lomba.',
+  'Tautan video wajib diisi': 'Tautan video karya wajib diisi (https://).',
   'Akun guru belum aktif': 'Akun guru Anda belum disetujui admin.',
   'Siswa tidak ditemukan': 'Siswa tidak ditemukan di sekolah Anda.',
   'Siswa tidak aktif': 'Siswa belum aktif (akun belum diverifikasi atau status bukan Aktif).',
   'Lomba tidak sedang dibuka': 'Pendaftaran lomba ini tidak sedang dibuka.',
   'Pendaftaran belum dibuka': 'Pendaftaran lomba ini belum dibuka sesuai jadwal.',
   'Batas pengumpulan sudah lewat': 'Batas pengumpulan karya sudah lewat.',
+  'Pendaftaran sudah ditutup': 'Periode pendaftaran lomba ini sudah ditutup.',
+  'Unggah karya belum dibuka': 'Periode unggah karya belum dibuka.',
+  'Kuota total lomba sudah penuh': 'Kuota total peserta lomba ini sudah penuh.',
   'Karya untuk lomba ini sudah dikirim': 'Siswa ini sudah memiliki karya pada lomba tersebut.',
   'Siswa sudah terdaftar': 'Siswa sudah terdaftar pada lomba ini.',
   'Catatan wajib diisi': 'Catatan wajib diisi (minimal 5 karakter) untuk audit.',
@@ -195,6 +205,9 @@ export interface BidangDibuka {
   lomba: string;
   bidang: string;
   batas: string | null;
+  jenisKarya: JenisKarya[];
+  jenisPeserta: JenisPeserta;
+  jenjang: string[];
 }
 
 /** Semua bidang lomba yang sedang dibuka, untuk dipilih saat mengunggah karya. */
@@ -202,7 +215,7 @@ export async function ambilBidangDibuka(): Promise<BidangDibuka[]> {
   const data = pastikan(
     await supabase
       .from('Lomba')
-      .select('id, nama_lomba, batas_pengumpulan, Bidang_Lomba(id, nama_bidang)')
+      .select('id, nama_lomba, jenjang, batas_pengumpulan, Bidang_Lomba(id, nama_bidang, jenis_karya, jenis_peserta)')
       .eq('status', 'dibuka')
       .order('batas_pengumpulan', { ascending: true }),
     'Gagal memuat daftar lomba.',
@@ -212,6 +225,7 @@ export async function ambilBidangDibuka(): Promise<BidangDibuka[]> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (l.Bidang_Lomba ?? []).map((b: any) => ({
       idBidang: b.id, idLomba: l.id, lomba: l.nama_lomba, bidang: b.nama_bidang ?? '', batas: l.batas_pengumpulan,
+      jenisKarya: keJenisKarya(b.jenis_karya), jenisPeserta: keJenisPeserta(b.jenis_peserta), jenjang: l.jenjang ?? [],
     })),
   );
 }
@@ -379,15 +393,21 @@ export interface LombaGuru {
   adaJuknis: boolean;
   bidang: { id: number; nama: string }[];
   terdaftar: string[]; // NISN siswa sekolah ini yang sudah terdaftar
+  jadwal: JadwalLomba;
 }
 
-/** Lomba dibuka & segera (draf) beserta siswa sekolah guru yang sudah terdaftar. */
+/**
+ * Katalog guru = lomba yang sudah dipublikasikan admin dan pendaftarannya belum ditutup.
+ *   'dibuka' : pendaftaran sedang berjalan • 'segera' : sudah dipublikasikan, pendaftaran belum mulai.
+ * Lomba draf tidak ditampilkan (belum final).
+ */
 export async function ambilLombaGuru(): Promise<LombaGuru[]> {
+  const hariIni = hariIniWita();
   const [lomba, ikut] = await Promise.all([
     supabase
       .from('Lomba')
-      .select('id, nama_lomba, deskripsi, kategori, jenjang, kuota, status, batas_pengumpulan, tanggal_mulai, lokasi_juknis, Bidang_Lomba(id, nama_bidang)')
-      .in('status', ['dibuka', 'draf'])
+      .select(`id, nama_lomba, deskripsi, kategori, jenjang, kuota, status, lokasi_juknis, Bidang_Lomba(id, nama_bidang), ${KOLOM_JADWAL}`)
+      .eq('status', 'dibuka')
       .order('batas_pengumpulan', { ascending: true }),
     supabase.from('Keikutsertaan').select('Siswa!inner(nisn), Bidang_Lomba!inner(id_lomba)'),
   ]);
@@ -400,16 +420,20 @@ export async function ambilLombaGuru(): Promise<LombaGuru[]> {
     if (!terdaftar.has(id)) terdaftar.set(id, new Set());
     terdaftar.get(id)!.add(k.Siswa.nisn);
   }
-  return daftar.map((l) => ({
+  return daftar
+    .map((l) => ({ l, jadwal: jadwalDariBaris(l) }))
+    .filter(({ jadwal }) => !jadwal.batasDaftar || jadwal.batasDaftar >= hariIni)
+    .map(({ l, jadwal }) => ({
     id: l.id,
-    status: l.status === 'dibuka' ? 'dibuka' : 'segera',
+    status: (jadwal.mulaiDaftar && jadwal.mulaiDaftar > hariIni ? 'segera' : 'dibuka') as LombaGuru['status'],
+    jadwal,
     judul: l.nama_lomba,
     deskripsi: l.deskripsi ?? '',
     kategori: l.kategori ?? '',
     jenjang: l.jenjang ?? [],
     kuota: l.kuota ?? '',
-    batas: l.batas_pengumpulan,
-    mulai: l.tanggal_mulai ?? null,
+    batas: jadwal.batasDaftar || null,
+    mulai: jadwal.mulaiDaftar || null,
     adaJuknis: !!l.lokasi_juknis,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     bidang: (l.Bidang_Lomba ?? []).map((b: any) => ({ id: b.id, nama: b.nama_bidang ?? '' })),
@@ -722,7 +746,7 @@ export interface DataKaryaLengkap {
   judul: string;
   deskripsi: string;
   tautan?: string;
-  berkasUtama: File;
+  berkasUtama: File | null;
   suratOrisinalitas: File;
   suratRekomendasi: File;
 }
@@ -730,15 +754,15 @@ export interface DataKaryaLengkap {
 export async function kirimKaryaLengkap(data: DataKaryaLengkap) {
   const idSiswa = await idSiswaDariNisn(data.nisn);
   const folder = `karya/${data.idBidang}`;
-  const utama = await unggahBerkas(folder, data.berkasUtama);
+  const utama = data.berkasUtama ? await unggahBerkas(folder, data.berkasUtama) : null;
   const pendukung = [
     { nama: 'Surat Orisinalitas', path: await unggahBerkas(folder, data.suratOrisinalitas), ukuran: data.suratOrisinalitas.size },
     { nama: 'Surat Rekomendasi', path: await unggahBerkas(folder, data.suratRekomendasi), ukuran: data.suratRekomendasi.size },
   ];
   const { data: id, error } = await supabase.rpc('kirim_karya_guru', {
     p_id_siswa: idSiswa, p_id_bidang: data.idBidang, p_judul: data.judul, p_deskripsi: data.deskripsi,
-    p_tautan: data.tautan ?? '', p_lokasi_berkas: utama, p_jenis_berkas: data.berkasUtama.type,
-    p_ukuran: data.berkasUtama.size, p_berkas: pendukung,
+    p_tautan: data.tautan ?? '', p_lokasi_berkas: utama, p_jenis_berkas: data.berkasUtama?.type ?? null,
+    p_ukuran: data.berkasUtama?.size ?? null, p_berkas: pendukung,
   });
   if (error) pesanRpc(error, PESAN_UMUM, 'Gagal mengirim karya.');
   return { ok: true, id: Number(id) };
@@ -896,6 +920,8 @@ export interface PengumumanGuru {
   lampiran: string | null; // URL publik PDF lampiran
   namaLampiran: string;
   tautanRapat: string | null;
+  /** YYYY-MM-DD; lewat dari tanggal ini → arsip. '' = tanpa batas. */
+  tampilSampai: string;
 }
 
 /** Pengumuman berstatus terbit, terbaru dulu (RLS: hanya yang terbit yang terbaca). */
@@ -903,10 +929,10 @@ export async function ambilPengumumanGuru(): Promise<PengumumanGuru[]> {
   const data = pastikan(
     await supabase
       .from('Pengumuman')
-      .select('id, judul, ringkasan, isi, lokasi_lampiran, tautan_rapat, dibuat_pada, diterbitkan_pada')
+      .select('*') // termasuk tampil_sampai (migrasi 21) bila sudah ada
       .eq('status', 'terbit')
       .order('diterbitkan_pada', { ascending: false, nullsFirst: false })
-      .limit(50),
+      .limit(200),
     'Gagal memuat pengumuman.',
   );
   return (data ?? []).map((p) => ({
@@ -919,5 +945,6 @@ export async function ambilPengumumanGuru(): Promise<PengumumanGuru[]> {
       : null,
     namaLampiran: namaBerkas(p.lokasi_lampiran),
     tautanRapat: p.tautan_rapat,
+    tampilSampai: p.tampil_sampai ?? '',
   }));
 }

@@ -94,6 +94,21 @@ const routes = [
     component: PilihLoginPage
   },
   {
+    path: '/masuk',
+    name: 'Masuk',
+    component: () => import('../views/MasukPage.vue')
+  },
+  {
+    path: '/admin/laporan',
+    name: 'AdminLaporan',
+    component: () => import('../views/LaporanPrestasi.vue')
+  },
+  {
+    path: '/laporan',
+    name: 'LaporanPimpinan',
+    component: () => import('../views/LaporanPrestasi.vue')
+  },
+  {
     path: '/pilihakun',
     name: 'PilihAkunPage',
     component: PilihAkunPage
@@ -120,8 +135,18 @@ const routes = [
     name: 'Beranda', 
     component: AdminBeranda 
   },
-  { 
-    path: '/peserta', 
+  {
+    path: '/admin/penilaian/:id',
+    name: 'AdminPenilaian',
+    component: () => import('../views/admin/AdminPenilaian.vue')
+  },
+  {
+    path: '/admin/lomba/:id',
+    name: 'AdminFormLomba',
+    component: () => import('../views/admin/AdminFormLomba.vue')
+  },
+  {
+    path: '/peserta',
     name: 'Peserta', 
     component: AdminPeserta 
   },

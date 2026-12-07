@@ -40,7 +40,7 @@ export const GURU_ROUTES = {
   statusMenunggu: '/gurustatusakun',
   statusPerbaikan: '/gurustatusperbaikan',
   statusDitolak: '/guruditolak',
-  login: '/loginguru',
+  login: '/masuk', // halaman Masuk tunggal untuk semua peran
 };
 
 type Warna = 'success' | 'danger' | 'warning' | 'medium' | 'primary';
@@ -163,6 +163,24 @@ export function useGuruAksi() {
     await a.present();
     await a.onDidDismiss();
     return hasil as string | null;
+  }
+
+  /** Pilih beberapa opsi sekaligus (checkbox). Mengembalikan null bila dibatalkan. */
+  async function pilihCentang(header: string, opsi: { label: string; value: string; checked?: boolean }[], ok = 'Simpan') {
+    let hasil: string[] | null = null;
+    const a = await alertController.create({
+      header,
+      cssClass: ['sk-alert', 'sk-alert--pilih'],
+      ...ANIMASI_KARTU,
+      inputs: opsi.map((o) => ({ type: 'checkbox', label: o.label, value: o.value, checked: !!o.checked })),
+      buttons: [
+        { text: 'Batal', role: 'cancel' },
+        { text: ok, handler: (v: string[]) => { hasil = v; } },
+      ],
+    });
+    await a.present();
+    await a.onDidDismiss();
+    return hasil as string[] | null;
   }
 
   /** Menu pilihan dari bawah layar. */
@@ -369,7 +387,7 @@ export function useGuruAksi() {
 
   return {
     toast, konfirmasi, info, formAlert, pilihRadio, pilihMenu, jalankan, rayakan,
-    buka, adaRute, kembali, bukaUrl, pilihBerkas, bagikan,
+    buka, adaRute, pilihCentang, kembali, bukaUrl, pilihBerkas, bagikan,
     bukaMenuGuru, bukaNotifikasi, bukaBantuan, keluar, uploadKaryaBaru,
   };
 }

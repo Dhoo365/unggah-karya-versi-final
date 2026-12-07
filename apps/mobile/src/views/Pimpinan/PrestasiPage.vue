@@ -33,6 +33,13 @@
             </button>
           </div>
 
+          <!-- Laporan prestasi otomatis (grafik sekolah berprestasi, juara per sekolah, tren peserta) -->
+          <button type="button" class="lap-link" @click="buka(PIMPINAN_ROUTES.laporan, 'Laporan prestasi')">
+            <ion-icon :icon="statsChartOutline" />
+            <span><b>Laporan &amp; Grafik Prestasi</b><small>Sekolah berprestasi, juara per sekolah, tren peserta per tahun</small></span>
+            <ion-icon :icon="chevronForwardOutline" />
+          </button>
+
           <!-- Otorisasi SK -->
           <section class="auth" :class="{ 'auth--done': kurasi.rekom > 0 && kurasi.final === kurasi.rekom }">
             <div class="auth__top">
@@ -174,16 +181,17 @@ import {
   flaskOutline,
   closeCircleOutline,
   lockClosedOutline,
+  statsChartOutline,
 } from 'ionicons/icons';
 
 import PimpinanTabbar from './PimpinanTabbar.vue';
-import { usePimpinanAksi } from '../../composables/usePimpinanAksi';
+import { usePimpinanAksi, PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
 import {
   ambilDasbor, ambilTalentaPimpinan, buatCsv, unduhBerkas, inisialNama, type Dasbor, type TalentaPimpinan,
 } from '../../services/pimpinanService';
 import { PesanError } from '../../lib/supabase';
 
-const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, pilihMenu, info, toast, inisialAkun } = usePimpinanAksi();
+const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, pilihMenu, info, toast, inisialAkun, buka } = usePimpinanAksi();
 
 const dasbor = ref<Dasbor | null>(null);
 const talenta = ref<TalentaPimpinan[]>([]);
@@ -1113,4 +1121,9 @@ function ekspor() {
 
 /* === Perbaikan ukuran tombol (otomatis) === */
 .auth__btn { white-space: nowrap; font-size: 13.5px; }
+.lap-link { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0; padding: 14px; border: 1px solid #d6e3ff; border-radius: 16px; background: #f3f7ff; text-align: left; color: #003178; }
+.lap-link > ion-icon:first-child { flex: none; font-size: 24px; }
+.lap-link span { display: flex; flex: 1; flex-direction: column; }
+.lap-link b { font-size: 14px; }
+.lap-link small { font-size: 12px; color: #434652; }
 </style>

@@ -27,6 +27,28 @@
             </div>
           </section>
 
+          <!-- Permintaan menjadi juri (harus dijawab lewat sistem) -->
+          <section v-if="permintaan.length" class="minta">
+            <div class="section-head">
+              <h2 class="section-head__title">Permintaan Menjadi Juri</h2>
+              <span class="section-head__note section-head__note--orange">{{ permintaan.length }} menunggu jawaban</span>
+            </div>
+            <article v-for="p in permintaan" :key="p.idPenugasan" class="minta__kartu">
+              <span class="minta__lomba"><ion-icon :icon="mailOpenOutline" /> {{ p.lomba }}</span>
+              <h3 class="minta__bidang">{{ p.bidang }}</h3>
+              <p v-if="p.deskripsiBidang" class="minta__desc">{{ p.deskripsiBidang }}</p>
+              <ul class="minta__fakta">
+                <li><ion-icon :icon="calendarOutline" /> Penjurian: <b>{{ rentangPenjurian(p) }}</b></li>
+                <li v-if="p.jenjang.length"><ion-icon :icon="schoolOutline" /> Jenjang {{ p.jenjang.join(' / ') }}</li>
+                <li v-if="p.diminta"><ion-icon :icon="timeOutline" /> Diminta {{ fmtTanggal(p.diminta) }}</li>
+              </ul>
+              <div class="minta__aksi">
+                <button type="button" class="minta__btn minta__btn--tolak" @click="jawab(p, false)"><ion-icon :icon="closeCircleOutline" /> Tidak Bersedia</button>
+                <button type="button" class="minta__btn minta__btn--terima" @click="jawab(p, true)"><ion-icon :icon="checkmarkCircleOutline" /> Bersedia</button>
+              </div>
+            </article>
+          </section>
+
           <!-- Peringatan batas waktu -->
           <section v-if="tenggat" class="deadline" role="button" @click="bukaJadwal">
             <div class="deadline__icon"><ion-icon :icon="alarmOutline" /></div>
@@ -76,7 +98,9 @@
             </div>
           </section>
 
-          <p v-if="!lombas.length" class="kosong">Belum ada lomba yang ditugaskan kepada Anda. Hubungi admin SIKARYA.</p>
+          <p v-if="!lombas.length" class="kosong">
+            {{ permintaan.length ? 'Jawab permintaan di atas untuk mulai menilai.' : 'Belum ada lomba yang ditugaskan kepada Anda. Hubungi admin SIKARYA.' }}
+          </p>
           <article v-for="l in tampil" :key="l.title" class="lomba">
             <div class="lomba__top">
               <span class="lomba__tag" :class="'lomba__tag--' + l.tone"><ion-icon :icon="l.tagIcon" /> {{ l.tag }}</span>
@@ -85,6 +109,7 @@
 
             <h3 class="lomba__title">{{ l.title }}</h3>
             <p class="lomba__line lomba__line--blue"><ion-icon :icon="l.lineIcon" /> {{ l.line }}</p>
+            <p class="lomba__line"><ion-icon :icon="calendarOutline" /> Penjurian: {{ l.penjurian }}</p>
             <p class="lomba__line" :class="{ 'lomba__line--link': l.docJenis }" @click="l.docJenis && bukaDokumen(l.docJenis)">
               <ion-icon :icon="documentTextOutline" /> {{ l.doc }}
             </p>
@@ -151,15 +176,19 @@ import {
   listOutline,
   megaphoneOutline,
   flaskOutline,
+  mailOpenOutline,
+  calendarOutline,
+  closeCircleOutline,
 } from 'ionicons/icons';
 
 import JuriTabbar from './JuriTabbar.vue';
 import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
-import { ambilAkunJuri, ambilAntrean, ambilTugasJuri, inisialJuri, type KaryaJuri } from '../../services/juriService';
+import { ambilAkunJuri, ambilAntrean, ambilTugasJuri, tanggapiPenugasan, inisialJuri, type KaryaJuri } from '../../services/juriService';
+import { fmtTanggal } from '../../lib/tanggal';
 import { PesanError } from '../../lib/supabase';
 
 const ionRouter = useIonRouter();
-const { bukaNotifikasi, bukaJadwal, bukaDokumen, buka, toast, pastikanPakta } = useJuriAksi();
+const { bukaNotifikasi, bukaJadwal, bukaDokumen, buka, toast, pastikanPakta, konfirmasi, formAlert, jalankan } = useJuriAksi();
 
 const juri = reactive({
   name: '',
@@ -205,6 +234,46 @@ async function muat() {
 
 onIonViewWillEnter(muat);
 
+/* ---------- Permintaan menjadi juri ---------- */
+
+const permintaan = computed(() => tugas.value.filter((t) => t.kesediaan === 'menunggu' && t.status !== 'selesai'));
+/** Hanya penugasan yang sudah disetujui juri yang menjadi tugas menilai. */
+const tugasAktif = computed(() => tugas.value.filter((t) => t.kesediaan === 'diterima'));
+
+function rentangPenjurian(t: { mulaiPenjurian: string | null; selesaiPenjurian: string | null }) {
+  if (!t.mulaiPenjurian) return 'Belum dijadwalkan';
+  return t.selesaiPenjurian && t.selesaiPenjurian !== t.mulaiPenjurian
+    ? `${fmtTanggal(t.mulaiPenjurian, true)} – ${fmtTanggal(t.selesaiPenjurian, true)}`
+    : fmtTanggal(t.mulaiPenjurian);
+}
+
+async function jawab(p: Tugas, bersedia: boolean) {
+  let alasan = '';
+  if (bersedia) {
+    const ok = await konfirmasi(
+      'Bersedia menjadi juri?',
+      `Anda akan menilai ${p.bidang} — ${p.lomba} pada jadwal penjurian ${rentangPenjurian(p)}. Karya akan muncul di menu Antrean.`,
+      'Saya Bersedia',
+    );
+    if (!ok) return;
+  } else {
+    const d = await formAlert(
+      'Tidak Bersedia',
+      [{ name: 'alasan', type: 'textarea', placeholder: 'Alasan, mis. bentrok jadwal / di luar bidang keahlian' }],
+      'Kirim',
+      (v) => ((v.alasan ?? '').trim().length < 5 ? 'Tuliskan alasan minimal 5 karakter.' : ''),
+    );
+    if (!d) return;
+    alasan = d.alasan.trim();
+  }
+  const r = await jalankan(
+    'Mengirim jawaban...',
+    () => tanggapiPenugasan(p.idPenugasan, bersedia, alasan),
+    bersedia ? 'Terima kasih, Anda terdaftar sebagai juri bidang ini.' : 'Jawaban dikirim ke admin.',
+  );
+  if (r) await muat();
+}
+
 const selesai = computed(() => karya.value.filter((k) => k.final).length);
 const recap = computed(() => {
   const total = karya.value.length;
@@ -218,7 +287,7 @@ const recap = computed(() => {
 
 /** Tanggal pengumuman terdekat dari lomba yang masih berjalan. */
 const tenggat = computed(() => {
-  const t = tugas.value
+  const t = tugasAktif.value
     .filter((x) => x.status !== 'selesai' && x.pengumuman)
     .map((x) => x.pengumuman as string)
     .sort()[0];
@@ -238,7 +307,7 @@ const STATUS_LOMBA: Record<string, string> = {
 
 const lombas = computed(() => {
   const grup = new Map<number, Tugas[]>();
-  for (const t of tugas.value) grup.set(t.idLomba, [...(grup.get(t.idLomba) ?? []), t]);
+  for (const t of tugasAktif.value) grup.set(t.idLomba, [...(grup.get(t.idLomba) ?? []), t]);
   return [...grup.entries()].map(([idLomba, daftar], i) => {
     const t0 = daftar[0];
     const milik = karya.value.filter((k) => k.idLomba === idLomba);
@@ -255,6 +324,7 @@ const lombas = computed(() => {
       title: t0.lomba,
       lineIcon: sains ? constructOutline : schoolOutline,
       line: t0.jenjang.length ? `Jenjang ${t0.jenjang.join(' / ')}` : 'Semua jenjang',
+      penjurian: rentangPenjurian(t0),
       doc: `Bidang: ${daftar.map((d) => d.bidang).join(', ')}${rubrikSiap ? '' : ' • rubrik belum dikunci'}`,
       docJenis: null as null,
       done,
@@ -961,4 +1031,18 @@ function bukaRekap(to: string) {
   font-size: 13px;
   color: #64748b;
 }
+/* Permintaan menjadi juri */
+.minta { display: flex; flex-direction: column; gap: 10px; }
+.section-head__note--orange { background: #fff1c9 !important; color: #7a3e00 !important; }
+.minta__kartu { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1.5px solid #f3d98a; border-radius: 16px; background: #fffbf0; }
+.minta__lomba { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #7a3e00; }
+.minta__bidang { font-size: 18px; line-height: 24px; font-weight: 800; color: #191c1e; }
+.minta__desc { font-size: 12px; line-height: 18px; color: #434652; }
+.minta__fakta { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: #434652; }
+.minta__fakta li { display: flex; align-items: center; gap: 6px; }
+.minta__aksi { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.minta__btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px; border-radius: 12px; font-size: 13px; font-weight: 700; }
+.minta__btn ion-icon { font-size: 18px; }
+.minta__btn--tolak { border: 1px solid #f1b4b4 !important; background: #fff !important; color: #b42318 !important; }
+.minta__btn--terima { background: #047857 !important; color: #fff !important; }
 </style>

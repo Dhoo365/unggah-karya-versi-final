@@ -105,18 +105,34 @@ export async function setujuiPakta(): Promise<string> {
 export const inisialJuri = (nama: string) =>
   nama.replace(/^(Dr|Dra|Drs|Ir|Prof)\.?\s+/i, '').split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
 
-/** Lomba & bidang yang ditugaskan ke juri ini. */
+export type KesediaanJuri = 'menunggu' | 'diterima' | 'ditolak';
+
+/**
+ * Semua permintaan/penugasan menilai untuk juri ini (termasuk yang menunggu jawaban & ditolak).
+ * Hanya `kesediaan === 'diterima'` yang membuka antrean karya.
+ */
 export async function ambilTugasJuri() {
   const data = pastikan(
     await supabase
       .from('Penugasan_Juri')
-      .select('id_bidang_lomba, Bidang_Lomba(id, nama_bidang, rubrik_terkunci, Lomba(id, nama_lomba, jenjang, status, kategori, tanggal_pengumuman))'),
+      .select(
+        'id, id_bidang_lomba, status, alasan_tolak, ditugaskan_pada, ' +
+          'Bidang_Lomba(id, nama_bidang, deskripsi, rubrik_terkunci, Lomba(id, nama_lomba, jenjang, status, kategori, tanggal_pengumuman, mulai_penjurian, selesai_penjurian))',
+      )
+      .order('ditugaskan_pada', { ascending: false }),
     'Gagal memuat penugasan juri.',
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ((data ?? []) as any[])
     .filter((p) => p.Bidang_Lomba?.Lomba)
     .map((p) => ({
+      idPenugasan: p.id as number,
+      kesediaan: (p.status === 'diterima' || p.status === 'ditolak' ? p.status : 'menunggu') as KesediaanJuri,
+      alasan: (p.alasan_tolak ?? '') as string,
+      diminta: (p.ditugaskan_pada ?? null) as string | null,
+      deskripsiBidang: (p.Bidang_Lomba.deskripsi ?? '') as string,
+      mulaiPenjurian: (p.Bidang_Lomba.Lomba.mulai_penjurian ?? null) as string | null,
+      selesaiPenjurian: (p.Bidang_Lomba.Lomba.selesai_penjurian ?? null) as string | null,
       idBidang: p.Bidang_Lomba.id as number,
       bidang: (p.Bidang_Lomba.nama_bidang ?? '-') as string,
       rubrikTerkunci: p.Bidang_Lomba.rubrik_terkunci === true,
@@ -127,6 +143,16 @@ export async function ambilTugasJuri() {
       kategori: (p.Bidang_Lomba.Lomba.kategori ?? '') as string,
       pengumuman: (p.Bidang_Lomba.Lomba.tanggal_pengumuman ?? null) as string | null,
     }));
+}
+
+/** Juri menyatakan bersedia / tidak bersedia menilai sebuah bidang. */
+export async function tanggapiPenugasan(idPenugasan: number, bersedia: boolean, alasan = '') {
+  const { error } = await supabase.rpc('tanggapi_penugasan', { p_id: idPenugasan, p_bersedia: bersedia, p_alasan: alasan });
+  if (error) {
+    console.error(error);
+    throw new PesanError(error.code === 'P0001' ? `${error.message}.` : 'Gagal menyimpan jawaban Anda.');
+  }
+  return { ok: true };
 }
 
 /* ---------- Antrean karya ---------- */
@@ -140,9 +166,6 @@ export interface KaryaJuri {
   kategori: string;
   judul: string;
   deskripsi: string;
-  siswa: string;
-  tim: string;
-  sekolah: string;
   berkas: { label: string; path: string }[];
   video: string;
   diunggah: string;
@@ -152,6 +175,10 @@ export interface KaryaJuri {
   catatan: string;
   final: boolean;
   diserahkan: string | null;
+  /** Nomor urut tetap per bidang (urutan unggah). */
+  nomor: number;
+  mulaiPenjurian: string | null; // YYYY-MM-DD
+  selesaiPenjurian: string | null;
 }
 
 export async function ambilAntrean(): Promise<KaryaJuri[]> {
@@ -159,8 +186,12 @@ export async function ambilAntrean(): Promise<KaryaJuri[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ((data ?? []) as any[]).map((k) => {
     const berkas: { label: string; path: string }[] = [];
-    if (k.lokasi_berkas) berkas.push({ label: namaBerkas(k.lokasi_berkas) || 'Berkas karya', path: k.lokasi_berkas });
-    if (k.lokasi_poster) berkas.push({ label: `Poster ${namaBerkas(k.lokasi_poster)}`, path: k.lokasi_poster });
+    if (k.lokasi_berkas) {
+      const nama = namaBerkas(k.lokasi_berkas);
+      const jenis = /\.(png|jpe?g)$/i.test(k.lokasi_berkas) ? 'Gambar karya' : /\.pdf$/i.test(k.lokasi_berkas) ? 'Naskah karya' : 'Berkas karya';
+      berkas.push({ label: nama ? `${jenis}: ${nama}` : jenis, path: k.lokasi_berkas });
+    }
+    if (k.lokasi_poster) berkas.push({ label: `Gambar: ${namaBerkas(k.lokasi_poster)}`, path: k.lokasi_poster });
     for (const b of (Array.isArray(k.berkas_pendukung) ? k.berkas_pendukung : []) as { nama?: string; path?: string }[]) {
       if (b?.path) berkas.push({ label: b.nama || namaBerkas(b.path), path: b.path });
     }
@@ -173,9 +204,6 @@ export async function ambilAntrean(): Promise<KaryaJuri[]> {
       kategori: k.kategori ?? '',
       judul: k.judul ?? '(tanpa judul)',
       deskripsi: k.deskripsi ?? '',
-      siswa: k.nama_siswa ?? '-',
-      tim: k.nama_tim ?? '',
-      sekolah: k.sekolah ?? '-',
       berkas,
       video: k.tautan_video ?? '',
       diunggah: k.diunggah_pada,
@@ -185,6 +213,9 @@ export async function ambilAntrean(): Promise<KaryaJuri[]> {
       catatan: k.catatan ?? '',
       final: k.final === true,
       diserahkan: k.diserahkan_pada,
+      nomor: Number(k.nomor_urut ?? 0),
+      mulaiPenjurian: k.mulai_penjurian ?? null,
+      selesaiPenjurian: k.selesai_penjurian ?? null,
     };
   });
 }
@@ -241,7 +272,8 @@ export async function simpanNilai(idKarya: number, nilai: Record<string, number 
     console.error(error);
     const m = error.message;
     const pesan =
-      /pakta/i.test(m) ? 'Setujui pakta integritas terlebih dahulu (menu Profil).'
+      /penjurian belum dimulai/i.test(m) ? `${m.replace(/\s*\(mulai/i, '. Penilaian dibuka mulai').replace(/\)\s*$/, '')}.`
+      : /pakta/i.test(m) ? 'Setujui pakta integritas terlebih dahulu (menu Profil).'
       : /rubrik belum dikunci/i.test(m) ? 'Rubrik bidang ini belum dikunci admin. Penilaian belum bisa dimulai.'
       : /rubrik belum tersedia/i.test(m) ? 'Rubrik bidang ini belum disusun admin.'
       : /sudah dikunci/i.test(m) ? 'Nilai karya ini sudah dikunci.'
@@ -262,8 +294,6 @@ export interface RiwayatJuri {
   bidang: string;
   kategori: string;
   judul: string;
-  siswa: string;
-  sekolah: string;
   skor: number;
   catatan: string;
   waktu: string;
@@ -279,8 +309,6 @@ export async function ambilRiwayat(): Promise<RiwayatJuri[]> {
     bidang: r.bidang ?? '',
     kategori: r.kategori ?? '',
     judul: r.judul ?? '',
-    siswa: r.nama_siswa ?? '-',
-    sekolah: r.sekolah ?? '-',
     skor: Number(r.skor ?? 0),
     catatan: r.catatan ?? '',
     waktu: r.diserahkan_pada,
@@ -294,9 +322,9 @@ export async function ambilRiwayat(): Promise<RiwayatJuri[]> {
 export function buatRekapCsv(daftar: RiwayatJuri[]): string {
   const sel = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const baris = [
-    ['No', 'Lomba', 'Bidang', 'Judul Karya', 'Peserta', 'Sekolah', 'Skor', 'Rincian', 'Catatan', 'Dikunci'],
+    ['No', 'Lomba', 'Bidang', 'Kode Karya', 'Judul Karya', 'Skor', 'Rincian', 'Catatan', 'Dikunci'],
     ...daftar.map((r, i) => [
-      i + 1, r.lomba, r.bidang, r.judul, r.siswa, r.sekolah, r.skor.toFixed(2),
+      i + 1, r.lomba, r.bidang, `KRY-${String(r.idKarya).padStart(5, '0')}`, r.judul, r.skor.toFixed(2),
       r.rincian.map((x) => `${x.nama} ${x.nilai} (${x.bobot}%)`).join('; '), r.catatan,
       new Date(r.waktu).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }),
     ]),

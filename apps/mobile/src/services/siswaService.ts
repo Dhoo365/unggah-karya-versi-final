@@ -14,6 +14,8 @@ import {
   supabase, pastikan, PesanError, unggahBerkas, BUCKET_SISWA, panggilFungsi, pasangSesi, gantiSandiAkun, keDaftar,
 } from '../lib/supabase';
 import { urlDokumenResmi } from '../lib/dokumenResmi';
+import { keJenisKarya, keJenisPeserta, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
+import { jadwalDariBaris, KOLOM_JADWAL, type JadwalLomba } from '../lib/tahapanLomba';
 
 const jeda = (ms = 600) => new Promise((r) => setTimeout(r, ms));
 
@@ -232,19 +234,31 @@ export interface LombaSiswa {
   mulai: string | null; // YYYY-MM-DD pendaftaran dibuka
   pengumuman: string | null; // ISO tanggal pengumuman hasil
   adaJuknis: boolean;
-  bidang: { id: number; nama: string; deskripsi: string }[];
+  /** Maksimal peserta keseluruhan lomba (null = tidak dibatasi). */
+  kuotaTotal: number | null;
+  /** Tanggal setiap tahapan (YYYY-MM-DD). */
+  jadwal: JadwalLomba;
+  /** URL publik poster lomba ('' bila belum ada). */
+  poster: string;
+  /** Persyaratan dari admin (satu baris satu syarat). */
+  syarat: string[];
+  bidang: { id: number; nama: string; deskripsi: string; jenisKarya: JenisKarya[]; jenisPeserta: JenisPeserta }[];
 }
 
 type BarisLomba = {
   id: number; nama_lomba: string; deskripsi: string | null; kategori: string | null; jenjang: string[] | null;
   kuota: string | null; kuota_maks: number | null; batas_pengumpulan: string | null; lokasi_juknis: string | null;
   tanggal_mulai: string | null; tanggal_pengumuman: string | null;
-  Bidang_Lomba: { id: number; nama_bidang: string | null; deskripsi: string | null }[];
+  kuota_total: number | null; lokasi_poster: string | null; syarat: string | null;
+  batas_pendaftaran: string | null; mulai_unggah: string | null; mulai_verifikasi: string | null; selesai_verifikasi: string | null;
+  mulai_penjurian: string | null; selesai_penjurian: string | null;
+  Bidang_Lomba: { id: number; nama_bidang: string | null; deskripsi: string | null; jenis_karya: string[] | null; jenis_peserta: string | null }[];
 };
 
 const KOLOM_LOMBA =
-  'id, nama_lomba, deskripsi, kategori, jenjang, kuota, kuota_maks, batas_pengumpulan, tanggal_mulai, tanggal_pengumuman, lokasi_juknis, ' +
-  'Bidang_Lomba(id, nama_bidang, deskripsi)';
+  'id, nama_lomba, deskripsi, kategori, jenjang, kuota, kuota_maks, kuota_total, lokasi_juknis, lokasi_poster, syarat, ' +
+  KOLOM_JADWAL + ', ' +
+  'Bidang_Lomba(id, nama_bidang, deskripsi, jenis_karya, jenis_peserta)';
 
 function keLombaSiswa(l: BarisLomba): LombaSiswa {
   return {
@@ -259,8 +273,15 @@ function keLombaSiswa(l: BarisLomba): LombaSiswa {
     mulai: l.tanggal_mulai,
     pengumuman: l.tanggal_pengumuman,
     adaJuknis: !!l.lokasi_juknis,
+    kuotaTotal: l.kuota_total,
+    jadwal: jadwalDariBaris(l),
+    poster: l.lokasi_poster ? supabase.storage.from(BUCKET_DOKUMEN_LOMBA).getPublicUrl(l.lokasi_poster).data.publicUrl : '',
+    syarat: (l.syarat ?? '').split(/\r?\n/).map((x) => x.replace(/^\s*[-•*\d.)]+\s*/, '').trim()).filter(Boolean),
     bidang: (l.Bidang_Lomba ?? [])
-      .map((b) => ({ id: b.id, nama: b.nama_bidang ?? '', deskripsi: b.deskripsi ?? '' }))
+      .map((b) => ({
+        id: b.id, nama: b.nama_bidang ?? '', deskripsi: b.deskripsi ?? '',
+        jenisKarya: keJenisKarya(b.jenis_karya), jenisPeserta: keJenisPeserta(b.jenis_peserta),
+      }))
       .sort((a, b) => a.id - b.id),
   };
 }
@@ -336,45 +357,66 @@ export async function ambilUrlJuknis(idLomba?: number): Promise<string> {
 export interface DataKaryaSiswa {
   idBidang: number;
   namaTim: string;
-  guru: string;
-  nip: string;
+  idGuru: number;
   videoUrl: string;
   sinopsis: string;
   judulKarya: string;
+  /** Berkas karya utama (PDF / gambar) sesuai jenis karya bidang; null bila lomba berbasis video. */
+  karya: File | null;
+  /** Berkas administrasi (PDF). */
   berkas: { nama: string; file: File }[];
-  poster: File | null;
 }
 
-/** Unggah berkas ke Storage lalu catat karya lewat RPC `kirim_karya` (validasi di database). */
+/** Guru pembimbing aktif di sekolah siswa (dipilih di formulir karya). */
+export async function ambilGuruPembimbing(): Promise<{ id: number; nama: string; mapel: string }[]> {
+  const { data, error } = await supabase.rpc('guru_pembimbing_saya');
+  if (error) throw new PesanError('Gagal memuat daftar guru pembimbing.');
+  return ((data ?? []) as { id: number; nama: string; mapel: string }[]).map((x) => ({ id: Number(x.id), nama: x.nama, mapel: x.mapel }));
+}
+
+const PESAN_KIRIM: Record<string, string> = {
+  'Akun siswa belum aktif': 'Akun Anda belum diverifikasi. Karya belum dapat dikirim.',
+  'Status siswa tidak aktif': 'Status Anda sebagai siswa tidak aktif.',
+  'Lomba tidak sedang dibuka': 'Pendaftaran lomba ini sudah ditutup.',
+  'Pendaftaran belum dibuka': 'Pendaftaran lomba ini belum dibuka. Cek jadwal di detail lomba.',
+  'Batas pengumpulan sudah lewat': 'Batas pengumpulan karya sudah lewat.',
+  'Pendaftaran sudah ditutup': 'Periode pendaftaran lomba ini sudah ditutup.',
+  'Unggah karya belum dibuka': 'Periode unggah karya belum dibuka. Cek jadwal di detail lomba.',
+  'Kuota total lomba sudah penuh': 'Kuota total peserta lomba ini sudah penuh.',
+  'Karya untuk lomba ini sudah dikirim': 'Anda sudah mengirim karya untuk bidang ini.',
+  'Jenjang tidak sesuai': 'Lomba ini tidak dibuka untuk jenjang sekolah Anda.',
+  'Kuota lomba sudah penuh': 'Kuota peserta lomba ini sudah penuh.',
+  'Berkas karya wajib diunggah': 'Berkas karya wajib diunggah.',
+  'Format berkas tidak sesuai': 'Format berkas karya tidak sesuai dengan ketentuan lomba.',
+  'Tautan video wajib diisi': 'Tautan video karya wajib diisi (https://).',
+  'Nama tim wajib diisi': 'Nama tim wajib diisi untuk lomba beregu.',
+  'Guru pembimbing tidak valid': 'Pilih guru pembimbing dari sekolah Anda.',
+};
+
+/** Unggah berkas ke Storage lalu catat karya lewat RPC `kirim_karya_siswa` (syarat diperiksa di database). */
 export async function kirimKarya(data: DataKaryaSiswa) {
   const folder = `karya/${data.idBidang}`;
   const berkas = [];
   for (const b of data.berkas) {
     berkas.push({ nama: b.nama, path: await unggahBerkas(folder, b.file), ukuran: b.file.size });
   }
-  const poster = data.poster ? await unggahBerkas(folder, data.poster) : null;
+  const lokasiKarya = data.karya ? await unggahBerkas(folder, data.karya) : null;
 
-  const { data: id, error } = await supabase.rpc('kirim_karya', {
+  const { data: id, error } = await supabase.rpc('kirim_karya_siswa', {
     p_id_bidang: data.idBidang,
     p_judul: data.judulKarya,
     p_sinopsis: data.sinopsis,
     p_nama_tim: data.namaTim,
-    p_nama_guru: data.guru,
-    p_nip: data.nip,
+    p_id_guru: data.idGuru,
     p_tautan_video: data.videoUrl,
-    p_lokasi_poster: poster,
+    p_lokasi_berkas: lokasiKarya,
+    p_jenis_berkas: data.karya?.type ?? null,
+    p_ukuran: data.karya?.size ?? null,
     p_berkas: berkas,
   });
   if (error) {
     console.error(error);
-    const pesan: Record<string, string> = {
-      'Akun siswa belum aktif': 'Akun Anda belum diverifikasi. Karya belum dapat dikirim.',
-      'Lomba tidak sedang dibuka': 'Pendaftaran lomba ini sudah ditutup.',
-      'Pendaftaran belum dibuka': 'Pendaftaran lomba ini belum dibuka. Cek jadwal di detail lomba.',
-      'Batas pengumpulan sudah lewat': 'Batas pengumpulan karya sudah lewat.',
-      'Karya untuk lomba ini sudah dikirim': 'Anda sudah mengirim karya untuk lomba ini.',
-    };
-    throw new PesanError(pesan[error.message] ?? 'Gagal mengirim karya. Silakan coba lagi.');
+    throw new PesanError(PESAN_KIRIM[error.message] ?? 'Gagal mengirim karya. Silakan coba lagi.');
   }
   return { ok: true, nomor: `KRY-${String(id).padStart(5, '0')}`, judul: data.judulKarya };
 }
@@ -386,9 +428,19 @@ export async function simpanDrafKarya(_data: Record<string, unknown>) {
 
 export type StatusKaryaSiswa = 'penjurian' | 'diumumkan';
 
+/** Tahap karya dari sudut pandang siswa. */
+export type TahapKarya = 'verifikasi' | 'revisi' | 'ditolak' | 'penjurian' | 'menunggu_pengumuman' | 'diumumkan';
+
 export interface KaryaSaya {
   idKaryaLomba: number;
   idLomba: number;
+  idBidang: number;
+  /** Tahap rinci: verifikasi berkas → penjurian → menunggu pengumuman → diumumkan. */
+  tahap: TahapKarya;
+  catatanValidasi: string;
+  batasRevisi: string | null;
+  diunggah: string;
+  jadwal: JadwalLomba;
   judulKarya: string;
   lomba: string;
   bidang: string;
@@ -412,8 +464,9 @@ export async function ambilKaryaSaya(): Promise<KaryaSaya[]> {
       .from('Keikutsertaan')
       .select(`
         id,
-        Bidang_Lomba(nama_bidang, Lomba(id, nama_lomba, kategori, tanggal_mulai, tanggal_pengumuman, lokasi_sk_pemenang)),
-        Karya_Lomba!inner(id, judul, diunggah_pada, nama_guru_pembimbing, nip_pembimbing),
+        id_bidang_lomba,
+        Bidang_Lomba(nama_bidang, Lomba(id, nama_lomba, kategori, status, lokasi_sk_pemenang, ${KOLOM_JADWAL})),
+        Karya_Lomba!inner(id, judul, diunggah_pada, nama_guru_pembimbing, nip_pembimbing, status_validasi_berkass, catatan_validasi, batas_revisi),
         Hasil_Lomba(nilai_akhir, peringkat, catatan_juri, status_pengumuman, Sertifikat_Pemenang(id))
       `)
       .order('tanggal_pendaftaran', { ascending: false }),
@@ -425,14 +478,33 @@ export async function ambilKaryaSaya(): Promise<KaryaSaya[]> {
     const karya = keDaftar(k.Karya_Lomba)[0];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const hasil = keDaftar<any>(k.Hasil_Lomba).find((h) => h.status_pengumuman === 'diumumkan');
+    const jadwal = jadwalDariBaris(lomba);
+    const v = karya.status_validasi_berkass ?? 'menunggu';
+    const tahap: TahapKarya = hasil
+      ? 'diumumkan'
+      : v === 'ditolak'
+        ? 'ditolak'
+        : v === 'revisi'
+          ? 'revisi'
+          : v !== 'valid'
+            ? 'verifikasi'
+            : jadwal.selesaiPenjurian && jadwal.selesaiPenjurian < new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Makassar' })
+              ? 'menunggu_pengumuman'
+              : 'penjurian';
     return {
       idKaryaLomba: karya.id,
       idLomba: lomba.id,
+      idBidang: k.id_bidang_lomba,
+      tahap,
+      catatanValidasi: karya.catatan_validasi ?? '',
+      batasRevisi: karya.batas_revisi ?? null,
+      diunggah: karya.diunggah_pada ?? '',
+      jadwal,
       judulKarya: karya.judul ?? '',
       lomba: lomba.nama_lomba ?? '',
       bidang: k.Bidang_Lomba?.nama_bidang ?? '',
       kategori: lomba.kategori ?? '',
-      tahun: (lomba.tanggal_mulai ?? karya.diunggah_pada ?? '').slice(0, 4),
+      tahun: (karya.diunggah_pada ?? lomba.tanggal_mulai ?? '').slice(0, 4),
       status: hasil ? 'diumumkan' : 'penjurian',
       tanggalPengumuman: lomba.tanggal_pengumuman ?? null,
       nilai: hasil?.nilai_akhir ?? null,
@@ -581,4 +653,14 @@ export async function ambilKontakGuru(): Promise<{ nama: string; wa: string; map
   return ((data ?? []) as { nama: string; no_wa: string; mapel: string | null }[]).map((g) => ({
     nama: g.nama, wa: g.no_wa, mapel: g.mapel ?? '',
   }));
+}
+
+/** E-sertifikat bisa langsung diunduh; laporan ini hanya untuk kesalahan data (nama, bidang, dll.). */
+export async function laporKesalahanSertifikat(idSertifikat: number, pesan: string) {
+  const { error } = await supabase.rpc('lapor_kesalahan_sertifikat', { p_id_sertifikat: idSertifikat, p_pesan: pesan });
+  if (error) {
+    console.error(error);
+    throw new PesanError(error.code === 'P0001' ? `${error.message}.` : 'Gagal mengirim laporan.');
+  }
+  return { ok: true };
 }

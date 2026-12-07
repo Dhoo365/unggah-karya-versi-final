@@ -3,22 +3,9 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(GURU_ROUTES.siswa)">
-              <ion-icon :icon="arrowBack" />
-            </button>
-
-            <div class="brand__text">
-              <strong>Riwayat Portofolio Siswa</strong>
-              <span>{{ akun?.sekolah || 'Sekolah Anda' }} • SIKARYA Dikda Sulut</span>
-            </div>
-          </div>
-
-          <button class="icon-btn" type="button" aria-label="Menu lainnya" @click="menuLainnya">
-            <ion-icon :icon="ellipsisVertical" />
-          </button>
-        </header>
+        <AppTopbar judul="Riwayat Portofolio Siswa" :subjudul="akun?.sekolah || 'Portal Guru Pembimbing'" kembali @kembali="kembali(GURU_ROUTES.siswa)">
+          <button class="app-topbar__btn" type="button" aria-label="Menu lainnya" @click="menuLainnya"><ion-icon :icon="ellipsisVertical" /></button>
+        </AppTopbar>
 
         <main class="main">
 
@@ -219,6 +206,7 @@
 
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 
 import { computed, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';

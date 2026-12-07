@@ -2,8 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="siswa-content">
       <div class="siswa">
-        <AppTopbar judul="Data Siswa" :subjudul="SEKOLAH">
-          <button class="app-topbar__btn" type="button" aria-label="Cari" @click="fokusCari"><ion-icon :icon="searchOutline" /></button>
+        <AppTopbar judul="Data Siswa" subjudul="Portal Guru Pembimbing">
+          <template #akhir><AvatarAkun peran="guru" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -189,6 +189,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed, nextTick, watch } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {

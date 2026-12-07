@@ -3,26 +3,7 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="tutup">
-              <ion-icon :icon="arrowBack" />
-            </button>
-
-            <div class="brand__text">
-              <strong>Unggah Karya Siswa</strong>
-              <span>{{ akun?.sekolah || 'Sekolah Anda' }} <i class="sep"></i> Kota Manado</span>
-            </div>
-          </div>
-
-          <div class="bar__actions">
-            <span class="emblem"><ion-icon :icon="ribbonOutline" /></span>
-
-            <button class="icon-btn" type="button" aria-label="Bantuan" @click="bukaBantuan">
-              <ion-icon :icon="helpCircleOutline" />
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Unggah Karya Siswa" :subjudul="akun?.sekolah || 'Portal Guru Pembimbing'" kembali @kembali="tutup" />
 
         <main class="main">
 
@@ -351,6 +332,7 @@
 
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -362,9 +344,6 @@ import {
 } from '@ionic/vue';
 
 import {
-  arrowBack,
-  helpCircleOutline,
-  ribbonOutline,
   checkmark,
   cloudUploadOutline,
   idCardOutline,

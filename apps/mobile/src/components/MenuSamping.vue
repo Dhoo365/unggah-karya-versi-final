@@ -1,29 +1,28 @@
 <template>
   <Transition name="ad-latar">
-    <div v-if="drawerAdmin" class="ad-latar" @click="tutup"></div>
+    <div v-if="menuSamping.terbuka" class="ad-latar" @click="tutup"></div>
   </Transition>
   <Transition name="ad-laci">
-    <aside v-if="drawerAdmin" class="ad" role="dialog" aria-modal="true" aria-label="Menu admin">
+    <aside v-if="menuSamping.terbuka" class="ad" role="dialog" aria-modal="true" :aria-label="'Menu ' + k.label">
       <!-- Profil -->
       <div class="ad__kepala">
         <button class="ad__tutup" type="button" aria-label="Tutup menu" @click="tutup">
           <ion-icon :icon="closeOutline" />
         </button>
-        <div class="ad__avatar">{{ inisialAkun || '•' }}</div>
-        <strong class="ad__nama">{{ akunAdmin?.nama || 'Administrator' }}</strong>
-        <span class="ad__unit">{{ akunAdmin?.unit || 'Admin SIKARYA • Dikda Sulut' }}</span>
-        <dl class="ad__data">
-          <div v-if="akunAdmin?.nomor"><dt>NIP / ID</dt><dd>{{ akunAdmin.nomor }}</dd></div>
-          <div v-if="akunAdmin?.email"><dt>Email</dt><dd>{{ akunAdmin.email }}</dd></div>
+        <div class="ad__avatar">{{ profil ? inisialNama(profil.nama) : '•' }}</div>
+        <strong class="ad__nama">{{ profil?.nama || k.label }}</strong>
+        <span class="ad__unit">{{ profil?.sub || k.portal }}</span>
+        <dl v-if="profil?.data.length" class="ad__data">
+          <div v-for="d in profil.data" :key="d.label"><dt>{{ d.label }}</dt><dd>{{ d.nilai }}</dd></div>
         </dl>
-        <button class="ad__profil" type="button" @click="ke(ADMIN_ROUTES.profil, 'Profil admin')">
+        <button class="ad__profil" type="button" @click="bukaProfil">
           <ion-icon :icon="personCircleOutline" /> Lihat &amp; ubah profil
           <ion-icon class="ad__panah" :icon="chevronForwardOutline" />
         </button>
       </div>
 
       <nav class="ad__nav">
-        <template v-for="g in grup" :key="g.judul">
+        <template v-for="g in k.grup" :key="g.judul">
           <p class="ad__grup">{{ g.judul }}</p>
           <a
             v-for="m in g.menu"
@@ -38,15 +37,15 @@
               <b>{{ m.label }}</b>
               <small>{{ m.ket }}</small>
             </span>
-            <i v-if="m.jumlah" class="ad__jumlah">{{ m.jumlah > 99 ? '99+' : m.jumlah }}</i>
+            <i v-if="m.notif && belumDibaca" class="ad__jumlah">{{ belumDibaca > 99 ? '99+' : belumDibaca }}</i>
           </a>
         </template>
       </nav>
 
       <div class="ad__kaki">
-        <div class="ad__versi"><span>Wilayah: Rayon Kota Manado</span><b>SIKARYA</b></div>
+        <div class="ad__versi"><span>{{ k.portal }}</span><b>SIKARYA</b></div>
         <button class="ad__keluar" type="button" @click="keluar">
-          <ion-icon :icon="logOutOutline" /> Keluar Portal Admin
+          <ion-icon :icon="logOutOutline" /> {{ k.keluar }}
         </button>
       </div>
     </aside>
@@ -54,91 +53,60 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * Menu samping semua peran (satu komponen, isi menurut peran).
+ * Dipasang sekali di App.vue dan dibuka lewat <AvatarAkun> di pojok kanan atas.
+ */
 import { computed, watch } from 'vue';
 import { IonIcon, useBackButton, useIonRouter } from '@ionic/vue';
 import { useRoute } from 'vue-router';
-import {
-  closeOutline, personCircleOutline, chevronForwardOutline, logOutOutline, trophyOutline, peopleOutline,
-  hammerOutline, clipboardOutline, ribbonOutline, shieldCheckmarkOutline, addCircleOutline, statsChartOutline,
-  notificationsOutline, settingsOutline, helpCircleOutline, personAddOutline, megaphoneOutline,
-} from 'ionicons/icons';
-import { useAdminAksi, ADMIN_ROUTES, drawerAdmin, akunAdmin } from '../../composables/useAdminAksi';
-import { useNotifikasi } from '../../composables/useNotifikasi';
-import { transisiTab } from '../../composables/transisiHalaman';
+import { closeOutline, personCircleOutline, chevronForwardOutline, logOutOutline } from 'ionicons/icons';
+import { menuSamping, profilMenu, tutupMenuSamping, inisialNama, type PeranMenu } from '../composables/useMenuSamping';
+import { buatMenuPeran, type MenuItem } from '../composables/menuPeran';
+import { useNotifikasi } from '../composables/useNotifikasi';
+import { transisiTab } from '../composables/transisiHalaman';
 
-type Menu = {
-  label: string;
-  ket: string;
-  icon: string;
-  to?: string;
-  /** Halaman tab: pindah tanpa menumpuk riwayat. */
-  tab?: boolean;
-  aksi?: () => void;
-  warna?: 'biru' | 'hijau' | 'emas' | 'ungu' | 'abu';
-  jumlah?: number;
-};
+const props = defineProps<{ peran: PeranMenu }>();
 
 const route = useRoute();
 const ionRouter = useIonRouter();
-const { buka, bukaBantuan, keluar, inisialAkun } = useAdminAksi();
 const { belumDibaca } = useNotifikasi();
 
-const grup = computed<{ judul: string; menu: Menu[] }[]>(() => [
-  {
-    judul: 'Menu utama',
-    menu: [
-      { label: 'Kelola Lomba', ket: 'Lomba, tahapan & pengumuman', icon: trophyOutline, to: ADMIN_ROUTES.dashboard, tab: true },
-      { label: 'Data Peserta', ket: 'Pendaftar, karya & sertifikat', icon: peopleOutline, to: ADMIN_ROUTES.peserta, tab: true },
-      { label: 'Dewan Juri', ket: 'Akun & penugasan juri', icon: hammerOutline, to: ADMIN_ROUTES.juri, tab: true },
-      { label: 'Kriteria & Rubrik', ket: 'Bobot penilaian per bidang', icon: clipboardOutline, to: ADMIN_ROUTES.kriteria, tab: true },
-      { label: 'Kurasi Talenta', ket: 'Database talenta daerah', icon: ribbonOutline, to: ADMIN_ROUTES.talenta, tab: true },
-    ],
-  },
-  {
-    judul: 'Administrasi',
-    menu: [
-      { label: 'Verifikasi Data', ket: 'Akun guru, karya & sekolah', icon: shieldCheckmarkOutline, to: ADMIN_ROUTES.verifikasi, warna: 'hijau' },
-      { label: 'Tambah Juri Baru', ket: 'Buat akun & kirim undangan', icon: personAddOutline, to: ADMIN_ROUTES.juriBaru, warna: 'hijau' },
-      { label: 'Buat Pengumuman', ket: 'Info resmi untuk siswa & guru', icon: megaphoneOutline, to: ADMIN_ROUTES.pengumumanBaru, warna: 'hijau' },
-      { label: 'Buat Lomba Baru', ket: 'Isi jadwal, juknis & bidang', icon: addCircleOutline, to: ADMIN_ROUTES.lombaBaru, warna: 'hijau' },
-      { label: 'Laporan Rekapitulasi', ket: 'Sekolah berprestasi & tren', icon: statsChartOutline, to: ADMIN_ROUTES.laporan, warna: 'emas' },
-      { label: 'Notifikasi', ket: 'Kabar terbaru untuk admin', icon: notificationsOutline, to: ADMIN_ROUTES.notifikasi, warna: 'emas', jumlah: belumDibaca.value },
-    ],
-  },
-  {
-    judul: 'Akun',
-    menu: [
-      { label: 'Profil & Keamanan', ket: 'Data diri, unit & kata sandi', icon: settingsOutline, to: ADMIN_ROUTES.profil, warna: 'abu' },
-      { label: 'Pusat Bantuan', ket: 'Hubungi helpdesk Dikda Sulut', icon: helpCircleOutline, aksi: bukaBantuan, warna: 'abu' },
-    ],
-  },
-]);
+// Dipanggil sekali saat komponen dibuat (App.vue memberi :key per peran).
+const k = buatMenuPeran(props.peran);
+const profil = computed(() => profilMenu(props.peran));
 
-const aktif = (m: Menu) => !!m.to && route.path === m.to;
+const aktif = (m: MenuItem) => !!m.to && route.path === m.to;
 
 function tutup() {
-  drawerAdmin.value = false;
+  tutupMenuSamping();
 }
 
-function pilih(m: Menu) {
+function pilih(m: MenuItem) {
   tutup();
-  if (m.aksi) return m.aksi();
+  if (m.aksi) return void m.aksi();
   if (!m.to || aktif(m)) return;
   if (m.tab) ionRouter.navigate(m.to, 'root', 'replace', transisiTab);
-  else buka(m.to, m.label);
+  else k.buka(m.to, m.label);
 }
 
-function ke(to: string, nama: string) {
+/** Tombol "Lihat & ubah profil": pakai item menu profil agar perilakunya sama (tab / halaman biasa). */
+function bukaProfil() {
+  const m = k.grup.flatMap((g) => g.menu).find((x) => x.to === k.profil);
+  pilih(m ?? { label: 'Profil', ket: '', icon: '', to: k.profil });
+}
+
+function keluar() {
   tutup();
-  if (route.path !== to) buka(to, nama);
+  void k.aksiKeluar();
 }
 
-// Tutup otomatis saat pindah halaman / keluar dari area admin.
+// Tutup otomatis saat pindah halaman.
 watch(() => route.path, tutup);
 
 // Tombol kembali Android menutup menu lebih dulu.
 useBackButton(150, (lanjut) => {
-  if (drawerAdmin.value) tutup();
+  if (menuSamping.terbuka) tutup();
   else lanjut();
 });
 </script>

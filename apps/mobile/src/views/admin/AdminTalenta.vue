@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="talenta-content">
       <div class="talenta">
         <AppTopbar judul="Kurasi Talenta" subjudul="Admin SIKARYA • Kota Manado">
-          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
+          <template #akhir><AvatarAkun peran="admin" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -115,6 +115,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { ribbonOutline, downloadOutline, notificationsOutline, trophy, trophyOutline, starOutline, arrowForwardOutline, peopleOutline, checkmarkCircleOutline, checkmarkDoneOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, medalOutline, flaskOutline, musicalNotesOutline, colorPaletteOutline, brushOutline,
@@ -138,7 +139,7 @@ import {
 import { PesanError } from '../../lib/supabase';
 
 const {
-  bukaNotifikasi, bukaMenuAkun, inisialAkun, pilihMenu, pilihRadio, konfirmasi, jalankan, unduhUrl, toast, info, formAlert,
+  bukaNotifikasi, bukaMenuAkun, pilihMenu, pilihRadio, konfirmasi, jalankan, unduhUrl, toast, info, formAlert,
 } = useAdminAksi();
 
 type Bidang = 'seni' | 'sains';

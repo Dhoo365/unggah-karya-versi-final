@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="unggah-content">
       <div class="unggah">
         <AppTopbar judul="Unggah Karya" subjudul="Portal Siswa • Kota Manado">
-          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button></template>
+          <template #akhir><AvatarAkun peran="siswa" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -178,11 +178,11 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, reactive, computed, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
-  menuOutline,
   starOutline,
   peopleOutline,
   personOutline,

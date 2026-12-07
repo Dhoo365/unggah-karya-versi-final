@@ -3,21 +3,7 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(GURU_ROUTES.profil)">
-              <ion-icon :icon="arrowBack" />
-            </button>
-
-            <div class="brand__text">
-              <strong>Keamanan &amp; Kata Sandi</strong>
-            </div>
-          </div>
-
-          <button class="icon-btn" type="button" aria-label="Bantuan" @click="bukaBantuan">
-            <ion-icon :icon="helpCircleOutline" />
-          </button>
-        </header>
+        <AppTopbar judul="Keamanan &amp; Kata Sandi" :subjudul="'Portal Guru Pembimbing'" kembali @kembali="kembali(GURU_ROUTES.profil)" />
 
         <main class="main">
 
@@ -110,6 +96,7 @@
 
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -121,8 +108,6 @@ import {
 } from '@ionic/vue';
 
 import {
-  arrowBack,
-  helpCircleOutline,
   lockClosedOutline,
   refreshCircleOutline,
   checkmarkCircleOutline,

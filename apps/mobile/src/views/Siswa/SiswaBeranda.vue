@@ -2,8 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="lomba-content">
       <div class="lomba">
-        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Siswa • Kota Manado">
-          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button></template>
+        <AppTopbar judul="Beranda" subjudul="Portal Siswa • Kota Manado">
+          <template #akhir><AvatarAkun peran="siswa" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -281,10 +281,10 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, IonModal, useIonRouter, onIonViewWillEnter } from '@ionic/vue';
 import {
-  menuOutline,
   ribbonOutline,
   checkmarkOutline,
   checkmarkCircleOutline,

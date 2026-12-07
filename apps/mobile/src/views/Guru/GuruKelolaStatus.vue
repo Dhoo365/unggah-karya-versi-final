@@ -3,25 +3,9 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="batal">
-              <ion-icon :icon="arrowBack" />
-            </button>
-
-            <div class="brand__text">
-              <strong>Kelola Status Siswa</strong>
-              <span>
-                <ion-icon :icon="schoolOutline" />
-                {{ siswa.sekolah || 'Sekolah Anda' }}
-              </span>
-            </div>
-          </div>
-
-          <button class="icon-btn" type="button" aria-label="Informasi" @click="infoStatus">
-            <ion-icon :icon="informationCircleOutline" />
-          </button>
-        </header>
+        <AppTopbar judul="Kelola Status Siswa" :subjudul="siswa.sekolah || 'Portal Guru Pembimbing'" kembali @kembali="batal">
+          <button class="app-topbar__btn" type="button" aria-label="Informasi" @click="infoStatus"><ion-icon :icon="informationCircleOutline" /></button>
+        </AppTopbar>
 
         <main class="main">
 
@@ -176,6 +160,7 @@
 
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 
 import { computed, nextTick, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -189,7 +174,6 @@ import {
 import { PesanError } from '../../lib/supabase';
 
 import {
-  arrowBack,
   schoolOutline,
   informationCircleOutline,
   bookmarkOutline,

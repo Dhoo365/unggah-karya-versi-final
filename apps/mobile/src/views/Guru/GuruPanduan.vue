@@ -3,34 +3,9 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(GURU_ROUTES.profil)">
-              <ion-icon :icon="arrowBack" />
-            </button>
-
-            <div class="brand__text">
-              <strong>Panduan Guru (Buku Saku)</strong>
-              <span>Dinas Pendidikan Daerah Prov Sulut</span>
-            </div>
-          </div>
-
-          <div class="bar__actions">
-            <button
-              class="icon-btn"
-              type="button"
-              :aria-label="cariAktif ? 'Tutup pencarian' : 'Cari dokumen'"
-              :aria-expanded="cariAktif"
-              @click="toggleCari"
-            >
-              <ion-icon :icon="cariAktif ? closeOutline : searchOutline" />
-            </button>
-
-            <button class="icon-btn" type="button" aria-label="Bantuan" @click="bukaBantuan">
-              <ion-icon :icon="helpCircleOutline" />
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Panduan Guru" :subjudul="'Buku saku SIKARYA'" kembali @kembali="kembali(GURU_ROUTES.profil)">
+          <button class="app-topbar__btn" type="button" :aria-label="cariAktif ? 'Tutup pencarian' : 'Cari dokumen'" :aria-expanded="cariAktif" @click="toggleCari"><ion-icon :icon="cariAktif ? closeOutline : searchOutline" /></button>
+        </AppTopbar>
 
         <div v-if="cariAktif" class="searchbar">
           <ion-icon :icon="searchOutline" />
@@ -167,6 +142,7 @@
 
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 
 import { computed, nextTick, ref } from 'vue';
 
@@ -177,10 +153,8 @@ import {
 } from '@ionic/vue';
 
 import {
-  arrowBack,
   searchOutline,
   closeOutline,
-  helpCircleOutline,
   checkmarkCircleOutline,
   bookOutline,
   documentsOutline,

@@ -2,9 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="beranda-content">
       <div class="beranda">
-        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Guru Pembimbing">
-          <button class="app-topbar__btn" type="button" aria-label="Bantuan" @click="bukaBantuan"><ion-icon :icon="helpCircleOutline" /></button>
-          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenuGuru"><ion-icon :icon="menuOutline" /></button></template>
+        <AppTopbar judul="Beranda" subjudul="Portal Guru Pembimbing">
+          <template #akhir><AvatarAkun peran="guru" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -166,14 +165,13 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonFab, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
-  menuOutline,
   shieldCheckmarkOutline,
   shieldCheckmark,
   notificationsOutline,
-  helpCircleOutline,
   personOutline,
   schoolOutline,
   lockClosedOutline,

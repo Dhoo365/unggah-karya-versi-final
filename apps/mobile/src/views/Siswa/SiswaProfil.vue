@@ -5,7 +5,7 @@
 
         <!-- Header -->
         <AppTopbar judul="Profil Saya" subjudul="Portal Siswa • Kota Manado">
-          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenu"><ion-icon :icon="menuOutline" /></button></template>
+          <template #akhir><AvatarAkun peran="siswa" /></template>
         </AppTopbar>
 
         <main class="main">
@@ -217,12 +217,12 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { cetakPortofolio } from '../../lib/portofolio';
 import { ref, reactive, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { PesanError } from '../../lib/supabase';
 import {
-  menuOutline,
   ribbonOutline,
 
   checkmarkCircle,

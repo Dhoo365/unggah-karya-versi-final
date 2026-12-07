@@ -19,9 +19,32 @@
             </ul>
           </section>
 
+          <section v-else class="info">
+            <ion-icon :icon="trophyOutline" />
+            <p>
+              Lengkapi data di bawah lalu <b>Simpan Draf</b> untuk dilanjutkan nanti, atau <b>Publikasikan</b> agar lomba
+              tampil di portal sekolah, guru, dan siswa.
+            </p>
+          </section>
+
+          <!-- Kelengkapan -->
+          <section class="lengkap">
+            <div class="lengkap__head">
+              <b>Kelengkapan data</b>
+              <span :class="{ 'lengkap__siap': siapPublikasi }">{{ siapPublikasi ? 'Siap dipublikasikan' : `${jumlahLengkap} dari ${BAGIAN_WAJIB} bagian wajib` }}</span>
+            </div>
+            <div class="lengkap__bar"><i :style="{ width: (jumlahLengkap / BAGIAN_WAJIB) * 100 + '%' }"></i></div>
+            <div class="lengkap__daftar">
+              <button v-for="b in bagian" :key="b.id" type="button" class="lengkap__item" :class="'lengkap__item--' + b.keadaan" @click="keBagian(b.id)">
+                <ion-icon :icon="b.keadaan === 'ok' ? checkmarkCircle : b.keadaan === 'opsional' ? ellipseOutline : alertCircleOutline" />
+                <span>{{ b.no }}. {{ b.label }}</span>
+              </button>
+            </div>
+          </section>
+
           <!-- 1. Informasi umum -->
-          <section class="kartu">
-            <h2 class="kartu__judul"><span class="no">1</span> Informasi Lomba</h2>
+          <section id="bagian-info" class="kartu">
+            <h2 class="kartu__judul"><span class="no">1</span> Informasi Lomba<ion-icon v-if="ok('info')" class="kartu__ok" :icon="checkmarkCircle" /></h2>
 
             <label class="field">
               <span class="field__label">Nama lomba <i>*</i></span>
@@ -72,15 +95,17 @@
           </section>
 
           <!-- 2. Tahapan & jadwal -->
-          <section class="kartu">
-            <h2 class="kartu__judul"><span class="no">2</span> Tahapan &amp; Jadwal</h2>
+          <section id="bagian-jadwal" class="kartu">
+            <h2 class="kartu__judul"><span class="no">2</span> Tahapan &amp; Jadwal<ion-icon v-if="ok('jadwal')" class="kartu__ok" :icon="checkmarkCircle" /></h2>
             <p class="kartu__sub">Setiap tahap punya tanggal sendiri. Siswa hanya bisa mendaftar dan mengunggah karya di dalam periodenya.</p>
 
-            <div v-for="t in TAHAPAN" :key="t.kode" class="tahap" :class="'tahap--' + (keadaan[t.kode] ?? 'kosong')">
+            <div class="garis-waktu">
+            <div v-for="(t, ti) in TAHAPAN" :key="t.kode" class="tahap" :class="'tahap--' + (keadaan[t.kode] ?? 'kosong')">
               <div class="tahap__head">
-                <i class="tahap__dot"></i>
+                <i class="tahap__dot">{{ ti + 1 }}</i>
                 <b>{{ t.label }}<i v-if="t.wajib" class="wajib">*</i></b>
                 <span v-if="idLomba && keadaan[t.kode] === 'berjalan'" class="tahap__badge">Berjalan</span>
+                <span v-else-if="durasi(t)" class="tahap__durasi">{{ durasi(t) }}</span>
               </div>
               <small class="tahap__ket">{{ t.ket }}</small>
               <div v-if="t.kode === 'pengumuman'" class="tahap__tgl">
@@ -100,6 +125,7 @@
                 </label>
               </div>
             </div>
+            </div>
             <button type="button" class="btn btn--soft btn--sm" :disabled="kunciSelesai" @click="isiOtomatis">
               <ion-icon :icon="flashOutline" /> Isi tanggal yang kosong secara otomatis
             </button>
@@ -107,8 +133,8 @@
           </section>
 
           <!-- 3. Kuota -->
-          <section class="kartu">
-            <h2 class="kartu__judul"><span class="no">3</span> Kuota Peserta</h2>
+          <section id="bagian-kuota" class="kartu">
+            <h2 class="kartu__judul"><span class="no">3</span> Kuota Peserta <small class="opsional">opsional</small></h2>
             <div class="dua">
               <label class="field">
                 <span class="field__label">Maks. per sekolah tiap bidang</span>
@@ -123,8 +149,8 @@
           </section>
 
           <!-- 4. Bidang lomba -->
-          <section class="kartu">
-            <h2 class="kartu__judul"><span class="no">4</span> Bidang / Cabang Lomba <i class="wajib">*</i></h2>
+          <section id="bagian-bidang" class="kartu">
+            <h2 class="kartu__judul"><span class="no">4</span> Bidang / Cabang Lomba <i class="wajib">*</i><ion-icon v-if="ok('bidang')" class="kartu__ok" :icon="checkmarkCircle" /></h2>
             <p class="kartu__sub">Siswa memilih salah satu bidang saat mendaftar. Mis. lomba seni: Tari Kreasi, Vokal Solo, Lukis.</p>
 
             <article v-for="(b, i) in f.bidang" :key="b.kunci" class="bidang">
@@ -187,8 +213,8 @@
           </section>
 
           <!-- 5. Persyaratan & juknis -->
-          <section class="kartu">
-            <h2 class="kartu__judul"><span class="no">5</span> Persyaratan &amp; Juknis</h2>
+          <section id="bagian-juknis" class="kartu">
+            <h2 class="kartu__judul"><span class="no">5</span> Persyaratan &amp; Juknis<ion-icon v-if="ok('juknis')" class="kartu__ok" :icon="checkmarkCircle" /></h2>
 
             <label class="field">
               <span class="field__label">Persyaratan peserta (satu baris satu syarat)</span>
@@ -215,8 +241,8 @@
           </section>
 
           <!-- 6. Dewan juri -->
-          <section class="kartu kartu--juri">
-            <h2 class="kartu__judul"><span class="no">6</span> Dewan Juri</h2>
+          <section id="bagian-juri" class="kartu kartu--juri">
+            <h2 class="kartu__judul"><span class="no">6</span> Dewan Juri<ion-icon v-if="ok('juri')" class="kartu__ok" :icon="checkmarkCircle" /></h2>
             <p class="kartu__sub">
               Juri ditugaskan per bidang sesuai bidang keahliannya, setelah lomba disimpan.
               <template v-if="idLomba"> {{ bidangTanpaJuri }} dari {{ f.bidang.filter((b) => b.id).length }} bidang belum memiliki juri.</template>
@@ -228,17 +254,18 @@
 
           <p v-if="galat" class="galat galat--besar"><ion-icon :icon="alertCircleOutline" /> {{ galat }}</p>
 
+          <small v-if="!lama || lama.status === 'draf'" class="hint hint--tengah">
+            Draf belum terlihat oleh sekolah dan siswa. Setelah dipublikasikan, siswa &amp; guru menerima notifikasi lomba baru.
+          </small>
+
           <!-- Aksi -->
           <div class="aksi">
             <template v-if="!lama || lama.status === 'draf'">
               <button type="button" class="btn btn--line btn--lg" @click="simpan(false)"><ion-icon :icon="saveOutline" /> Simpan Draf</button>
-              <button type="button" class="btn btn--pri btn--lg" @click="simpan(true)"><ion-icon :icon="megaphoneOutline" /> Simpan &amp; Publikasikan</button>
+              <button type="button" class="btn btn--pri btn--lg" @click="simpan(true)"><ion-icon :icon="megaphoneOutline" /> Publikasikan</button>
             </template>
             <button v-else type="button" class="btn btn--pri btn--lg btn--full" @click="simpan(false)"><ion-icon :icon="saveOutline" /> Simpan Perubahan</button>
           </div>
-          <small v-if="!lama || lama.status === 'draf'" class="hint hint--tengah">
-            Draf belum terlihat oleh sekolah dan siswa. Setelah dipublikasikan, siswa & guru menerima notifikasi lomba baru.
-          </small>
         </form>
       </div>
     </ion-content>
@@ -253,7 +280,7 @@ import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '
 import {
   lockClosedOutline, informationCircleOutline, checkmarkOutline, imageOutline, cloudUploadOutline, flashOutline,
   alertCircleOutline, trashOutline, peopleOutline, personOutline, hammerOutline, addCircleOutline, documentTextOutline,
-  saveOutline, megaphoneOutline,
+  saveOutline, megaphoneOutline, trophyOutline, checkmarkCircle, ellipseOutline,
 } from 'ionicons/icons';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
@@ -491,6 +518,54 @@ function isiOtomatis() {
   j.pengumuman ||= geser(j.selesaiPenjurian, 2);
 }
 
+/* ---------- Kelengkapan per bagian ---------- */
+
+type IdBagian = 'info' | 'jadwal' | 'kuota' | 'bidang' | 'juknis' | 'juri';
+const BAGIAN_WAJIB = 4; // info, jadwal, bidang, juknis
+
+function cekBidang() {
+  const isi = f.bidang.filter((b) => b.nama.trim());
+  return isi.length > 0 && isi.length === f.bidang.length && isi.every((b) => b.jenisKarya.length);
+}
+
+const lengkap = computed<Record<IdBagian, boolean>>(() => ({
+  info: f.judul.trim().length >= 5 && f.jenjang.length > 0,
+  jadwal: !cekUrutanJadwal(f.jadwal, true),
+  kuota: true,
+  bidang: cekBidang(),
+  juknis: !!juknisFile.value || !!lama.value?.juknis,
+  juri: !!idLomba.value && f.bidang.some((b) => b.id) && bidangTanpaJuri.value === 0,
+}));
+const ok = (id: IdBagian) => lengkap.value[id];
+
+const bagian = computed(() =>
+  ([
+    { id: 'info', no: 1, label: 'Informasi', wajib: true },
+    { id: 'jadwal', no: 2, label: 'Jadwal', wajib: true },
+    { id: 'kuota', no: 3, label: 'Kuota', wajib: false },
+    { id: 'bidang', no: 4, label: 'Bidang', wajib: true },
+    { id: 'juknis', no: 5, label: 'Juknis', wajib: true },
+    { id: 'juri', no: 6, label: 'Juri', wajib: false },
+  ] as { id: IdBagian; no: number; label: string; wajib: boolean }[]).map((b) => ({
+    ...b,
+    keadaan: lengkap.value[b.id] && (b.wajib || b.id !== 'kuota') ? 'ok' : b.wajib ? 'kurang' : 'opsional',
+  })),
+);
+const jumlahLengkap = computed(() => (['info', 'jadwal', 'bidang', 'juknis'] as IdBagian[]).filter((k) => lengkap.value[k]).length);
+const siapPublikasi = computed(() => jumlahLengkap.value === BAGIAN_WAJIB);
+
+function keBagian(id: IdBagian) {
+  document.getElementById(`bagian-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** Lama tiap tahap, mis. "21 hari". */
+function durasi(t: (typeof TAHAPAN)[number]): string {
+  const a = f.jadwal[t.mulai];
+  const b = f.jadwal[t.selesai];
+  if (!a || !b || t.mulai === t.selesai || b < a) return '';
+  return `${Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000) + 1} hari`;
+}
+
 /* ---------- Simpan ---------- */
 
 const angka = (v: number | null | '') => (v === '' || v === null || !(Number(v) > 0) ? null : Math.floor(Number(v)));
@@ -578,7 +653,26 @@ function tutup() {
 .fl-content { --background: #f4f6fa; }
 .fl { min-height: 100%; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #191c1e; }
 .fl__memuat { padding: 32px 16px; text-align: center; color: #64748b; }
-.fl__body { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); }
+.fl__body { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 0; }
+.fl__body > section { scroll-margin-top: 80px; }
+
+/* Info & kelengkapan */
+.info { display: flex; gap: 10px; padding: 14px; border: 1px solid #c9d6f2; border-radius: 14px; background: #eef3fd; font-size: 12.5px; line-height: 19px; color: #0f2f6b; }
+.info ion-icon { margin-top: 1px; font-size: 20px; color: #003178; }
+.lengkap { padding: 14px; border: 1px solid #e3e7ee; border-radius: 16px; background: #fff; }
+.lengkap__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.lengkap__head span { font-size: 12px; font-weight: 700; color: #7a4f00; }
+.lengkap__head .lengkap__siap { color: #047857; }
+.lengkap__bar { height: 6px; margin: 10px 0 12px; overflow: hidden; border-radius: 999px; background: #eef1f5; }
+.lengkap__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #003178, #10b981); transition: width 0.3s ease; }
+.lengkap__daftar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.lengkap__item { display: flex !important; align-items: center; gap: 5px; padding: 7px 8px !important; border-radius: 10px; background: #f4f6fa !important; font-size: 11.5px; font-weight: 700; color: #434652; text-align: left; }
+.lengkap__item ion-icon { font-size: 16px; }
+.lengkap__item--ok { background: #ecfdf3 !important; color: #047857; }
+.lengkap__item--kurang ion-icon { color: #d97706; }
+.lengkap__item--opsional ion-icon { color: #94a3b8; }
+.kartu__ok { margin-left: auto; font-size: 20px; color: #10b981; }
+.opsional { margin-left: 4px; font-size: 11px; font-weight: 600; color: #64748b; }
 .fl ion-icon { flex-shrink: 0; }
 
 :where(.fl) button { font-family: inherit; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; }
@@ -635,20 +729,25 @@ function tutup() {
 .poster__kosong small { font-size: 10px; }
 .poster__aksi { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 
-/* Tahapan */
-.tahap { position: relative; padding: 12px 12px 12px 14px; border: 1px solid #e3e7ee; border-left: 4px solid #c9ced8; border-radius: 12px; background: #fbfcfe; }
-.tahap--berjalan { border-left-color: #10b981; background: #f3fbf7; }
-.tahap--selesai { border-left-color: #94a3b8; }
-.tahap--nanti { border-left-color: #3b6fd4; }
-.tahap__head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.tahap__dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; color: #94a3b8; }
-.tahap--berjalan .tahap__dot { color: #10b981; }
-.tahap--nanti .tahap__dot { color: #3b6fd4; }
+/* Tahapan (garis waktu) */
+.garis-waktu { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.garis-waktu::before { content: ''; position: absolute; top: 14px; bottom: 14px; left: 12px; width: 2px; background: #e3e7ee; }
+.tahap { position: relative; padding: 0 0 0 36px; }
+.tahap__head { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 14px; }
+.tahap__dot {
+  position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border: 2px solid #fff; border-radius: 50%; background: #c9ced8; box-sizing: border-box;
+  font-size: 11px; font-style: normal; font-weight: 800; color: #fff; box-shadow: 0 0 0 1px #e3e7ee;
+}
+.tahap--nanti .tahap__dot { background: #3b6fd4; }
+.tahap--berjalan .tahap__dot { background: #10b981; }
+.tahap--selesai .tahap__dot { background: #94a3b8; }
 .tahap__badge { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #d1fae5; font-size: 10px; font-weight: 800; color: #047857; }
-.tahap__ket { display: block; margin: 2px 0 8px 16px; font-size: 11px; color: #64748b; }
-.tahap__tgl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tahap__durasi { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #eef3ff; font-size: 10.5px; font-weight: 700; color: #003178; }
+.tahap__ket { display: block; margin: 0 0 8px; font-size: 11px; color: #64748b; }
+.tahap__tgl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border: 1px solid #e3e7ee; border-radius: 12px; background: #fbfcfe; }
 .tahap__tgl label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: #475569; }
-
+.tahap__tgl .input { min-height: 40px; padding: 8px 10px; font-size: 13px; }
 /* Bidang */
 .bidang { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #dfe5ef; border-radius: 14px; background: #fbfcfe; }
 .bidang__head { display: flex; align-items: center; gap: 8px; }
@@ -677,7 +776,12 @@ function tutup() {
 .btn--lg { flex: 1; padding: 14px 12px; font-size: 14px; }
 .btn--full { width: 100%; }
 
-.aksi { display: flex; gap: 10px; }
+.aksi {
+  position: sticky; bottom: 0; z-index: 5; display: flex; gap: 10px;
+  margin: 0 -16px; padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  border-top: 1px solid #e3e7ee; background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -6px 16px rgba(15, 23, 42, 0.06);
+}
 
 .galat { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 17px; color: #b42318; }
 .galat--besar { padding: 12px; border-radius: 12px; background: #fdecec; }

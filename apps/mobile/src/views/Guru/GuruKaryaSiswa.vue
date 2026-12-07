@@ -1,7 +1,7 @@
 <template>
   <ion-page>
-    <AppTopbar judul="Karya Siswa" :subjudul="akun?.sekolah || 'Sekolah Anda'">
-      <button class="app-topbar__btn" type="button" aria-label="Filter" @click="pilihFilter"><ion-icon :icon="optionsOutline" /></button>
+    <AppTopbar judul="Karya Siswa" subjudul="Portal Guru Pembimbing">
+      <template #akhir><AvatarAkun peran="guru" /></template>
     </AppTopbar>
 
     <ion-content :fullscreen="true" class="page">
@@ -143,6 +143,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
@@ -150,7 +151,7 @@ import {
   IonRefresher, IonRefresherContent, onIonViewWillEnter,
 } from '@ionic/vue';
 import {
-  arrowBack, optionsOutline, notificationsOutline, businessOutline, cloudUploadOutline,
+  arrowBack, notificationsOutline, businessOutline, cloudUploadOutline,
   addCircleOutline, timeOutline, personOutline, attachOutline, eyeOutline, closeCircleOutline,
   warningOutline, documentAttachOutline, chatboxEllipsesOutline, statsChartOutline,
   shareSocialOutline, informationCircleOutline, filmOutline, hardwareChipOutline,

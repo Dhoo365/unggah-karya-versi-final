@@ -1,7 +1,7 @@
 <template>
   <ion-page>
-    <AppTopbar judul="Katalog Lomba" subjudul="Lomba aktif Kota Manado">
-      <button class="app-topbar__btn" type="button" aria-label="Cari" @click="cari"><ion-icon :icon="searchOutline" /></button>
+    <AppTopbar judul="Katalog Lomba" subjudul="Portal Guru Pembimbing">
+      <template #akhir><AvatarAkun peran="guru" /></template>
     </AppTopbar>
 
     <ion-content :fullscreen="true" class="page">
@@ -36,10 +36,11 @@
         </div>
 
         <!-- Hasil pencarian -->
-        <div v-if="kataKunci" class="search-tag">
-          <span><ion-icon :icon="searchOutline" /> Hasil untuk "<b>{{ kataKunci }}</b>"</span>
-          <button aria-label="Hapus pencarian" @click="kataKunci = ''"><ion-icon :icon="closeCircle" /></button>
-        </div>
+        <label class="search-tag">
+          <ion-icon :icon="searchOutline" />
+          <input v-model.trim="kataKunci" type="search" placeholder="Cari judul, cabang, atau bidang lomba" />
+          <button v-if="kataKunci" type="button" aria-label="Hapus pencarian" @click="kataKunci = ''"><ion-icon :icon="closeCircle" /></button>
+        </label>
 
         <!-- Info wilayah -->
         <section class="info">
@@ -175,6 +176,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonHeader, IonToolbar, IonContent, IonButtons, IonButton, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
@@ -334,15 +336,6 @@ const tampil = computed(() => {
     return [...list].sort((a, b) => (a.batasTanggal ?? '9999').localeCompare(b.batasTanggal ?? '9999'));
   return list;
 });
-
-async function cari() {
-  const d = await formAlert(
-    'Cari Lomba',
-    [{ name: 'q', type: 'search', placeholder: 'Judul, cabang, atau bidang lomba', value: kataKunci.value }],
-    'Cari',
-  );
-  if (d) kataKunci.value = (d.q ?? '').trim();
-}
 
 async function sesuaikan() {
   const p = await pilihMenu('Urutkan Lomba', [
@@ -544,10 +537,21 @@ button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
   font-size: 12.5px;
   color: #334155;
 }
-.search-tag span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.search-tag > ion-icon {
+  flex: none;
+  font-size: 18px;
+  color: #64748b;
+}
+.search-tag input {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  color: #191c1e;
+  outline: none;
 }
 .search-tag button {
   display: flex;

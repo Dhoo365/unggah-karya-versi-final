@@ -2,9 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="eks-content">
       <div class="eks">
-        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Pimpinan • Kota Manado">
-          <button class="app-topbar__btn" type="button" aria-label="Agenda" @click="bukaAgenda"><ion-icon :icon="calendarOutline" /></button>
-          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Menu akun" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
+        <AppTopbar judul="Dasbor Eksekutif" subjudul="Portal Pimpinan • Kota Manado">
+          <template #akhir><AvatarAkun peran="pimpinan" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -160,11 +159,11 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   businessOutline,
-  calendarOutline,
   calendarNumberOutline,
   notificationsOutline,
   syncOutline,
@@ -193,7 +192,7 @@ import {
 } from '../../services/pimpinanService';
 import { PesanError } from '../../lib/supabase';
 
-const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, buka, info, toast, pantauJuri, inisialAkun } = usePimpinanAksi();
+const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, buka, info, toast, pantauJuri } = usePimpinanAksi();
 
 const pimpinan = ref({ name: '', role: 'Pimpinan', initial: '' });
 const dasbor = ref<Dasbor | null>(null);

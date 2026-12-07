@@ -4,8 +4,8 @@
       <div class="page">
 
         <!-- Header -->
-        <AppTopbar judul="Karya Saya" subjudul="Hasil lomba &amp; prestasi">
-          <button class="app-topbar__btn" type="button" aria-label="Dokumen" @click="menuDokumen"><ion-icon :icon="documentTextOutline" /></button>
+        <AppTopbar judul="Karya Saya" subjudul="Portal Siswa • Kota Manado">
+          <template #akhir><AvatarAkun peran="siswa" /></template>
         </AppTopbar>
 
         <main class="main">
@@ -36,6 +36,10 @@
                 </div>
                 <small class="stat-box__ket">{{ berjalan.length }} sedang berjalan • {{ karya.length - berjalan.length }} selesai</small>
               </div>
+            </div>
+
+            <div class="dok-aksi">
+              <button type="button" class="dok-aksi__btn" @click="buka(SISWA_ROUTES.validasi, 'Validasi sertifikat')"><ion-icon :icon="ribbonOutline" /> Ajukan prestasi dari luar SIKARYA</button>
             </div>
 
             <div class="profile-card__footer">
@@ -177,6 +181,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { cetakPortofolio as cetakPortofolioPdf } from '../../lib/portofolio';
 import { bukaSertifikat } from '../../lib/sertifikat';
 import { ref, reactive, computed } from 'vue';
@@ -378,14 +383,6 @@ function cetakPortofolio() {
   }
 }
 
-async function menuDokumen() {
-  const p = await pilihMenu('Dokumen Prestasi', [
-    { text: 'Cetak Portofolio Prestasi (PDF)', value: 'portofolio' },
-    { text: 'Ajukan Prestasi dari Luar SIKARYA', value: 'validasi' },
-  ]);
-  if (p === 'portofolio') cetakPortofolio();
-  else if (p === 'validasi') buka(SISWA_ROUTES.validasi, 'Validasi sertifikat');
-}
 
 </script>
 
@@ -538,6 +535,30 @@ small {
   color: rgba(255, 255, 255, 0.85);
 }
 
+.dok-aksi {
+  display: grid;
+  margin-top: 12px;
+}
+.dok-aksi__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+}
+.dok-aksi__btn ion-icon {
+  flex: none;
+  font-size: 16px;
+}
 .profile-card__stats {
   display: grid;
   grid-template-columns: 1fr 1fr;

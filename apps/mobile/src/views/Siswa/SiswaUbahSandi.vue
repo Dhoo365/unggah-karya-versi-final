@@ -4,24 +4,7 @@
       <div class="page">
 
         <!-- Header -->
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="kembali(SISWA_ROUTES.profil)">
-              <ion-icon :icon="arrowBack" />
-            </button>
-
-            <div class="brand__text">
-              <strong>Keamanan Akun</strong>
-              <span>Ubah Kata Sandi Siswa</span>
-            </div>
-          </div>
-
-          <div class="bar__actions">
-            <button class="icon-btn" type="button" aria-label="Bantuan" @click="hubungiOperator">
-              <ion-icon :icon="helpCircleOutline" />
-            </button>
-          </div>
-        </header>
+        <AppTopbar judul="Ubah Kata Sandi" :subjudul="'Portal Siswa • Kota Manado'" kembali @kembali="kembali(SISWA_ROUTES.profil)" />
 
         <main class="main">
 
@@ -189,11 +172,10 @@
 </template>
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, nextTick, reactive, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
-  arrowBack,
-  helpCircleOutline,
   schoolOutline,
   lockClosedOutline,
   eyeOutline,

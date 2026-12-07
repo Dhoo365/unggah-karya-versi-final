@@ -1,8 +1,7 @@
-import { computed, nextTick, ref } from 'vue';
 import { useIonRouter } from '@ionic/vue';
 import { useGuruAksi } from './useGuruAksi';
-import { keluarAdmin, ambilAkunAdmin, type AkunAdmin } from '../services/adminService';
-import { inisialNama } from '../services/pimpinanService';
+import { keluarAdmin } from '../services/adminService';
+import { bukaMenuSamping } from './useMenuSamping';
 
 /**
  * Alamat halaman admin. SESUAIKAN dengan path di src/router/index.ts.
@@ -27,26 +26,6 @@ export const ADMIN_ROUTES = {
   notifikasi: '/notifikasi',
 };
 
-/* ---------- Menu samping & akun (dibagi semua halaman admin) ---------- */
-
-/** Menu samping admin (dirender sekali di App.vue). */
-export const drawerAdmin = ref(false);
-/** Komponen menu baru dipasang setelah pertama kali dibuka (peran lain tidak ikut memuat). */
-export const drawerAdminSiap = ref(false);
-/** Akun admin yang login, untuk avatar & kepala menu samping. */
-export const akunAdmin = ref<AkunAdmin | null>(null);
-let akunDimuat = false;
-
-export function muatAkunAdmin(paksa = false) {
-  if (akunDimuat && !paksa) return;
-  akunDimuat = true;
-  ambilAkunAdmin()
-    .then((a) => (akunAdmin.value = a))
-    .catch(() => (akunDimuat = false));
-}
-
-const inisialAkun = computed(() => (akunAdmin.value ? inisialNama(akunAdmin.value.nama) : ''));
-
 /**
  * Aksi bersama untuk halaman admin.
  * Memakai ulang fungsi bantu dari useGuruAksi (toast, konfirmasi, formAlert, jalankan, dll.)
@@ -55,7 +34,6 @@ const inisialAkun = computed(() => (akunAdmin.value ? inisialNama(akunAdmin.valu
 export function useAdminAksi() {
   const g = useGuruAksi();
   const ionRouter = useIonRouter();
-  muatAkunAdmin();
 
   function kembali(fallback = ADMIN_ROUTES.dashboard) {
     g.kembali(fallback);
@@ -75,17 +53,12 @@ export function useAdminAksi() {
     if (!ok) return;
     const r = await g.jalankan('Keluar...', keluarAdmin);
     if (!r) return;
-    drawerAdmin.value = false;
-    akunAdmin.value = null;
-    akunDimuat = false;
     ionRouter.navigate(ADMIN_ROUTES.login, 'root', 'replace');
   }
 
   /** Avatar di pojok kanan atas: buka menu samping (profil + navigasi lengkap). */
   function bukaMenuAkun() {
-    muatAkunAdmin(true);
-    drawerAdminSiap.value = true;
-    void nextTick(() => (drawerAdmin.value = true));
+    bukaMenuSamping('admin');
   }
 
   /** Unduh berkas lewat tautan (di HP dibuka oleh browser / penampil PDF). */
@@ -98,5 +71,5 @@ export function useAdminAksi() {
     a.click();
   }
 
-  return { ...g, kembali, bukaNotifikasi, keluar, bukaMenuAkun, unduhUrl, inisialAkun };
+  return { ...g, kembali, bukaNotifikasi, keluar, bukaMenuAkun, unduhUrl };
 }

@@ -1,15 +1,15 @@
 <template>
   <ion-app>
     <ion-router-outlet />
-    <AdminDrawer v-if="drawerAdminSiap" />
+    <MenuSamping v-if="menuSamping.peran" :key="menuSamping.peran" :peran="menuSamping.peran" />
   </ion-app>
 </template>
 
 <script setup>
 import { defineAsyncComponent } from 'vue';
 import { IonApp, IonRouterOutlet } from '@ionic/vue';
-import { drawerAdminSiap } from './composables/useAdminAksi';
+import { menuSamping } from './composables/useMenuSamping';
 
-// Menu samping admin: satu untuk semua halaman admin, dimuat saat pertama dibuka.
-const AdminDrawer = defineAsyncComponent(() => import('./views/admin/AdminDrawer.vue'));
+// Menu samping semua peran (dibuka dari avatar di pojok kanan atas), dimuat saat pertama dibuka.
+const MenuSamping = defineAsyncComponent(() => import('./components/MenuSamping.vue'));
 </script>

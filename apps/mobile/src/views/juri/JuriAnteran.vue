@@ -2,8 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="antrean-content">
       <div class="antrean">
-        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Juri • Kota Manado">
-          <button class="app-topbar__btn" type="button" aria-label="Jadwal" @click="bukaJadwal"><ion-icon :icon="calendarOutline" /></button>
+        <AppTopbar judul="Antrean Penilaian" subjudul="Portal Juri • Kota Manado">
+          <template #akhir><AvatarAkun peran="juri" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -135,6 +135,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';

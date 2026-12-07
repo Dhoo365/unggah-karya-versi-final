@@ -2,8 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="lomba-content">
       <div class="page">
-        <AppTopbar judul="Admin SIKARYA" subjudul="Kelola Lomba • Kota Manado">
-          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
+        <AppTopbar judul="Kelola Lomba" subjudul="Admin SIKARYA • Kota Manado">
+          <template #akhir><AvatarAkun peran="admin" /></template>
         </AppTopbar>
 
         <main class="main">
@@ -221,6 +221,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, reactive, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { shieldCheckmarkOutline, notificationsOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, shieldHalfOutline, alertCircleOutline, timeOutline } from 'ionicons/icons';
@@ -236,7 +237,7 @@ import {
 import { namaBerkas, PesanError } from '../../lib/supabase';
 import { daftarTahap, tahapSekarang, diarsipkan, tahunLomba, ARSIP_HARI, hariIniWita } from '../../lib/tahapanLomba';
 
-const { buka, bukaNotifikasi, bukaMenuAkun, inisialAkun, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast } = useAdminAksi();
+const { buka, bukaNotifikasi, bukaMenuAkun, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast } = useAdminAksi();
 const ionRouter = useIonRouter();
 
 const query = ref('');

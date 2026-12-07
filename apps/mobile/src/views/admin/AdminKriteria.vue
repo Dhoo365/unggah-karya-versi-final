@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="kriteria-content">
       <div class="kriteria">
         <AppTopbar judul="Kriteria &amp; Rubrik" subjudul="Admin SIKARYA • Kota Manado">
-          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
+          <template #akhir><AvatarAkun peran="admin" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -120,6 +120,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
@@ -152,7 +153,7 @@ import {
 import { PesanError } from '../../lib/supabase';
 
 const {
-  bukaNotifikasi, bukaMenuAkun, inisialAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
+  bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
 } = useAdminAksi();
 
 type Kriteria = {

@@ -2,7 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="riwayat-content">
       <div class="riwayat">
-        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Juri • Kota Manado">
+        <AppTopbar judul="Riwayat Penilaian" subjudul="Portal Juri • Kota Manado">
+          <template #akhir><AvatarAkun peran="juri" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -124,6 +125,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {

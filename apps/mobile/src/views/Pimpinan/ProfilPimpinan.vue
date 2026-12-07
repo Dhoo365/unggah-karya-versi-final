@@ -2,9 +2,8 @@
   <ion-page>
     <ion-content :fullscreen="true" class="profil-content">
       <div class="profil">
-        <AppTopbar judul="SIKARYA Dikda Sulut" subjudul="Portal Pimpinan • Kota Manado">
-          <button class="app-topbar__btn" type="button" aria-label="Agenda" @click="bukaAgenda"><ion-icon :icon="calendarOutline" /></button>
-          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Menu akun" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
+        <AppTopbar judul="Profil Pimpinan" subjudul="Portal Pimpinan • Kota Manado">
+          <template #akhir><AvatarAkun peran="pimpinan" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -120,11 +119,11 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   businessOutline,
-  calendarOutline,
   notificationsOutline,
   shieldCheckmarkOutline,
   checkmarkCircleOutline,
@@ -153,7 +152,7 @@ import { ambilAkunPimpinan, ambilDasbor, inisialNama, type AkunPimpinan, type Da
 import { gantiSandiAkun, PesanError } from '../../lib/supabase';
 
 const {
-  bukaAgenda, bukaNotifikasi, bukaMenuAkun, bukaBantuan, buka, bukaUrl, keluar, jalankan, toast, formAlert, info, inisialAkun,
+  bukaAgenda, bukaNotifikasi, bukaMenuAkun, bukaBantuan, buka, bukaUrl, keluar, jalankan, toast, formAlert, info,
 } = usePimpinanAksi();
 
 const akun = ref<AkunPimpinan | null>(null);

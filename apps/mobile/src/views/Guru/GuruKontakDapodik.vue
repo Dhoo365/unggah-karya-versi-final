@@ -3,18 +3,7 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <header class="bar">
-          <div class="brand">
-            <button class="icon-btn" type="button" aria-label="Kembali" @click="tutup">
-              <ion-icon :icon="arrowBack" />
-            </button>
-
-            <div class="brand__text">
-              <strong>Kontak &amp; Data Diri</strong>
-              <span>SIKARYA Dikda Sulut • Akun Pendidik</span>
-            </div>
-          </div>
-        </header>
+        <AppTopbar judul="Kontak &amp; Data Diri" :subjudul="'Portal Guru Pembimbing'" kembali @kembali="tutup" />
 
         <main class="main">
 
@@ -166,6 +155,7 @@
 
 
 <script setup lang="ts">
+import AppTopbar from '../../components/AppTopbar.vue';
 
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
@@ -176,7 +166,6 @@ import {
 } from '@ionic/vue';
 
 import {
-  arrowBack,
   shieldCheckmarkOutline,
   checkmarkCircleOutline,
   checkmarkCircle,

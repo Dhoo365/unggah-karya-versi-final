@@ -3,8 +3,8 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <AppTopbar judul="SIKARYA Dikda Sulut" :subjudul="akun?.sekolah || 'Portal Guru Pembimbing'">
-          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="bukaMenuGuru"><ion-icon :icon="menuOutline" /></button></template>
+        <AppTopbar judul="Profil" subjudul="Portal Guru Pembimbing">
+          <template #akhir><AvatarAkun peran="guru" /></template>
         </AppTopbar>
 
         <main class="main">
@@ -261,6 +261,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -272,7 +273,6 @@ import {
 } from '@ionic/vue';
 
 import {
-  menuOutline,
   notificationsOutline,
   settingsOutline,
   checkmarkCircle,

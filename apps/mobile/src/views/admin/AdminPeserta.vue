@@ -4,7 +4,7 @@
       <div class="page">
 
         <AppTopbar judul="Data Peserta" subjudul="Admin SIKARYA • Kota Manado">
-          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
+          <template #akhir><AvatarAkun peran="admin" /></template>
         </AppTopbar>
 
 
@@ -394,6 +394,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref } from 'vue';
 
 import {
@@ -415,7 +416,7 @@ import {
 import { namaBerkas, PesanError } from '../../lib/supabase';
 
 const {
-  buka, bukaNotifikasi, bukaMenuAkun, inisialAkun, formAlert, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
+  buka, bukaNotifikasi, bukaMenuAkun, formAlert, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
 } = useAdminAksi();
 
 const query = ref('');

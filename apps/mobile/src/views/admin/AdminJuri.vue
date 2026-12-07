@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="juri-content">
       <div class="juri">
         <AppTopbar judul="Kelola Dewan Juri" subjudul="Admin SIKARYA • Kota Manado">
-          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
+          <template #akhir><AvatarAkun peran="admin" /></template>
         </AppTopbar>
 
         <div class="body">
@@ -101,6 +101,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { shieldCheckmarkOutline, notificationsOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline, hourglassOutline, closeCircleOutline } from 'ionicons/icons';
@@ -114,7 +115,7 @@ import {
 import { PesanError } from '../../lib/supabase';
 
 const {
-  buka, bukaNotifikasi, bukaMenuAkun, inisialAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info, toast,
+  buka, bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info, toast,
 } = useAdminAksi();
 
 const query = ref('');

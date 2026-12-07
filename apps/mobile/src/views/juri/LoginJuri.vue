@@ -26,7 +26,7 @@
         <section class="form">
           <div class="field">
             <div class="field__head">
-              <label class="field__label" for="nip">NIP / NIDN / ID Juri Resmi</label>
+              <label class="field__label" for="nip">NIP / NIDN / ID Juri</label>
               <a class="field__link field__link--small" href="#" @click.prevent="bukaDokumen('sk-disdikbud')">SK Dikda Sulut 2026</a>
             </div>
             <div class="input">

@@ -1,359 +1,178 @@
 <template>
   <ion-page>
-    <ion-content :fullscreen="true" class="adm-content">
-      <div class="adm">
-        <!-- Top bar -->
-        <header class="topbar">
-          <button class="icon-btn" type="button" aria-label="Kembali" @click="goBack">
+    <ion-content :fullscreen="true" class="login-content">
+      <div class="login">
+        <div class="nav">
+          <button class="nav__back" type="button" aria-label="Kembali" @click="kembali(ADMIN_ROUTES.portal)">
             <ion-icon :icon="arrowBackOutline" />
           </button>
+          <span class="nav__badge"><i class="nav__dot"></i> Portal Admin</span>
+          <span class="nav__space"></span>
+        </div>
 
-          <div class="brand-badge logo-wadah" aria-hidden="true"><LogoSikarya varian="ubin" ukuran="100%" /></div>
-
-          <div class="topbar__text">
-            <span>SIKARYA SULUT</span>
-            <strong>Login Administrator</strong>
+        <header class="hero">
+          <div class="hero__logo">
+            <LogoSikarya />
+            <span class="hero__role"><ion-icon :icon="shieldCheckmarkOutline" /></span>
           </div>
 
-          <button
-            class="avatar-btn"
-            type="button"
-            aria-label="Profil Administrator"
-            @click="openProfileInfo"
-          >
-            <img
-              src="https://api.dicebear.com/9.x/avataaars/svg?seed=AdminSulut&backgroundColor=e2e8f0"
-              alt="Profil"
-            />
-          </button>
+          <span class="hero__pill">Admin • Dikda Prov. Sulawesi Utara</span>
+          <h1 class="hero__title">Masuk Portal Admin</h1>
+          <p class="hero__desc">
+            Khusus tim pengelola lomba dan verifikator Dikda Sulut. Masuk menggunakan NIP / ID petugas dan kata sandi
+            akun Anda.
+          </p>
         </header>
 
-        <main class="body">
-          <!-- Emblem & Title -->
-          <section class="hero">
-            <div class="hero__emblem">
-              <div class="hero__card">
-                <ion-icon :icon="cloudUploadOutline" class="hero__main-icon" />
-                <span class="hero__sparkle"><ion-icon :icon="sparklesOutline" /></span>
-              </div>
-              <span class="hero__shield" aria-hidden="true">
-                <ion-icon :icon="shieldHalfOutline" />
-              </span>
+        <section class="form">
+          <div class="field">
+            <div class="field__head">
+              <label class="field__label" for="nip">NIP / ID Petugas</label>
             </div>
-
-            <div class="security-pill">
-              <ion-icon :icon="shieldCheckmarkOutline" />
-              <span>SISTEM TERPROTEKSI • AKSES KHUSUS ADMINISTRATOR</span>
-            </div>
-
-            <h1 class="hero__title">Login Portal Administrator</h1>
-            <p class="hero__desc">
-              Masuk dengan NIP/ID Dinas dan Kredensial Resmi Dikda Sulut Wilayah Kota Manado
-            </p>
-          </section>
-
-          <!-- Official Zone Banner -->
-          <section class="zone-banner" aria-label="Zona Resmi">
-            <div class="zone-banner__icon">
-              <ion-icon :icon="shieldCheckmarkOutline" />
-            </div>
-            <div class="zone-banner__body">
-              <div class="zone-banner__top">
-                <strong>DIKDA SULUT • KOTA MANADO</strong>
-                <span class="zone-banner__dot"></span>
-                <span>Zona Resmi</span>
-              </div>
-              <p>
-                Khusus Tim Pengelola Lomba dan Verifikator Data Peserta
-                Dikda Sulut.
-              </p>
-            </div>
-          </section>
-
-          <!-- Form Login -->
-          <form class="form" @submit.prevent="handleLogin" novalidate>
-            <!-- NIP / ID Petugas -->
-            <div class="field">
-              <div class="field__label-row">
-                <label for="nip" class="field__label">Nomor Induk Pegawai (NIP) / ID Petugas</label>
-                <span class="field__hint field__hint--blue">Wajib ASN/PPPK</span>
-              </div>
-              <div class="input-box" :class="{ 'input-box--error': !!errors.nip }">
-                <ion-icon :icon="idCardOutline" class="input-box__leading" />
-                <input
-                  id="nip"
-                  v-model.trim="form.nip"
-                  type="text"
-                  maxlength="18"
-                  @input="errors.nip = undefined"
-                  inputmode="numeric"
-                  autocomplete="username"
-                  placeholder="198503122010011008"
-                />
-              </div>
-              <p v-if="errors.nip" class="field__error">{{ errors.nip }}</p>
-            </div>
-
-            <!-- Kata Sandi Dinas -->
-            <div class="field">
-              <div class="field__label-row">
-                <label for="password" class="field__label">Kata Sandi Dinas</label>
-                <span class="field__hint">Enkripsi 256-Bit</span>
-              </div>
-              <div class="input-box" :class="{ 'input-box--error': !!errors.password }">
-                <ion-icon :icon="lockClosedOutline" class="input-box__leading" />
-                <input
-                  id="password"
-                  v-model="form.password"
-                  :type="showPassword ? 'text' : 'password'"
-                  @input="errors.password = undefined"
-                  autocomplete="current-password"
-                  placeholder="••••••••••••••"
-                />
-                <button
-                  type="button"
-                  class="input-box__eye"
-                  :aria-label="showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'"
-                  @click="showPassword = !showPassword"
-                >
-                  <ion-icon :icon="showPassword ? eyeOffOutline : eyeOutline" />
-                </button>
-              </div>
-              <p v-if="errors.password" class="field__error">{{ errors.password }}</p>
-            </div>
-
-            <!-- Unit Kerja Otoritas -->
-            <div class="field">
-              <div class="field__label-row">
-                <label for="unit" class="field__label">Unit Kerja Otoritas</label>
-              </div>
-              <div class="input-box">
-                <ion-icon :icon="businessOutline" class="input-box__leading" />
-                <select id="unit" v-model="form.unit" class="select-control">
-                  <option value="disdikbud-manado-pembinaan">
-                    Dikda Sulut - Seksi Pembinaa
-                  </option>
-                  <option value="disdikbud-manado-dapodik">
-                    Dikda Sulut - Verifikator Data Peserta
-                  </option>
-                  <option value="tim-lomba-sikarya">
-                    Tim Pengelola Lomba SIKARYA Sulut
-                  </option>
-                </select>
-                <ion-icon :icon="chevronDownOutline" class="input-box__chevron" />
-              </div>
-            </div>
-
-            <!-- Ingat Perangkat & Lupa Kredensial -->
-            <div class="meta-row">
-              <label class="check">
-                <input v-model="form.rememberDevice" type="checkbox" />
-                <span class="check__box" aria-hidden="true">
-                  <ion-icon v-if="form.rememberDevice" :icon="checkmarkOutline" />
-                </span>
-                <span>Ingat Perangkat Ini</span>
-              </label>
-
-              <button type="button" class="link-btn" @click="forgotCredential">
-                Lupa Kredensial?
-              </button>
-            </div>
-
-            <!-- Primary CTA -->
-            <button class="cta" type="submit" :disabled="loading" :aria-busy="loading">
-              <span>{{ loading ? 'Memverifikasi...' : 'Masuk ke Dashboard Pengelola' }}</span>
-              <ion-icon
-                :icon="loading ? syncOutline : arrowForwardOutline"
-                :class="{ spin: loading }"
+            <div class="input">
+              <ion-icon class="input__icon" :icon="idCardOutline" />
+              <input
+                id="nip"
+                v-model="nip"
+                class="input__control"
+                type="text"
+                inputmode="text"
+                autocomplete="username"
+                placeholder="Contoh: 198503122010011008"
+                @keyup.enter="fokusSandi"
               />
-            </button>
-          </form>
-
-          <!-- Security Audit Alert -->
-          <section class="audit-alert" role="status" aria-live="polite">
-            <div class="audit-alert__head">
-              <ion-icon :icon="hammerOutline" class="audit-alert__icon" />
-              <strong>PERHATIAN AUDIT KEAMANAN</strong>
             </div>
-            <p class="audit-alert__text">
-              Setiap aktivitas login, perubahan data peserta, dan verifikasi berkas dicatat secara
-              otomatis dalam log sistem
-              <span class="audit-alert__link" @click="openAuditInfo">Dikda Sulut.</span>
-            </p>
+            <p class="field__hint"><ion-icon :icon="informationCircleOutline" /> Kelola lomba, verifikasi akun, dan laporan</p>
+          </div>
 
-            <!-- Floating Toast Overlay mirip gambar -->
-            <div v-if="toastVisible" class="toast-bar">
-              <ion-icon :icon="informationCircleOutline" class="toast-bar__icon" />
-              <span class="toast-bar__msg">{{ toastMessage }}</span>
-              <button
-                type="button"
-                class="toast-bar__close"
-                aria-label="Tutup notifikasi"
-                @click="toastVisible = false"
-              >
-                <ion-icon :icon="closeOutline" />
+          <div class="field">
+            <div class="field__head">
+              <label class="field__label" for="pass">Kata Sandi</label>
+              <a class="field__link" href="#" @click.prevent="lupaSandi">Lupa Kata Sandi?</a>
+            </div>
+            <div class="input">
+              <ion-icon class="input__icon" :icon="lockClosedOutline" />
+              <input
+                id="pass"
+                v-model="password"
+                class="input__control"
+                :type="show ? 'text' : 'password'"
+                autocomplete="current-password"
+                placeholder="Masukkan kata sandi terdaftar"
+                @keyup.enter="submit"
+              />
+              <button class="input__eye" type="button" :aria-label="show ? 'Sembunyikan' : 'Tampilkan'" @click="show = !show">
+                <ion-icon :icon="show ? eyeOffOutline : eyeOutline" />
               </button>
             </div>
-          </section>
-
-          <!-- Help & Back to Student/Teacher Portal -->
-          <div class="support">
-            <p class="support__hotline" role="button" tabindex="0" @click="teleponHotline" @keydown.enter="teleponHotline">
-              <ion-icon :icon="headsetOutline" />
-              <span>
-                Bantuan Teknis IT Balai Tekkomdik: <strong>(0431) 851-7782</strong>
-              </span>
-            </p>
-
-            <button type="button" class="portal-switch" @click="backToPortal">
-              <ion-icon :icon="arrowBackOutline" />
-              <span>Bukan Administrator? Kembali ke Portal Siswa &amp; Guru</span>
-            </button>
           </div>
-        </main>
 
-        <footer class="foot">
-          SIKARYA V2.4 • DINAS PENDIDIKAN DAERAH PROVINSI SULAWESI UTARA
-        </footer>
+          <div class="row">
+            <label class="remember">
+              <input v-model="remember" class="remember__box" type="checkbox" />
+              <span>Ingat Saya di Perangkat Ini</span>
+            </label>
+            <span class="secure"><ion-icon :icon="shieldOutline" /> Aman (SSL 256-bit)</span>
+          </div>
+
+          <button class="submit" type="button" :disabled="memuat" @click="submit">
+            {{ memuat ? 'Memverifikasi...' : 'Masuk ke Portal Admin' }}
+            <ion-icon v-if="!memuat" :icon="arrowForwardOutline" />
+          </button>
+
+        </section>
+
+        <section class="help">
+          <div class="help__icon"></div>
+          <div class="help__body">
+            <b class="help__title">Belum Memiliki Akun?</b>
+            <p class="help__text">
+              Akun admin dibuat oleh tim teknis SIKARYA. Hubungi helpdesk untuk pendaftaran dan pemulihan
+              akses.
+            </p>
+            <a class="help__link" href="#" @click.prevent="bukaBantuan"><ion-icon :icon="headsetOutline" /> Hubungi Helpdesk</a>
+          </div>
+        </section>
       </div>
     </ion-content>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { IonPage, IonContent, IonIcon, useIonRouter } from '@ionic/vue';
+import { ref } from 'vue';
+import { IonPage, IonContent, IonIcon, useIonRouter, onIonViewWillEnter } from '@ionic/vue';
 import {
   arrowBackOutline,
-  arrowForwardOutline,
-  businessOutline,
-  checkmarkOutline,
-  chevronDownOutline,
-  closeOutline,
-  cloudUploadOutline,
-  eyeOffOutline,
-  eyeOutline,
-  hammerOutline,
-  headsetOutline,
+  shieldCheckmarkOutline,
   idCardOutline,
   informationCircleOutline,
   lockClosedOutline,
-  shieldCheckmarkOutline,
-  shieldHalfOutline,
-  sparklesOutline,
-  syncOutline,
+  eyeOutline,
+  eyeOffOutline,
+  shieldOutline,
+  arrowForwardOutline,
+  headsetOutline,
 } from 'ionicons/icons';
+
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import { loginAdmin, kirimResetSandiAdmin, aturSandiBaru, ambilAkunAdmin } from '../../services/adminService';
-import { PesanError, perluAturSandi, selesaiPemulihanSandi, supabase } from '../../lib/supabase';
+import { perluAturSandi, selesaiPemulihanSandi, supabase } from '../../lib/supabase';
 import LogoSikarya from '../../components/LogoSikarya.vue';
 
 const ionRouter = useIonRouter();
-const { kembali, info, formAlert, jalankan, toast } = useAdminAksi();
+const { kembali, bukaBantuan, toast, formAlert, jalankan } = useAdminAksi();
 
-const KUNCI_INGAT = 'sikarya-admin-ingat';
-const HOTLINE = 'tel:04318517782';
+const KUNCI_INGAT = 'sikarya_admin_nip'; // hanya NIP yang disimpan, BUKAN kata sandi
 
-const form = reactive({
-  nip: '',
-  password: '',
-  unit: 'disdikbud-manado-pembinaan',
-  rememberDevice: false,
-});
+const nip = ref('');
+const password = ref('');
+const show = ref(false);
+const remember = ref(false);
+const memuat = ref(false);
 
-const errors = reactive<{ nip?: string; password?: string }>({});
-const showPassword = ref(false);
-const loading = ref(false);
-const toastVisible = ref(false);
-const toastMessage = ref('');
-
-function showToast(msg: string) {
-  toastMessage.value = msg;
-  toastVisible.value = true;
-}
-
-// Isi otomatis NIP & unit jika "Ingat Perangkat Ini" pernah dicentang
-onMounted(() => {
+onIonViewWillEnter(() => {
+  password.value = '';
   aturSandiDariEmail();
   try {
-    const raw = localStorage.getItem(KUNCI_INGAT);
-    if (!raw) return;
-    const d = JSON.parse(raw);
-    form.nip = d.nip ?? '';
-    form.unit = d.unit ?? form.unit;
-    form.rememberDevice = true;
+    const tersimpan = localStorage.getItem(KUNCI_INGAT);
+    if (tersimpan) {
+      nip.value = tersimpan;
+      remember.value = true;
+    }
   } catch {
-    /* abaikan */
+    /* penyimpanan tidak tersedia */
   }
 });
 
-function simpanIngatan() {
-  try {
-    if (form.rememberDevice) localStorage.setItem(KUNCI_INGAT, JSON.stringify({ nip: form.nip, unit: form.unit }));
-    else localStorage.removeItem(KUNCI_INGAT);
-  } catch {
-    /* abaikan */
-  }
+function fokusSandi() {
+  document.getElementById('pass')?.focus();
 }
 
-function validate(): boolean {
-  errors.nip = undefined;
-  errors.password = undefined;
+async function submit() {
+  if (memuat.value) return;
+  const id = nip.value.trim();
+  if (id.length < 5) return toast('Masukkan NIP / ID petugas yang valid.', 'danger');
+  if (password.value.length < 8) return toast('Kata sandi minimal 8 karakter.', 'danger');
 
-  if (!form.nip) {
-    errors.nip = 'NIP / ID Petugas wajib diisi.';
-  } else if (/^\d+$/.test(form.nip) && form.nip.length !== 18) {
-    errors.nip = 'NIP harus 18 digit angka.';
-  } else if (!/^\d+$/.test(form.nip) && form.nip.length < 5) {
-    errors.nip = 'ID Petugas minimal 5 karakter.';
-  }
-  if (!form.password) {
-    errors.password = 'Kata sandi dinas wajib diisi.';
-  } else if (form.password.length < 8) {
-    errors.password = 'Kata sandi dinas minimal 8 karakter.';
-  }
-
-  return !errors.nip && !errors.password;
-}
-
-async function handleLogin() {
-  if (loading.value) return;
-  if (!validate()) return;
-
-  loading.value = true;
-  showToast('Memproses otentikasi ASN...');
-
+  memuat.value = true;
   try {
-    // Jangan menulis kata sandi ke console atau log.
-    await loginAdmin(form.nip, form.password, form.unit);
-    simpanIngatan();
-    form.password = '';
-    toastVisible.value = false;
+    const r = await jalankan('Memverifikasi akun admin...', () => loginAdmin(id, password.value, ''));
+    if (!r) return;
+    try {
+      if (remember.value) localStorage.setItem(KUNCI_INGAT, id);
+      else localStorage.removeItem(KUNCI_INGAT);
+    } catch {
+      /* penyimpanan tidak tersedia */
+    }
+    password.value = '';
+    toast(`Selamat datang, ${r.nama}`, 'success');
     ionRouter.navigate(ADMIN_ROUTES.dashboard, 'root', 'replace');
-  } catch (e) {
-    showToast(e instanceof PesanError ? e.message : 'Login gagal. Periksa NIP / ID Petugas, kata sandi, dan unit kerja Anda.');
   } finally {
-    loading.value = false;
+    memuat.value = false;
   }
 }
 
-async function forgotCredential() {
-  const d = await formAlert(
-    'Lupa Kata Sandi',
-    [{ name: 'nip', type: 'text', placeholder: 'NIP / ID Petugas', value: form.nip }],
-    'Kirim Tautan',
-    (v) => ((v.nip ?? '').trim().length < 5 ? 'Masukkan NIP / ID Petugas yang valid.' : ''),
-    'Tautan atur ulang kata sandi dikirim ke email dinas yang terdaftar untuk NIP ini.',
-  );
-  if (!d) return;
-  await jalankan(
-    'Mengirim tautan...',
-    () => kirimResetSandiAdmin(d.nip.trim()),
-    'Jika NIP terdaftar, tautan atur ulang sudah dikirim ke email dinas Anda.',
-  );
-}
-
-/** Dibuka dari tautan "lupa kata sandi" di email: minta sandi baru lalu masuk. */
+/** Dibuka dari email undangan akun / lupa sandi: minta sandi baru lalu masuk. */
 async function aturSandiDariEmail() {
   if (!(await perluAturSandi())) return;
   const d = await formAlert(
@@ -368,6 +187,7 @@ async function aturSandiDariEmail() {
       if (v.sandi !== v.ulang) return 'Konfirmasi kata sandi tidak sama.';
       return '';
     },
+    'Setelah ini Anda masuk dengan NIP / ID petugas dan kata sandi tersebut.',
   );
   if (!d) {
     selesaiPemulihanSandi();
@@ -378,132 +198,87 @@ async function aturSandiDariEmail() {
   if (!r) return;
   selesaiPemulihanSandi();
   try {
-    await ambilAkunAdmin();
-    toast('Kata sandi diperbarui.', 'success');
+    const akun = await ambilAkunAdmin();
+    toast(`Kata sandi tersimpan. Selamat datang, ${akun.nama}`, 'success');
     ionRouter.navigate(ADMIN_ROUTES.dashboard, 'root', 'replace');
   } catch {
     await supabase.auth.signOut();
-    toast('Kata sandi diperbarui. Silakan masuk.', 'success');
+    toast('Kata sandi tersimpan. Silakan masuk.', 'success');
   }
 }
 
-function openAuditInfo() {
-  info(
-    'Log Audit Keamanan',
-    'Setiap login, perubahan data peserta, dan verifikasi berkas dicatat beserta waktu, NIP petugas, dan perangkat yang digunakan.',
+async function lupaSandi() {
+  const isian = await formAlert(
+    'Lupa Kata Sandi',
+    [{ name: 'id', type: 'text', placeholder: 'NIP / ID Petugas', value: nip.value }],
+    'Kirim Tautan',
+    (d) => ((d.id ?? '').trim().length < 5 ? 'Masukkan NIP yang valid.' : ''),
+    'Tautan atur ulang kata sandi akan dikirim ke email yang terdaftar untuk NIP ini.',
   );
-}
-
-function openProfileInfo() {
-  showToast('Silakan masuk terlebih dahulu untuk melihat profil.');
-}
-
-function teleponHotline() {
-  window.open(HOTLINE, '_self');
-}
-
-function backToPortal() {
-  ionRouter.navigate(ADMIN_ROUTES.portal, 'back', 'replace');
-}
-
-function goBack() {
-  kembali(ADMIN_ROUTES.portal);
+  if (!isian) return;
+  await jalankan(
+    'Mengirim tautan...',
+    () => kirimResetSandiAdmin(isian.id.trim()),
+    'Jika NIP terdaftar, tautan atur ulang sudah dikirim ke email Anda.',
+  );
 }
 </script>
 
 <style scoped>
-.adm-content {
+.login-content {
   --background: #f7f9fb;
 }
 
-.adm {
-  --royal: #08338a;
-  --royal-dark: #062566;
-  --royal-mid: #0c47b8;
-  --soft-blue: #dce8ff;
-  --field-bg: #f1f4f8;
-  --line: #e2e8f0;
+.login {
   min-height: 100%;
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
-  background: linear-gradient(180deg, #ffffff 0%, #f8faff 48%, #f4f7fb 100%);
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 24px 32px;
+  background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
-  color: #1e293b;
+  color: #191c1e;
 }
 
-/* ---------- Top bar ---------- */
-.topbar {
+:where(.login) h1, :where(.login) p {
+  margin: 0;
+}
+
+/* Navigasi */
+.nav {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px;
-  background: #fff;
-  border-bottom: 1px solid #eef2f7;
-}
-.icon-btn {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: #0f172a;
-  font-size: 22px;
-  cursor: pointer;
-}
-.brand-badge {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--royal);
-  color: #fff;
-  font-size: 18px;
-}
-.topbar__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.2;
-}
-.topbar__text span {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.7px;
-  color: var(--royal);
-}
-.topbar__text strong {
-  font-size: 15px;
-  font-weight: 600;
-  color: #0f172a;
-}
-.avatar-btn {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid #e2e8f0;
-  border-radius: 50%;
-  background: #f1f5f9;
-  overflow: hidden;
-  cursor: pointer;
-}
-.avatar-btn img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  justify-content: space-between;
 }
 
-/* ---------- Body ---------- */
-.body {
-  padding: 20px 16px 0;
+.nav__back {
+  display: flex;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 28px;
+  color: #0b3d91;
+  cursor: pointer;
+}
+
+.nav__space {
+  width: 32px;
+}
+
+.nav__badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.nav__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f5b400;
 }
 
 /* Hero */
@@ -511,495 +286,303 @@ function goBack() {
   display: flex;
   flex-direction: column;
   align-items: center;
+  margin-top: 22px;
   text-align: center;
 }
-.hero__emblem {
+
+.hero__logo {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 92px;
-  height: 92px;
-  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100px;
+  height: 100px;
+  border-radius: 28px;
   background: #fff;
-  box-shadow: 0 10px 26px rgba(8, 51, 138, 0.09);
-  border: 1px solid #eef2f8;
-}
-.hero__card {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 62px;
-  height: 62px;
-  border-radius: 16px;
-  background: linear-gradient(145deg, #e8f1ff 0%, #cfe0ff 100%);
-}
-.hero__main-icon {
-  font-size: 32px;
-  color: var(--royal);
-}
-.hero__sparkle {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  font-size: 13px;
-  color: #f59e0b;
-}
-.hero__shield {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--royal);
-  border: 2px solid #fff;
-  color: #fff;
-  font-size: 13px;
+  box-shadow: 0 0 40px rgba(47, 123, 224, 0.18), 0 4px 14px rgba(15, 23, 42, 0.08);
 }
 
-.security-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 16px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: #e3ecff;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  color: var(--royal);
+.hero__logo svg {
+  width: 62px;
+  height: 62px;
 }
-.security-pill ion-icon {
-  flex-shrink: 0;
+
+.hero__role {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #0b3d91;
+  font-size: 16px;
+  color: #fff;
+}
+
+.hero__pill {
+  margin-top: 18px;
+  padding: 7px 22px;
+  border: 1px solid #b6d0f2;
+  border-radius: 999px;
+  background: #dbeafe;
   font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .hero__title {
-  margin: 14px 0 0;
-  font-size: 22px;
-  line-height: 1.25;
+  margin-top: 12px !important;
+  font-size: 32px;
+  line-height: 38px;
   font-weight: 800;
-  color: var(--royal-dark);
-}
-.hero__desc {
-  margin: 8px 0 0;
-  max-width: 340px;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #475569;
+  color: #003178;
+  letter-spacing: -0.5px;
 }
 
-/* Official Zone Banner */
-.zone-banner {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: 18px;
-  padding: 16px;
-  border-radius: 18px;
-  background: linear-gradient(125deg, #072f82 0%, #0d47b8 65%, #1959cf 100%);
-  color: #fff;
-  box-shadow: 0 8px 20px rgba(8, 51, 138, 0.22);
-  overflow: hidden;
-}
-.zone-banner::after {
-  content: '';
-  position: absolute;
-  right: -28px;
-  bottom: -28px;
-  width: 108px;
-  height: 108px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  pointer-events: none;
-}
-.zone-banner__icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fbbf24;
-  font-size: 21px;
-}
-.zone-banner__body {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-}
-.zone-banner__top {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12px;
-}
-.zone-banner__top strong {
-  font-weight: 800;
-  letter-spacing: 0.4px;
-}
-.zone-banner__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #fbbf24;
-}
-.zone-banner__top span:last-child {
-  font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.85);
-}
-.zone-banner__body p {
-  margin: 5px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.92);
+.hero__desc {
+  margin-top: 12px !important;
+  padding: 0 4px;
+  font-size: 14px;
+  line-height: 23px;
+  color: #475569;
 }
 
 /* Form */
 .form {
-  margin-top: 20px;
+  margin-top: 28px;
 }
+
 .field {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
-.field__label-row {
+
+.field__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 7px;
-}
-.field__label {
-  font-size: 13px;
-  font-weight: 700;
-  color: #0f172a;
-}
-.field__hint {
-  flex-shrink: 0;
-  font-size: 11px;
-  font-weight: 600;
-  color: #64748b;
-}
-.field__hint--blue {
-  color: var(--royal-mid);
+  margin-bottom: 10px;
 }
 
-.input-box {
-  position: relative;
+.field__label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.field__link {
+  font-size: 13px;
+  font-weight: 700;
+  color: #00639a;
+  text-decoration: none;
+}
+
+.field__link--small {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.field__hint {
   display: flex;
   align-items: center;
-  min-height: 50px;
-  padding: 0 14px;
-  border: 1px solid #e6ebf2;
-  border-radius: 14px;
-  background: var(--field-bg);
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-.input-box:focus-within {
-  border-color: var(--royal-mid);
-  background: #fff;
-}
-.input-box--error {
-  border-color: #dc2626;
-  background: #fef2f2;
-}
-.input-box__leading {
-  flex-shrink: 0;
-  margin-right: 10px;
-  font-size: 19px;
+  gap: 8px;
+  margin-top: 10px !important;
+  font-size: 12px;
   color: #64748b;
 }
-.input-box input,
-.select-control {
+
+.field__hint ion-icon {
+  font-size: 15px;
+}
+
+.input {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 68px;
+  padding: 0 18px;
+  border: 1px solid #c3c6d4;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.input:focus-within {
+  border-color: #003178;
+  box-shadow: 0 0 0 1px #003178;
+}
+
+.input__icon {
+  flex: none;
+  font-size: 24px;
+  color: #64748b;
+}
+
+.input__control {
   flex: 1;
   min-width: 0;
-  height: 48px;
   border: 0;
+  outline: none;
   background: transparent;
   font: inherit;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: #0f172a;
-  outline: none;
+  font-size: 14px;
+  color: #191c1e;
 }
-.input-box input::placeholder {
-  color: #94a3b8;
-  font-weight: 400;
-}
-.select-control {
-  padding-right: 24px;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-.input-box__chevron {
-  position: pointer-events;
-  pointer-events: none;
-  flex-shrink: 0;
-  font-size: 18px;
+
+.input__control::placeholder {
   color: #334155;
 }
-.input-box__eye {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
+
+.input__eye {
+  display: flex;
   padding: 0;
   border: 0;
   background: none;
-  color: #475569;
-  font-size: 19px;
+  font-size: 26px;
+  color: #64748b;
   cursor: pointer;
 }
-.field__error {
-  margin: 5px 0 0 2px;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: #dc2626;
-}
 
-/* Meta row */
-.meta-row {
+/* Ingat saya */
+.row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.remember {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  margin: 6px 0 18px;
-}
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: #334155;
-  cursor: pointer;
-}
-.check input {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-.check__box {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 5px;
-  background: #fff;
-  color: #fff;
-  font-size: 13px;
-}
-.check input:checked + .check__box {
-  border-color: var(--royal);
-  background: var(--royal);
-}
-.link-btn {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--royal);
-  cursor: pointer;
-}
-
-/* Buttons */
-.cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 52px;
-  border: 0;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #093691 0%, #06286e 100%);
-  color: #fff;
-  font: inherit;
   font-size: 14px;
-  font-weight: 700;
-  box-shadow: 0 8px 18px rgba(8, 51, 138, 0.25);
-  cursor: pointer;
-}
-.cta ion-icon {
-  font-size: 18px;
-}
-.cta:active:not(:disabled) {
-  transform: scale(0.985);
-}
-.cta:disabled {
-  opacity: 0.75;
-}
-
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Audit Alert & Floating Toast */
-.audit-alert {
-  position: relative;
-  margin-top: 18px;
-  padding: 15px 16px;
-  border: 1px solid #f7d3cf;
-  border-radius: 16px;
-  background: #fdeae8;
-}
-.audit-alert__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #991b1b;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-}
-.audit-alert__icon {
-  font-size: 17px;
-  color: #b91c1c;
-}
-.audit-alert__text {
-  margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 1.55;
-  color: #b91c1c;
-}
-.audit-alert__link {
-  font-weight: 700;
-  text-decoration: underline;
   cursor: pointer;
 }
 
-.toast-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: #2f3136;
-  color: #f8fafc;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.24);
-}
-.toast-bar__icon {
-  flex-shrink: 0;
-  font-size: 19px;
-  color: #facc15;
-}
-.toast-bar__msg {
-  flex: 1;
-  min-width: 0;
-  font-size: 12.5px;
-  font-weight: 500;
-}
-.toast-bar__close {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #cbd5e1;
-  font-size: 18px;
-  cursor: pointer;
-}
-
-/* Support & Footer */
-.support {
-  margin-top: 22px;
-  text-align: center;
-}
-.support__hotline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
+.remember__box {
+  width: 22px;
+  height: 22px;
   margin: 0;
-  font-size: 12px;
-  color: #475569;
-}
-.support__hotline ion-icon {
-  font-size: 16px;
-  color: #334155;
-}
-.support__hotline strong {
-  color: #0f172a;
-  font-weight: 700;
-}
-
-.portal-switch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  margin-top: 12px;
-  padding: 4px 8px;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--royal);
+  accent-color: #003178;
   cursor: pointer;
 }
-.portal-switch ion-icon {
-  font-size: 16px;
+
+.secure {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #fdebd0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7a4f00;
 }
 
-.foot {
-  margin-top: 18px;
-  padding: 0 20px;
-  text-align: center;
-  font-size: 10.5px;
-  font-weight: 600;
+.secure ion-icon {
+  font-size: 15px;
+}
+
+/* Tombol masuk */
+.submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 60px;
+  margin-top: 24px;
+  border: 0;
+  border-radius: 16px;
+  background: #003178;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(0, 49, 120, 0.28);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.submit:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.submit:active {
+  transform: scale(0.98);
+}
+
+.submit ion-icon {
+  font-size: 22px;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #cbd5e1;
+}
+
+.or span {
+  font-size: 12px;
   letter-spacing: 0.6px;
-  line-height: 1.5;
+  text-transform: uppercase;
   color: #94a3b8;
 }
 
-/* Focus */
-.icon-btn:focus-visible,
-.avatar-btn:focus-visible,
-.link-btn:focus-visible,
-.cta:focus-visible,
-.portal-switch:focus-visible,
-.toast-bar__close:focus-visible {
-  outline: 2px solid var(--royal-mid);
-  outline-offset: 2px;
+/* Bantuan */
+.help {
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  margin-top: 48px;
+  border: 1px solid #d5d9e0;
+  border-radius: 20px;
+  background: #f1f4f8;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
+.help__icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  background: #ffdeac;
 }
 
-/* ---------- Tambahan ---------- */
-.ion-page {
-  color-scheme: light;
+.help__title {
+  display: block;
+  font-size: 15px;
+  line-height: 20px;
 }
 
-.support__hotline {
-  cursor: pointer;
+.help__text {
+  margin-top: 8px !important;
+  font-size: 14px;
+  line-height: 22px;
+  color: #475569;
 }
 
-</style>
+.help__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #00639a;
+  text-decoration: none;
+}
+
+.help__link ion-icon {
+  font-size: 18px;
+}
+</style>

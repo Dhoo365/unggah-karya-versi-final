@@ -2,18 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="verif-content">
       <div class="verif">
-        <header class="topbar">
-          <button class="topbar__btn" type="button" aria-label="Kembali" @click="kembali()">
-            <ion-icon :icon="arrowBackOutline" />
-          </button>
-          <div class="topbar__text">
-            <h1 class="topbar__title">Verifikasi Data</h1>
-            <p class="topbar__subtitle">Akun guru, berkas karya &amp; data sekolah</p>
-          </div>
-          <button class="topbar__btn" type="button" aria-label="Muat ulang" @click="muat">
-            <ion-icon :icon="refreshOutline" :class="{ spin: memuat }" />
-          </button>
-        </header>
+        <AppTopbar judul="Verifikasi Data" subjudul="Akun guru, karya &amp; sekolah" kembali @kembali="kembali()" />
 
         <nav class="tabs" role="tablist">
           <button
@@ -193,8 +182,9 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
+import AppTopbar from '../../components/AppTopbar.vue';
 import {
-  arrowBackOutline, refreshOutline, personOutline, layersOutline, schoolOutline, informationCircleOutline,
+  refreshOutline, personOutline, layersOutline, schoolOutline, informationCircleOutline,
   documentTextOutline, checkmarkOutline, createOutline, closeOutline, videocamOutline, searchOutline,
   addCircleOutline, chevronForwardOutline, mailOutline, sendOutline, timeOutline,
 } from 'ionicons/icons';

@@ -1,0 +1,286 @@
+<template>
+  <ion-page>
+    <ion-content :fullscreen="true" class="pb-content">
+      <div class="pb">
+        <AppTopbar judul="Buat Pengumuman" subjudul="Admin SIKARYA • Kota Manado" kembali @kembali="tutup" />
+
+        <form class="pb__body" novalidate @submit.prevent="simpan(false)">
+          <section class="info">
+            <ion-icon :icon="megaphoneOutline" />
+            <p>
+              Pengumuman yang diterbitkan langsung tampil di portal <b>siswa &amp; guru</b>, dan dikirim lewat
+              <b>email</b> ke sekolah yang emailnya sudah terdaftar.
+            </p>
+          </section>
+
+          <!-- 1. Isi -->
+          <section class="kartu">
+            <h2 class="kartu__judul"><span class="no">1</span> Isi Pengumuman</h2>
+
+            <label class="field">
+              <span class="field__label">Judul <i class="wajib">*</i></span>
+              <input v-model="f.judul" class="input" :class="{ 'input--galat': galat.judul }" type="text" maxlength="150" placeholder="Mis. Technical Meeting FLS2N Kota Manado" @input="galat.judul = ''" />
+              <small v-if="galat.judul" class="galat">{{ galat.judul }}</small>
+              <small v-else class="field__bantu">{{ f.judul.trim().length }}/150 karakter</small>
+            </label>
+
+            <label class="field">
+              <span class="field__label">Isi pengumuman</span>
+              <textarea v-model="f.ringkasan" class="input input--area" rows="6" maxlength="2000" placeholder="Tulis informasi lengkap: waktu, tempat, siapa yang wajib hadir, berkas yang dibawa, dll."></textarea>
+              <small class="field__bantu">{{ f.ringkasan.length }}/2000 karakter</small>
+            </label>
+          </section>
+
+          <!-- 2. Masa tampil -->
+          <section class="kartu">
+            <h2 class="kartu__judul"><span class="no">2</span> Masa Tampil</h2>
+            <p class="kartu__sub">Setelah tanggal ini pengumuman otomatis pindah ke arsip, tetapi tetap bisa dibuka.</p>
+            <div class="chips">
+              <button
+                v-for="o in DURASI"
+                :key="o.label"
+                type="button"
+                class="chip"
+                :class="{ 'chip--on': durasiAktif === o.hari }"
+                @click="aturDurasi(o.hari)"
+              >
+                <ion-icon v-if="durasiAktif === o.hari" :icon="checkmarkOutline" /> {{ o.label }}
+              </button>
+            </div>
+            <label v-if="f.sampai" class="field">
+              <span class="field__label">Tampil sampai</span>
+              <input v-model="f.sampai" class="input" :class="{ 'input--galat': galat.sampai }" type="date" :min="hariIni" @input="galat.sampai = ''" />
+              <small v-if="galat.sampai" class="galat">{{ galat.sampai }}</small>
+              <small v-else class="field__bantu">Tampil hingga {{ fmtTanggal(f.sampai) }} ({{ sisaHari }} hari lagi).</small>
+            </label>
+            <p v-else class="field__bantu">Pengumuman tampil terus sampai diarsipkan manual.</p>
+          </section>
+
+          <!-- 3. Pelengkap -->
+          <section class="kartu">
+            <h2 class="kartu__judul"><span class="no">3</span> Tautan &amp; Lampiran <small class="opsional">opsional</small></h2>
+
+            <label class="field">
+              <span class="field__label">Tautan rapat daring</span>
+              <div class="input input--ikon" :class="{ 'input--galat': galat.tautan }">
+                <ion-icon :icon="videocamOutline" />
+                <input v-model="f.tautan" type="url" inputmode="url" placeholder="https://meet.google.com/..." @input="galat.tautan = ''" />
+              </div>
+              <small v-if="galat.tautan" class="galat">{{ galat.tautan }}</small>
+            </label>
+
+            <div class="field">
+              <span class="field__label">Lampiran PDF (surat edaran, jadwal, daftar pemenang)</span>
+              <div v-if="lampiran" class="berkas">
+                <ion-icon class="berkas__ikon" :icon="documentTextOutline" />
+                <span class="berkas__info"><b>{{ lampiran.name }}</b><small>{{ ukuran(lampiran.size) }}</small></span>
+                <button type="button" class="berkas__hapus" aria-label="Hapus lampiran" @click="lampiran = null"><ion-icon :icon="closeCircle" /></button>
+              </div>
+              <button v-else type="button" class="unggah" @click="pilihLampiran">
+                <ion-icon :icon="cloudUploadOutline" /> Pilih berkas PDF <small>maks. 10 MB</small>
+              </button>
+            </div>
+          </section>
+
+          <!-- Pratinjau -->
+          <section class="pratinjau">
+            <h3><ion-icon :icon="eyeOutline" /> Pratinjau di portal siswa &amp; guru</h3>
+            <article class="pr">
+              <span class="pr__ikon"><ion-icon :icon="megaphoneOutline" /></span>
+              <div class="pr__isi">
+                <b class="pr__judul">{{ f.judul.trim() || 'Judul pengumuman' }}</b>
+                <p class="pr__teks">{{ f.ringkasan.trim() || 'Isi pengumuman akan tampil di sini.' }}</p>
+                <div class="pr__meta">
+                  <span>{{ fmtTanggal(hariIni) }}</span>
+                  <span v-if="f.sampai">• Berlaku s.d. {{ fmtTanggal(f.sampai) }}</span>
+                </div>
+                <div v-if="f.tautan.trim() || lampiran" class="pr__lampiran">
+                  <span v-if="f.tautan.trim()"><ion-icon :icon="videocamOutline" /> Gabung rapat</span>
+                  <span v-if="lampiran"><ion-icon :icon="documentTextOutline" /> Lampiran PDF</span>
+                </div>
+              </div>
+            </article>
+          </section>
+
+          <div class="aksi">
+            <button type="button" class="btn btn--line" :disabled="menyimpan" @click="simpan(true)"><ion-icon :icon="saveOutline" /> Simpan Draf</button>
+            <button type="submit" class="btn btn--pri" :disabled="menyimpan"><ion-icon :icon="sendOutline" /> {{ menyimpan ? 'Menyimpan...' : 'Terbitkan' }}</button>
+          </div>
+        </form>
+      </div>
+    </ion-content>
+  </ion-page>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue';
+import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import {
+  megaphoneOutline, checkmarkOutline, videocamOutline, documentTextOutline, closeCircle, cloudUploadOutline,
+  eyeOutline, saveOutline, sendOutline,
+} from 'ionicons/icons';
+import AppTopbar from '../../components/AppTopbar.vue';
+import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
+import { rilisPengumuman } from '../../services/adminService';
+import { hariIniWita, tambahHari } from '../../lib/tahapanLomba';
+import { fmtTanggal } from '../../lib/tanggal';
+
+const { kembali, jalankan, konfirmasi, toast, pilihBerkas } = useAdminAksi();
+
+const hariIni = hariIniWita();
+const DURASI = [
+  { label: '7 hari', hari: 7 },
+  { label: '14 hari', hari: 14 },
+  { label: '30 hari', hari: 30 },
+  { label: '60 hari', hari: 60 },
+  { label: 'Tanpa batas', hari: 0 },
+];
+
+const kosong = () => ({ judul: '', ringkasan: '', tautan: '', sampai: tambahHari(hariIni, 30) });
+const f = reactive(kosong());
+const galat = reactive({ judul: '', tautan: '', sampai: '' });
+const lampiran = ref<File | null>(null);
+const menyimpan = ref(false);
+
+const sisaHari = computed(() =>
+  f.sampai ? Math.round((Date.parse(f.sampai) - Date.parse(hariIni)) / 86_400_000) : 0,
+);
+/** Chip yang menyala: cocok dengan selisih hari, atau 0 bila tanpa batas. */
+const durasiAktif = computed(() => (f.sampai ? sisaHari.value : 0));
+
+function aturDurasi(hari: number) {
+  f.sampai = hari ? tambahHari(hariIni, hari) : '';
+  galat.sampai = '';
+}
+
+const ukuran = (b: number) => (b >= 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+async function pilihLampiran() {
+  const berkas = await pilihBerkas('application/pdf', 10);
+  if (berkas) lampiran.value = berkas;
+}
+
+function periksa() {
+  galat.judul = f.judul.trim().length >= 5 ? '' : 'Judul minimal 5 karakter.';
+  const t = f.tautan.trim();
+  galat.tautan = !t || /^https?:\/\/\S+$/i.test(t) ? '' : 'Tautan rapat harus diawali https://';
+  galat.sampai = !f.sampai || f.sampai >= hariIni ? '' : 'Tanggal tampil tidak boleh sebelum hari ini.';
+  return !galat.judul && !galat.tautan && !galat.sampai;
+}
+
+async function simpan(draf: boolean) {
+  if (menyimpan.value) return;
+  if (!periksa()) {
+    toast('Periksa kembali isian yang ditandai merah.', 'warning');
+    return;
+  }
+  if (!draf) {
+    const ok = await konfirmasi(
+      'Terbitkan pengumuman?',
+      `"${f.judul.trim()}" langsung tampil di portal siswa & guru dan dikirim ke email sekolah.`,
+      'Terbitkan',
+    );
+    if (!ok) return;
+  }
+  menyimpan.value = true;
+  try {
+    const r = await jalankan(
+      draf ? 'Menyimpan draf...' : 'Menerbitkan pengumuman...',
+      () => rilisPengumuman({
+        judul: f.judul.trim(), ringkasan: f.ringkasan.trim(), draf, tautanRapat: f.tautan,
+        lampiran: lampiran.value, tampilSampai: f.sampai,
+      }),
+      draf ? 'Draf pengumuman disimpan.' : 'Pengumuman berhasil diterbitkan.',
+    );
+    if (!r) return;
+    bersihkan();
+    kembali(ADMIN_ROUTES.dashboard);
+  } finally {
+    menyimpan.value = false;
+  }
+}
+
+function bersihkan() {
+  Object.assign(f, kosong());
+  Object.assign(galat, { judul: '', tautan: '', sampai: '' });
+  lampiran.value = null;
+}
+
+const adaIsian = () => !!(f.judul.trim() || f.ringkasan.trim() || f.tautan.trim() || lampiran.value);
+
+async function tutup() {
+  if (adaIsian()) {
+    const ok = await konfirmasi('Batalkan pengumuman?', 'Isian yang sudah diketik tidak disimpan. Pilih "Simpan Draf" bila ingin melanjutkan nanti.', 'Batalkan', true);
+    if (!ok) return;
+  }
+  bersihkan();
+  kembali(ADMIN_ROUTES.dashboard);
+}
+</script>
+
+<style scoped>
+.pb-content { --background: #f4f6fa; }
+.pb { min-height: 100%; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #191c1e; }
+.pb__body { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); }
+.pb ion-icon { flex-shrink: 0; }
+:where(.pb) button { font-family: inherit; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; }
+:where(.pb) button:disabled { opacity: 0.6; cursor: not-allowed; }
+:where(.pb) h2, :where(.pb) h3, :where(.pb) p { margin: 0; }
+
+.info { display: flex; gap: 10px; padding: 14px; border: 1px solid #c9d6f2; border-radius: 14px; background: #eef3fd; font-size: 12.5px; line-height: 19px; color: #0f2f6b; }
+.info ion-icon { margin-top: 1px; font-size: 20px; color: #003178; }
+
+.kartu { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #e3e7ee; border-radius: 16px; background: #fff; }
+.kartu__judul { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; color: #003178; }
+.kartu__sub { margin-top: -4px !important; font-size: 12px; line-height: 18px; color: #64748b; }
+.no { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: #003178; font-size: 13px; color: #fff; }
+.wajib { font-style: normal; color: #b42318; }
+.opsional { margin-left: auto; font-size: 11px; font-weight: 600; color: #64748b; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field__label { font-size: 12px; font-weight: 700; color: #334155; }
+.field__bantu { font-size: 11.5px; color: #64748b; }
+.input {
+  width: 100%; box-sizing: border-box; min-height: 46px; padding: 10px 12px;
+  border: 1px solid #c9ced8; border-radius: 10px; background: #fff;
+  font: inherit; font-size: 14px; color: #191c1e; outline: none;
+}
+.input:focus, .input--ikon:focus-within { border-color: #00639a; box-shadow: 0 0 0 1px #00639a; }
+.input--area { resize: vertical; line-height: 20px; }
+.input--galat { border-color: #d93025; background: #fff8f7; }
+.input--ikon { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.input--ikon ion-icon { font-size: 18px; color: #64748b; }
+.input--ikon input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; font: inherit; font-size: 14px; outline: none; }
+.galat { font-size: 12px; font-weight: 600; color: #b42318; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex !important; align-items: center; gap: 6px; padding: 8px 14px !important; border: 1px solid #c9ced8 !important; border-radius: 999px; background: #fff !important; font-size: 13px; font-weight: 600; color: #334155; }
+.chip--on { border-color: #003178 !important; background: #003178 !important; color: #fff !important; }
+
+.unggah { display: flex !important; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border: 1.5px dashed #b6c8ef !important; border-radius: 12px; background: #f6f9ff !important; font-size: 13px; font-weight: 700; color: #003178 !important; }
+.unggah ion-icon { font-size: 20px; }
+.unggah small { font-weight: 500; color: #64748b; }
+.berkas { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #dfe3ec; border-radius: 12px; background: #f8fafc; }
+.berkas__ikon { font-size: 24px; color: #b42318; }
+.berkas__info { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.berkas__info b { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.berkas__info small { font-size: 11px; color: #64748b; }
+.berkas__hapus { display: flex; font-size: 22px; color: #94a3b8 !important; }
+
+.pratinjau { display: flex; flex-direction: column; gap: 8px; }
+.pratinjau h3 { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #64748b; }
+.pr { display: flex; gap: 12px; padding: 14px; border: 1px solid #e3e7ee; border-left: 4px solid #003178; border-radius: 14px; background: #fff; }
+.pr__ikon { display: flex; flex: none; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: #e3ecff; font-size: 19px; color: #003178; }
+.pr__isi { flex: 1; min-width: 0; }
+.pr__judul { display: block; font-size: 14px; color: #191c1e; }
+.pr__teks { margin-top: 4px !important; font-size: 12.5px; line-height: 18px; color: #475569; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.pr__meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-size: 11px; color: #64748b; }
+.pr__lampiran { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pr__lampiran span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: #eef3ff; font-size: 11px; font-weight: 700; color: #003178; }
+
+.aksi { display: flex; gap: 10px; }
+.btn { display: inline-flex !important; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 12px !important; border-radius: 14px; font-size: 14px; font-weight: 800; }
+.btn--pri { background: #003178 !important; color: #fff !important; box-shadow: 0 6px 16px rgba(0, 49, 120, 0.22); }
+.btn--line { border: 1px solid #c3c6d4 !important; background: #fff !important; color: #003178 !important; }
+.btn ion-icon { font-size: 18px; }
+</style>

@@ -4,7 +4,7 @@
       <div class="page">
 
         <AppTopbar judul="Data Peserta" subjudul="Admin SIKARYA • Kota Manado">
-          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Akun" @click="bukaMenuAkun"><ion-icon :icon="personCircleOutline" /></button></template>
+          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
         </AppTopbar>
 
 
@@ -403,7 +403,7 @@ import {
   onIonViewWillEnter
 } from '@ionic/vue';
 
-import { shieldCheckmarkOutline, notificationsOutline, searchOutline, optionsOutline, checkmarkCircleOutline, ribbonOutline, trophyOutline, documentTextOutline, closeCircleOutline, downloadOutline, serverOutline, arrowForwardOutline, fileTrayFullOutline, personCircleOutline
+import { shieldCheckmarkOutline, notificationsOutline, searchOutline, optionsOutline, checkmarkCircleOutline, ribbonOutline, trophyOutline, documentTextOutline, closeCircleOutline, downloadOutline, serverOutline, arrowForwardOutline, fileTrayFullOutline
 } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
@@ -415,7 +415,7 @@ import {
 import { namaBerkas, PesanError } from '../../lib/supabase';
 
 const {
-  buka, bukaNotifikasi, bukaMenuAkun, formAlert, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
+  buka, bukaNotifikasi, bukaMenuAkun, inisialAkun, formAlert, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
 } = useAdminAksi();
 
 const query = ref('');

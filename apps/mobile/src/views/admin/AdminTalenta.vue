@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="talenta-content">
       <div class="talenta">
         <AppTopbar judul="Kurasi Talenta" subjudul="Admin SIKARYA • Kota Manado">
-          <button class="app-topbar__btn" type="button" aria-label="Unduh" @click="ekspor"><ion-icon :icon="downloadOutline" /></button>
+          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
         </AppTopbar>
 
         <div class="body">
@@ -13,7 +13,7 @@
             <h2 class="hero__title">Database Talenta Emas {{ tahun }}</h2>
             <p class="hero__text">Pembinaan talenta pelajar Kota Manado untuk diusulkan ke seleksi jenjang berikutnya.</p>
             <div class="hero__foot">
-              <span class="hero__org"><ion-icon :icon="schoolOutline" /> Dikda Sulut • Kota Manado</span>
+              <a class="hero__link hero__link--unduh" href="#" @click.prevent="ekspor"><ion-icon :icon="downloadOutline" /> Unduh data</a>
               <a class="hero__link" href="#" @click.prevent="finalisasi">
                 {{ final ? 'Kurasi Final' : 'Tahap Finalisasi' }} <ion-icon :icon="final ? lockClosedOutline : arrowForwardOutline" />
               </a>
@@ -117,7 +117,7 @@
 import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
-import { ribbonOutline, downloadOutline, notificationsOutline, trophy, trophyOutline, starOutline, schoolOutline, arrowForwardOutline, peopleOutline, checkmarkCircleOutline, checkmarkDoneOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, medalOutline, flaskOutline, musicalNotesOutline, colorPaletteOutline, brushOutline,
+import { ribbonOutline, downloadOutline, notificationsOutline, trophy, trophyOutline, starOutline, arrowForwardOutline, peopleOutline, checkmarkCircleOutline, checkmarkDoneOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, medalOutline, flaskOutline, musicalNotesOutline, colorPaletteOutline, brushOutline,
   bulbOutline,
   folderOutline,
   eyeOutline,
@@ -138,7 +138,7 @@ import {
 import { PesanError } from '../../lib/supabase';
 
 const {
-  bukaNotifikasi, pilihMenu, pilihRadio, konfirmasi, jalankan, unduhUrl, toast, info, formAlert,
+  bukaNotifikasi, bukaMenuAkun, inisialAkun, pilihMenu, pilihRadio, konfirmasi, jalankan, unduhUrl, toast, info, formAlert,
 } = useAdminAksi();
 
 type Bidang = 'seni' | 'sains';
@@ -508,6 +508,10 @@ async function finalisasi() {
 
 .hero__org ion-icon {
   font-size: 15px;
+}
+
+.hero__link--unduh {
+  color: #fff;
 }
 
 .hero__link {

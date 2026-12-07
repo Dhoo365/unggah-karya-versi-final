@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="lomba-content">
       <div class="page">
         <AppTopbar judul="Admin SIKARYA" subjudul="Kelola Lomba • Kota Manado">
-          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Menu" @click="drawer = true"><ion-icon :icon="menuOutline" /></button></template>
+          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
         </AppTopbar>
 
         <main class="main">
@@ -214,29 +214,6 @@
       </div>
     </ion-content>
 
-    <div class="overlay" :class="{ show: drawer }" @click="drawer = false"></div>
-    <aside class="drawer" :class="{ show: drawer }">
-      <div class="drawer__head">
-        <div class="row gap8">
-          <div class="drawer__emblem"><ion-icon :icon="businessOutline" /></div>
-          <div class="drawer__who">
-            <strong>{{ akun?.nama || 'Administrator' }}</strong>
-            <span>{{ akun?.unit || 'Admin SIKARYA' }}</span>
-            <small>{{ akun?.email }}</small>
-          </div>
-        </div>
-        <button class="icon-btn" type="button" aria-label="Tutup" @click="drawer = false"><ion-icon :icon="closeOutline" /></button>
-      </div>
-      <nav class="drawer__nav">
-        <a v-for="(m, i) in menus" :key="m.label" href="#" :class="{ on: i === 0 }" @click.prevent="pilihMenuDrawer(m)">
-          <ion-icon :icon="m.icon" /><span>{{ m.label }}</span>
-        </a>
-      </nav>
-      <div class="drawer__foot">
-        <div class="drawer__ver"><span>Wilayah: Rayon Kota Manado</span><b>Ver. 3.4.1</b></div>
-        <button class="logout" type="button" @click="keluarDariDrawer"><ion-icon :icon="logOutOutline" /><span>Keluar Portal Admin</span></button>
-      </div>
-    </aside>
 
     <AdminTabBar/>
   </ion-page>
@@ -246,23 +223,22 @@
 import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, reactive, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, menuOutline, closeOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, ribbonOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, businessOutline, gridOutline, statsChartOutline, settingsOutline, logOutOutline, shieldHalfOutline, alertCircleOutline, timeOutline } from 'ionicons/icons';
+import { shieldCheckmarkOutline, notificationsOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, shieldHalfOutline, alertCircleOutline, timeOutline } from 'ionicons/icons';
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
-  aturStatusLomba, hapusLomba, rilisPengumuman, terbitkanPengumuman, ambilUrlDokumenAdmin,
+  aturStatusLomba, hapusLomba, terbitkanPengumuman, ambilUrlDokumenAdmin,
   ambilAkunAdmin, ambilStatistikAdmin, ambilDaftarLombaAdmin, ambilPengumumanAdmin, ambilDaftarJuri,
   ambilRingkasanKriteria, urlJuknis, urlDokumenLomba,
   JENJANG_LOMBA, type LombaAdmin, type StatusLomba, type AkunAdmin, type StatistikAdmin,
   type PengumumanAdmin, type JuriAdmin,
 } from '../../services/adminService';
 import { namaBerkas, PesanError } from '../../lib/supabase';
-import { daftarTahap, tahapSekarang, diarsipkan, tahunLomba, ARSIP_HARI, hariIniWita, tambahHari } from '../../lib/tahapanLomba';
+import { daftarTahap, tahapSekarang, diarsipkan, tahunLomba, ARSIP_HARI, hariIniWita } from '../../lib/tahapanLomba';
 
-const { buka, bukaNotifikasi, keluar, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, pilihBerkas, toast } = useAdminAksi();
+const { buka, bukaNotifikasi, bukaMenuAkun, inisialAkun, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast } = useAdminAksi();
 const ionRouter = useIonRouter();
 
-const drawer = ref(false);
 const query = ref('');
 const quickRef = ref<HTMLElement | null>(null);
 
@@ -449,27 +425,6 @@ const pengumuman = computed(() =>
   })),
 );
 
-const menus = [
-  { icon: gridOutline, label: 'Dashboard Utama', to: ADMIN_ROUTES.dashboard },
-  { icon: shieldHalfOutline, label: 'Verifikasi Data', to: ADMIN_ROUTES.verifikasi },
-  { icon: checkmarkCircleOutline, label: 'Sertifikat & Validasi', to: ADMIN_ROUTES.peserta },
-  { icon: ribbonOutline, label: 'Kurasi Talenta Daerah', to: ADMIN_ROUTES.talenta },
-  { icon: statsChartOutline, label: 'Laporan Rekapitulasi', to: ADMIN_ROUTES.laporan },
-  { icon: settingsOutline, label: 'Profil & Keamanan Akun', to: ADMIN_ROUTES.profil },
-];
-
-/* ---------- Drawer ---------- */
-
-function pilihMenuDrawer(m: (typeof menus)[number]) {
-  drawer.value = false;
-  if (m.to === ADMIN_ROUTES.dashboard) return; // sudah di sini
-  buka(m.to, m.label);
-}
-
-function keluarDariDrawer() {
-  drawer.value = false;
-  keluar();
-}
 
 /* ---------- Lomba ---------- */
 
@@ -548,54 +503,8 @@ async function bukaDok(jenis: string, pesan: string) {
 
 /* ---------- Pengumuman ---------- */
 
-async function rilis() {
-  const d = await formAlert(
-    'Rilis Pengumuman Resmi',
-    [
-      { name: 'judul', type: 'text', placeholder: 'Judul pengumuman' },
-      { name: 'ringkasan', type: 'textarea', placeholder: 'Isi pengumuman' },
-      { name: 'tautan', type: 'url', placeholder: 'Tautan rapat daring (opsional, https://...)' },
-      { name: 'sampai', type: 'date', value: tambahHari(hariIniWita(), 30), min: hariIniWita() },
-    ],
-    'Lanjut',
-    (v) => {
-      if ((v.judul ?? '').trim().length < 5) return 'Judul minimal 5 karakter.';
-      const t = (v.tautan ?? '').trim();
-      if (t && !/^https?:\/\/\S+$/i.test(t)) return 'Tautan rapat harus diawali https://';
-      if (v.sampai && v.sampai < hariIniWita()) return 'Tanggal tampil tidak boleh sebelum hari ini.';
-      return '';
-    },
-    'Kolom tanggal = tampil sampai (default 30 hari). Setelah itu pengumuman otomatis masuk arsip, tetap bisa dibuka. Kosongkan bila tanpa batas. Email juga dikirim ke sekolah yang emailnya terdaftar.',
-  );
-  if (!d) return;
-
-  // Lampiran PDF opsional (surat edaran, jadwal, daftar pemenang, dll.)
-  const pakaiLampiran = await pilihMenu('Lampiran PDF', [
-    { text: 'Tanpa lampiran', value: 'tidak' },
-    { text: 'Pilih berkas PDF (maks. 10 MB)', value: 'ya' },
-  ]);
-  if (!pakaiLampiran) return;
-  let lampiran: File | null = null;
-  if (pakaiLampiran === 'ya') {
-    lampiran = await pilihBerkas('application/pdf', 10);
-    if (!lampiran) return;
-  }
-
-  const cara = await pilihMenu(`"${d.judul.trim()}"`, [
-    { text: 'Terbitkan sekarang (tampil di portal siswa & guru)', value: 'terbit' },
-    { text: 'Simpan sebagai draf', value: 'draf' },
-  ]);
-  if (!cara) return;
-
-  const r = await jalankan(
-    cara === 'terbit' ? 'Menerbitkan pengumuman...' : 'Menyimpan draf...',
-    () => rilisPengumuman({
-      judul: d.judul.trim(), ringkasan: (d.ringkasan ?? '').trim(), draf: cara === 'draf',
-      tautanRapat: d.tautan ?? '', lampiran, tampilSampai: d.sampai ?? '',
-    }),
-    cara === 'terbit' ? 'Pengumuman berhasil diterbitkan.' : 'Draf pengumuman disimpan.',
-  );
-  if (r) pengumumanDb.value = await ambilPengumumanAdmin();
+function rilis() {
+  buka(ADMIN_ROUTES.pengumumanBaru, 'Buat pengumuman');
 }
 
 async function aksiPengumuman(p: (typeof pengumuman.value)[number]) {
@@ -1640,161 +1549,6 @@ h1, h2, h3, p {
 
 .tabs a.on span {
   font-weight: 700;
-}
-
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: rgba(45, 49, 51, 0.4);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s;
-}
-
-.overlay.show {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.drawer {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 51;
-  width: 288px;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px 16px;
-  background: #f7f9fb;
-  border-right: 1px solid #c3c6d4;
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.18);
-  transform: translateX(-100%);
-  transition: transform 0.2s ease-in-out;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-}
-
-.drawer.show {
-  transform: translateX(0);
-}
-
-.drawer__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #c3c6d4;
-}
-
-.drawer__emblem {
-  width: 48px;
-  height: 48px;
-  flex: none;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: #0d47a1;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
-}
-
-.drawer__emblem ion-icon {
-  font-size: 26px;
-}
-
-.drawer__who strong {
-  display: block;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 700;
-  color: #003178;
-}
-
-.drawer__who span {
-  display: block;
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: 500;
-  color: #434652;
-}
-
-.drawer__who small {
-  font-size: 11px;
-  font-weight: 500;
-  color: #737783;
-}
-
-.drawer__nav {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 16px;
-}
-
-.drawer__nav a {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #434652;
-  text-decoration: none;
-  transition: background 0.15s;
-}
-
-.drawer__nav a:active {
-  background: #e6e8ea;
-}
-
-.drawer__nav a.on {
-  background: #cee5ff;
-  color: #001d32;
-}
-
-.drawer__foot {
-  padding-top: 16px;
-  border-top: 1px solid #c3c6d4;
-}
-
-.drawer__ver {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  padding: 4px 16px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 500;
-  color: #434652;
-  background: #f2f4f6;
-}
-
-.drawer__ver b {
-  font-weight: 600;
-  color: #00639a;
-}
-
-.logout {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 0;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #ba1a1a;
-}
-
-.logout:active {
-  background: #ffdad6;
 }
 
 /* ---------- Tambahan ---------- */

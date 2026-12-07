@@ -13,7 +13,6 @@
               <h2 class="heading__title">Antrean Penilaian</h2>
               <p class="heading__subtitle">{{ subjudul }}</p>
             </div>
-            <span class="heading__badge" role="button" @click="buka(JURI_ROUTES.profil, 'Profil juri')"><ion-icon :icon="shieldCheckmarkOutline" /> Juri Resmi</span>
           </section>
 
           <!-- Status beban -->
@@ -143,7 +142,6 @@ import {
   hammerOutline,
   calendarOutline,
   notificationsOutline,
-  shieldCheckmarkOutline,
   gridOutline,
   searchOutline,
   optionsOutline,

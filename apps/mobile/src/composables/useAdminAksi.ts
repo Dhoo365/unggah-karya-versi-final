@@ -1,6 +1,8 @@
+import { computed, nextTick, ref } from 'vue';
 import { useIonRouter } from '@ionic/vue';
 import { useGuruAksi } from './useGuruAksi';
-import { keluarAdmin } from '../services/adminService';
+import { keluarAdmin, ambilAkunAdmin, type AkunAdmin } from '../services/adminService';
+import { inisialNama } from '../services/pimpinanService';
 
 /**
  * Alamat halaman admin. SESUAIKAN dengan path di src/router/index.ts.
@@ -13,7 +15,9 @@ export const ADMIN_ROUTES = {
   verifikasi: '/adminverifikasi',
   lomba: '/admin/lomba',
   lombaBaru: '/admin/lomba/baru',
+  pengumumanBaru: '/admin/pengumuman/baru',
   juri: '/juri',
+  juriBaru: '/admin/juri/baru',
   kriteria: '/kriteria',
   peserta: '/peserta',
   talenta: '/talenta',
@@ -23,6 +27,26 @@ export const ADMIN_ROUTES = {
   notifikasi: '/notifikasi',
 };
 
+/* ---------- Menu samping & akun (dibagi semua halaman admin) ---------- */
+
+/** Menu samping admin (dirender sekali di App.vue). */
+export const drawerAdmin = ref(false);
+/** Komponen menu baru dipasang setelah pertama kali dibuka (peran lain tidak ikut memuat). */
+export const drawerAdminSiap = ref(false);
+/** Akun admin yang login, untuk avatar & kepala menu samping. */
+export const akunAdmin = ref<AkunAdmin | null>(null);
+let akunDimuat = false;
+
+export function muatAkunAdmin(paksa = false) {
+  if (akunDimuat && !paksa) return;
+  akunDimuat = true;
+  ambilAkunAdmin()
+    .then((a) => (akunAdmin.value = a))
+    .catch(() => (akunDimuat = false));
+}
+
+const inisialAkun = computed(() => (akunAdmin.value ? inisialNama(akunAdmin.value.nama) : ''));
+
 /**
  * Aksi bersama untuk halaman admin.
  * Memakai ulang fungsi bantu dari useGuruAksi (toast, konfirmasi, formAlert, jalankan, dll.)
@@ -31,6 +55,7 @@ export const ADMIN_ROUTES = {
 export function useAdminAksi() {
   const g = useGuruAksi();
   const ionRouter = useIonRouter();
+  muatAkunAdmin();
 
   function kembali(fallback = ADMIN_ROUTES.dashboard) {
     g.kembali(fallback);
@@ -49,19 +74,18 @@ export function useAdminAksi() {
     );
     if (!ok) return;
     const r = await g.jalankan('Keluar...', keluarAdmin);
-    if (r) ionRouter.navigate(ADMIN_ROUTES.login, 'root', 'replace');
+    if (!r) return;
+    drawerAdmin.value = false;
+    akunAdmin.value = null;
+    akunDimuat = false;
+    ionRouter.navigate(ADMIN_ROUTES.login, 'root', 'replace');
   }
 
-  /** Menu akun di pojok kanan atas. */
-  async function bukaMenuAkun() {
-    const p = await g.pilihMenu('Akun Administrator', [
-      { text: 'Profil & Keamanan Akun', value: 'pengaturan' },
-      { text: 'Pusat Bantuan', value: 'bantuan' },
-      { text: 'Keluar Portal Admin', value: 'keluar', danger: true },
-    ]);
-    if (p === 'pengaturan') g.buka(ADMIN_ROUTES.profil, 'Profil admin');
-    else if (p === 'bantuan') g.bukaBantuan();
-    else if (p === 'keluar') keluar();
+  /** Avatar di pojok kanan atas: buka menu samping (profil + navigasi lengkap). */
+  function bukaMenuAkun() {
+    muatAkunAdmin(true);
+    drawerAdminSiap.value = true;
+    void nextTick(() => (drawerAdmin.value = true));
   }
 
   /** Unduh berkas lewat tautan (di HP dibuka oleh browser / penampil PDF). */
@@ -74,5 +98,5 @@ export function useAdminAksi() {
     a.click();
   }
 
-  return { ...g, kembali, bukaNotifikasi, keluar, bukaMenuAkun, unduhUrl };
+  return { ...g, kembali, bukaNotifikasi, keluar, bukaMenuAkun, unduhUrl, inisialAkun };
 }

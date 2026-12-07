@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="kriteria-content">
       <div class="kriteria">
         <AppTopbar judul="Kriteria &amp; Rubrik" subjudul="Admin SIKARYA • Kota Manado">
-          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Pengaturan" @click="pengaturan"><ion-icon :icon="settingsOutline" /></button></template>
+          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
         </AppTopbar>
 
         <div class="body">
@@ -14,6 +14,7 @@
               <div class="reg__meta">
                 <span class="reg__tag">Regulasi 2026</span>
                 <small class="reg__sk">SK Disdik Sulut No. 44/Dikda-03</small>
+                <button class="reg__atur" type="button" @click="pengaturan"><ion-icon :icon="settingsOutline" /> Atur rubrik</button>
               </div>
               <h2 class="reg__title">Format Standar Penilaian Resmi TA 2026/2027</h2>
               <p class="reg__text">
@@ -151,7 +152,7 @@ import {
 import { PesanError } from '../../lib/supabase';
 
 const {
-  bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
+  bukaNotifikasi, bukaMenuAkun, inisialAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,
 } = useAdminAksi();
 
 type Kriteria = {
@@ -227,7 +228,6 @@ async function pengaturan() {
   const p = await pilihMenu('Pengaturan Rubrik', [
     { text: terkunci.value ? 'Buka Kunci Rubrik' : 'Simpan & Kunci Rubrik', value: 'kunci' },
     { text: 'Lihat SK Regulasi Penilaian', value: 'sk' },
-    { text: 'Akun Administrator', value: 'akun' },
   ]);
   if (p === 'kunci') {
     if (terkunci.value) pastikanBisaEdit();
@@ -235,7 +235,7 @@ async function pengaturan() {
   } else if (p === 'sk') {
     const url = await jalankan('Membuka SK...', () => ambilUrlDokumenAdmin('sk-regulasi-penilaian'));
     if (url) bukaUrl(url);
-  } else if (p === 'akun') bukaMenuAkun();
+  }
 }
 
 async function gantiLomba() {
@@ -508,6 +508,22 @@ async function salin() {
   background: #d9e2ff;
   font-size: 20px;
   color: #0d47a1;
+}
+
+.reg__atur {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid #c3c6d4;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: #003178;
+  cursor: pointer;
 }
 
 .reg__meta {

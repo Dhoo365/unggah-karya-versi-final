@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="juri-content">
       <div class="juri">
         <AppTopbar judul="Kelola Dewan Juri" subjudul="Admin SIKARYA • Kota Manado">
-          <template #akhir><button class="app-topbar__btn" type="button" aria-label="Akun" @click="bukaMenuAkun"><ion-icon :icon="personCircleOutline" /></button></template>
+          <template #akhir><button class="app-topbar__avatar" type="button" aria-label="Profil &amp; menu admin" @click="bukaMenuAkun">{{ inisialAkun || '•' }}</button></template>
         </AppTopbar>
 
         <div class="body">
@@ -103,18 +103,18 @@
 import AppTopbar from '../../components/AppTopbar.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, personCircleOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline, hourglassOutline, closeCircleOutline } from 'ionicons/icons';
+import { shieldCheckmarkOutline, notificationsOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline, hourglassOutline, closeCircleOutline } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
-import { useAdminAksi } from '../../composables/useAdminAksi';
+import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
-  tambahJuri, ubahJuri, aturStatusJuri, kirimUlangPakta, tugaskanJuri, hapusPenugasan, ambilUrlDokumenAdmin,
+  ubahJuri, aturStatusJuri, kirimUlangPakta, tugaskanJuri, hapusPenugasan, ambilUrlDokumenAdmin,
   ambilDaftarJuri, ambilBidangUntukPenugasan, LABEL_PENUGASAN, type JuriAdmin, type KategoriJuri,
 } from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
 
 const {
-  bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info, toast,
+  buka, bukaNotifikasi, bukaMenuAkun, inisialAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info, toast,
 } = useAdminAksi();
 
 const query = ref('');
@@ -223,49 +223,9 @@ const stats = computed(() => {
 
 /* ---------- Aksi ---------- */
 
-const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function tambah() {
-  const kategori = await pilihRadio('Bidang Penilaian', KATEGORI.map((k) => ({ label: k.label, value: k.key })), 'Lanjut');
-  if (!kategori) return;
-
-  const d = await formAlert(
-    'Tambah Juri Baru',
-    [
-      { name: 'nama', type: 'text', placeholder: 'Nama lengkap & gelar' },
-      { name: 'email', type: 'email', placeholder: 'Email juri (untuk undangan akun)' },
-      { name: 'nip', type: 'text', placeholder: 'NIP / NIDN (kosongkan: ID otomatis)' },
-      { name: 'instansi', type: 'text', placeholder: 'Instansi / asal' },
-      { name: 'bidang', type: 'text', placeholder: 'Bidang keahlian, mis. Tari Kreasi Minahasa' },
-      { name: 'peran', type: 'text', placeholder: 'Peran, mis. Ketua Dewan Juri (opsional)' },
-    ],
-    'Tambah & Undang',
-    (v) => {
-      if ((v.nama ?? '').trim().length < 3) return 'Nama juri wajib diisi.';
-      if (!POLA_EMAIL.test((v.email ?? '').trim())) return 'Email juri tidak valid.';
-      if (v.nip && !/^\d{10}$|^\d{18}$/.test(v.nip.replace(/\s/g, ''))) return 'NIP 18 digit atau NIDN 10 digit.';
-      if (!(v.instansi ?? '').trim()) return 'Instansi wajib diisi.';
-      if (!(v.bidang ?? '').trim()) return 'Bidang keahlian wajib diisi.';
-      return '';
-    },
-    'Juri menerima email undangan untuk mengatur kata sandi, lalu masuk dengan NIP / ID Juri.',
-  );
-  if (!d) return;
-
-  const data = {
-    nama: d.nama.trim(),
-    email: d.email.trim(),
-    nip: (d.nip ?? '').replace(/\s/g, ''),
-    instansi: d.instansi.trim(),
-    bidang: d.bidang.trim(),
-    peran: (d.peran ?? '').trim(),
-    kategori: kategori as KategoriJuri,
-  };
-  const r = await jalankan('Membuat akun juri...', () => tambahJuri(data));
-  if (!r) return;
-  await info('Juri Ditambahkan', `Undangan akun dikirim ke ${data.email}. ID login juri: ${r.nomor}. Sampaikan ID ini kepada juri.`);
-  active.value = 'semua';
-  await muat();
+function tambah() {
+  buka(ADMIN_ROUTES.juriBaru, 'Tambah juri baru');
 }
 
 async function kelolaSk() {

@@ -99,6 +99,16 @@ const routes = [
     redirect: '/pilihlogin'
   },
   {
+    path: '/admin/juri/baru',
+    name: 'AdminJuriBaru',
+    component: () => import('../views/admin/AdminJuriBaru.vue')
+  },
+  {
+    path: '/admin/pengumuman/baru',
+    name: 'AdminPengumumanBaru',
+    component: () => import('../views/admin/AdminPengumumanBaru.vue')
+  },
+  {
     path: '/admin/laporan',
     name: 'AdminLaporan',
     component: () => import('../views/LaporanPrestasi.vue')

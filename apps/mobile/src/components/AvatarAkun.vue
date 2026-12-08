@@ -1,5 +1,5 @@
 <template>
-  <button class="avatar-akun" type="button" :aria-label="`Profil & menu ${label}`" @click="bukaMenuSamping(peran)">
+  <button class="avatar-akun" type="button" :aria-label="`Profil ${label}`" @click="bukaProfilAkun(peran)">
     {{ inisial || '•' }}
   </button>
 </template>
@@ -7,10 +7,10 @@
 <script setup lang="ts">
 /**
  * Avatar inisial di pojok kanan atas halaman utama (tab) semua peran.
- * Menekan avatar membuka menu samping berisi profil & navigasi lengkap.
+ * Menekan avatar langsung membuka halaman profil. Menu lengkap dibuka lewat tombol ☰ di kiri atas.
  */
 import { computed, onMounted } from 'vue';
-import { bukaMenuSamping, inisialNama, muatProfilMenu, profilMenu, type PeranMenu } from '../composables/useMenuSamping';
+import { bukaProfilAkun, inisialNama, muatProfilMenu, profilMenu, type PeranMenu } from '../composables/useMenuSamping';
 
 const props = defineProps<{ peran: PeranMenu }>();
 

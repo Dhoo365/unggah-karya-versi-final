@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="kriteria-content">
       <div class="kriteria">
-        <AppTopbar judul="Kriteria &amp; Rubrik" subjudul="Admin SIKARYA • Kota Manado">
+        <AppTopbar peran="admin" judul="Kriteria &amp; Rubrik" subjudul="Admin SIKARYA • Kota Manado">
           <template #akhir><AvatarAkun peran="admin" /></template>
         </AppTopbar>
 

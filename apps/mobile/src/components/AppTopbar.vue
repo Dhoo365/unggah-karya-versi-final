@@ -4,7 +4,10 @@
       <button v-if="kembali" class="app-topbar__kembali" type="button" aria-label="Kembali" @click="$emit('kembali')">
         <ion-icon :icon="arrowBack" />
       </button>
-      <div class="app-topbar__logo logo-wadah"><LogoSikarya varian="ubin" ukuran="100%" /></div>
+      <button v-else-if="peran" class="app-topbar__menu" type="button" aria-label="Buka menu" @click="bukaMenuSamping(peran)">
+        <ion-icon :icon="menuOutline" />
+      </button>
+      <div v-else class="app-topbar__logo logo-wadah"><LogoSikarya varian="ubin" ukuran="100%" /></div>
       <div class="app-topbar__teks">
         <h1 class="app-topbar__judul">{{ judul }}</h1>
         <p v-if="subjudul" class="app-topbar__sub">
@@ -28,12 +31,13 @@
  * Tombol aksi tambahan memakai kelas `app-topbar__btn` agar bentuknya sama.
  */
 import { IonIcon } from '@ionic/vue';
-import { arrowBack } from 'ionicons/icons';
+import { arrowBack, menuOutline } from 'ionicons/icons';
+import { bukaMenuSamping, type PeranMenu } from '../composables/useMenuSamping';
 import LogoSikarya from './LogoSikarya.vue';
 import TombolNotifikasi from './TombolNotifikasi.vue';
 
 withDefaults(
-  defineProps<{ judul?: string; subjudul?: string; notifikasi?: boolean; kembali?: boolean }>(),
+  defineProps<{ judul?: string; subjudul?: string; notifikasi?: boolean; kembali?: boolean; peran?: PeranMenu }>(),
   { judul: 'SIKARYA Dikda Sulut', subjudul: '', notifikasi: true, kembali: false },
 );
 defineEmits<{ kembali: [] }>();
@@ -63,6 +67,25 @@ defineEmits<{ kembali: [] }>();
   gap: 10px;
   min-width: 0;
 }
+
+.app-topbar__menu {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #e3e7ee;
+  border-radius: 12px;
+  background: #f2f5fa;
+  font-size: 24px;
+  color: #003178;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-topbar__menu:active { transform: scale(0.94); }
 
 .app-topbar__logo {
   flex: none;

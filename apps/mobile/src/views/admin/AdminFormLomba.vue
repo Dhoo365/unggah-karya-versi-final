@@ -277,27 +277,61 @@
                   <button type="button" class="link-btn" @click="buka(ADMIN_ROUTES.juriBaru, 'Tambah juri baru')">Tambah juri baru</button>
                 </p>
                 <template v-else>
-                  <div v-for="j in juriTerpilih(b)" :key="j.id" class="juri-baris">
-                    <span class="juri-baris__av">{{ inisialJuri(j.nama) }}</span>
-                    <div class="juri-baris__teks">
-                      <b>{{ j.nama }}</b>
-                      <small>{{ j.bidangKeahlian || j.instansi || 'Dewan juri' }}</small>
-                    </div>
-                    <i v-if="statusJuri(b, j.id)" class="juri-status" :class="'juri-status--' + statusJuri(b, j.id)">
-                      {{ LABEL_PENUGASAN[statusJuri(b, j.id)!] }}
-                    </i>
-                    <i v-else class="juri-status juri-status--baru">Baru</i>
-                    <button type="button" class="ikon ikon--hapus ikon--kecil" :aria-label="`Hapus juri ${j.nama}`" :disabled="kunciSelesai" @click="toggle(b.juri, j.id)">
-                      <ion-icon :icon="closeOutline" />
-                    </button>
+                  <!-- Juri terpilih -->
+                  <div v-if="b.juri.length" class="juri-pilihan">
+                    <span v-for="j in juriTerpilih(b)" :key="j.id" class="juri-tag">
+                      <span class="juri-tag__teks">{{ j.nama }}</span>
+                      <i v-if="statusJuri(b, j.id)" class="juri-status" :class="'juri-status--' + statusJuri(b, j.id)">
+                        {{ LABEL_PENUGASAN[statusJuri(b, j.id)!] }}
+                      </i>
+                      <button type="button" class="juri-tag__hapus" :aria-label="`Hapus juri ${j.nama}`" :disabled="kunciSelesai" @click="toggle(b.juri, j.id)">
+                        <ion-icon :icon="closeOutline" />
+                      </button>
+                    </span>
                   </div>
-                  <button type="button" class="btn btn--soft btn--sm" :disabled="kunciSelesai || b.juri.length >= juriAktif.length" @click="pilihJuri(b)">
-                    <ion-icon :icon="personAddOutline" /> {{ b.juri.length ? 'Tambah juri lain' : 'Pilih juri' }}
+
+                  <!-- Dropdown pilih juri -->
+                  <button
+                    type="button"
+                    class="juri-dropdown"
+                    :class="{ 'juri-dropdown--buka': b.bukaJuri }"
+                    :aria-expanded="!!b.bukaJuri"
+                    :disabled="kunciSelesai"
+                    @click="b.bukaJuri = !b.bukaJuri"
+                  >
+                    <ion-icon :icon="personAddOutline" />
+                    <span>{{ b.juri.length ? `${b.juri.length} juri dipilih — ubah pilihan` : 'Pilih juri' }}</span>
+                    <ion-icon class="juri-dropdown__panah" :icon="chevronDownOutline" />
                   </button>
-                  <small class="juri-bidang__ket">
-                    {{ b.juri.length ? `${b.juri.length} juri dipilih.` : 'Belum ada juri.' }}
-                    Permintaan menilai dikirim ke juri saat lomba disimpan.
-                  </small>
+
+                  <div v-if="b.bukaJuri" class="juri-panel">
+                    <label v-if="juriAktif.length > 5" class="juri-cari">
+                      <ion-icon :icon="searchOutline" />
+                      <input v-model="b.cariJuri" type="search" placeholder="Cari nama / keahlian juri" />
+                    </label>
+                    <div class="juri-list" role="group" :aria-label="`Juri bidang ${b.nama}`">
+                      <button
+                        v-for="j in daftarJuri(b)"
+                        :key="j.id"
+                        type="button"
+                        role="checkbox"
+                        :aria-checked="b.juri.includes(j.id)"
+                        class="juri-baris"
+                        :class="{ 'juri-baris--on': b.juri.includes(j.id) }"
+                        @click="toggle(b.juri, j.id)"
+                      >
+                        <span class="juri-baris__cek"><ion-icon v-if="b.juri.includes(j.id)" :icon="checkmarkOutline" /></span>
+                        <span class="juri-baris__teks">
+                          <b>{{ j.nama }}</b>
+                          <small>{{ j.bidangKeahlian || j.instansi || 'Dewan juri' }}</small>
+                        </span>
+                      </button>
+                      <p v-if="!daftarJuri(b).length" class="juri-list__kosong">Tidak ada juri yang cocok.</p>
+                    </div>
+                    <button type="button" class="juri-panel__selesai" @click="b.bukaJuri = false">Selesai</button>
+                  </div>
+
+                  <small class="juri-bidang__ket">Permintaan menilai dikirim ke juri saat lomba disimpan.</small>
                 </template>
               </div>
             </article>
@@ -394,7 +428,7 @@ import {
   lockClosedOutline, informationCircleOutline, checkmarkOutline, imageOutline, cloudUploadOutline, flashOutline,
   alertCircleOutline, trashOutline, peopleOutline, personOutline, hammerOutline, addCircleOutline, documentTextOutline,
   saveOutline, megaphoneOutline, trophyOutline, checkmarkCircle, ellipseOutline,
-  ribbonOutline, clipboardOutline, closeOutline, personAddOutline,
+  ribbonOutline, clipboardOutline, closeOutline, searchOutline, personAddOutline, chevronDownOutline,
 } from 'ionicons/icons';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
@@ -409,7 +443,7 @@ import {
   TAHAPAN, JADWAL_KOSONG, daftarTahap, cekUrutanJadwal, hariIniWita, type JadwalLomba, type KodeTahap, type KeadaanTahap,
 } from '../../lib/tahapanLomba';
 
-const { kembali, jalankan, konfirmasi, pilihBerkas, pilihCentang, toast, buka } = useAdminAksi();
+const { kembali, jalankan, konfirmasi, pilihBerkas, toast, buka } = useAdminAksi();
 const route = useRoute();
 const ionRouter = useIonRouter();
 
@@ -440,6 +474,9 @@ interface BidangForm {
   peserta: number;
   /** Id juri yang dipilih untuk bidang ini. */
   juri: number[];
+  /** Kata kunci pencarian juri & status dropdown (hanya tampilan). */
+  cariJuri?: string;
+  bukaJuri?: boolean;
   /** Rubrik penilaian bidang (nama & bobot; passing grade/indikator dari menu Kriteria tetap dipertahankan). */
   kriteria: KriteriaForm[];
   /** Rubrik tersimpan (JSON) untuk mendeteksi perubahan. */
@@ -660,19 +697,13 @@ async function hapusBidang(i: number) {
 
 const juriAktif = computed(() => juriDb.value.filter((j) => j.status === 'aktif'));
 const juriTerpilih = (b: BidangForm) => b.juri.map((id) => juriAktif.value.find((j) => j.id === id)).filter((j): j is JuriAdmin => !!j);
-const inisialJuri = (nama: string) =>
-  nama.replace(/^(Dr|Dra|Drs|Ir|Prof)\.?\s+/i, '').split(/[\s,]+/).filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
 
-/** Pilih juri tambahan dari daftar (centang beberapa sekaligus). */
-async function pilihJuri(b: BidangForm) {
-  const sisa = juriAktif.value.filter((j) => !b.juri.includes(j.id));
-  if (!sisa.length) return toast('Semua juri aktif sudah dipilih untuk bidang ini.', 'warning');
-  const hasil = await pilihCentang(
-    `Pilih juri — ${b.nama || 'bidang ini'}`,
-    sisa.map((j) => ({ label: j.bidangKeahlian ? `${j.nama} (${j.bidangKeahlian})` : j.nama, value: String(j.id) })),
-    'Tambahkan',
-  );
-  if (hasil?.length) b.juri.push(...hasil.map(Number));
+/** Daftar juri untuk dicentang (urut nama), disaring kata kunci. */
+function daftarJuri(b: BidangForm) {
+  const q = (b.cariJuri ?? '').trim().toLowerCase();
+  return juriAktif.value
+    .filter((j) => !q || `${j.nama} ${j.bidangKeahlian} ${j.instansi}`.toLowerCase().includes(q))
+    .sort((x, y) => x.nama.localeCompare(y.nama, 'id'));
 }
 
 /** Status permintaan menilai yang sudah tersimpan untuk juri di bidang ini (undefined = belum pernah diminta). */
@@ -997,13 +1028,31 @@ function tutup() {
 .juri-status { padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-style: normal; font-weight: 800; }
 .juri-status--menunggu { background: #fef3c7; color: #92400e; }
 .juri-status--diterima { background: #d1fae5; color: #047857; }
-.juri-status--baru { background: #e0e7ff; color: #3730a3; }
-.juri-baris { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e3e7ee; border-radius: 12px; background: #fff; }
-.juri-baris__av { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #e8eefc; font-size: 11px; font-weight: 800; color: #003178; }
+.juri-pilihan { display: flex; flex-wrap: wrap; gap: 6px; }
+.juri-tag { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 10px; border: 1px solid #c9d6ef; border-radius: 999px; background: #eef3ff; }
+.juri-tag__teks { overflow: hidden; font-size: 12px; font-weight: 700; color: #003178; white-space: nowrap; text-overflow: ellipsis; }
+.juri-tag__hapus { display: grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: #fff; font-size: 14px; color: #b91c1c; cursor: pointer; }
+.juri-dropdown { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid #c9ced8; border-radius: 12px; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: #003178; text-align: left; cursor: pointer; }
+.juri-dropdown span { flex: 1; }
+.juri-dropdown--buka { border-color: #003178; }
+.juri-dropdown__panah { transition: transform 0.2s ease; }
+.juri-dropdown--buka .juri-dropdown__panah { transform: rotate(180deg); }
+.juri-dropdown:disabled { opacity: 0.6; cursor: not-allowed; }
+.juri-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #dfe5ef; border-radius: 12px; background: #f7f9fc; }
+.juri-panel__selesai { align-self: flex-end; padding: 7px 16px; border: 0; border-radius: 10px; background: #003178; font: inherit; font-size: 12px; font-weight: 700; color: #fff; cursor: pointer; }
+.juri-cari { display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #d5dbe5; border-radius: 10px; background: #fff; color: #64748b; }
+.juri-cari input { flex: 1; min-width: 0; height: 36px; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; }
+.juri-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1px solid #e3e7ee; border-radius: 12px; background: #fff; }
+.juri-list__kosong { margin: 0; padding: 12px; font-size: 12px; color: #64748b; text-align: center; }
+.juri-baris { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; border-bottom: 1px solid #eef1f5; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.juri-baris:last-of-type { border-bottom: 0; }
+.juri-baris--on { background: #f2f6ff; }
+.juri-baris:disabled { opacity: 0.6; cursor: not-allowed; }
+.juri-baris__cek { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border: 1.5px solid #9aa4b5; border-radius: 6px; background: #fff; font-size: 14px; color: #fff; }
+.juri-baris--on .juri-baris__cek { border-color: #003178; background: #003178; }
 .juri-baris__teks { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .juri-baris__teks b { overflow: hidden; font-size: 13px; color: #191c1e; white-space: nowrap; text-overflow: ellipsis; }
 .juri-baris__teks small { overflow: hidden; font-size: 11px; color: #64748b; white-space: nowrap; text-overflow: ellipsis; }
-.juri-bidang > .btn { align-self: flex-start; }
 .juri-status--ditolak { background: #fee2e2; color: #b91c1c; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border: 1px solid #c9ced8 !important; border-radius: 999px; background: #fff !important; font-size: 13px; font-weight: 600; color: #334155; }
 .chip--sm { padding: 7px 12px; font-size: 12px; }

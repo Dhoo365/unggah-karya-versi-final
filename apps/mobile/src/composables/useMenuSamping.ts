@@ -24,6 +24,8 @@ export interface ProfilMenu {
 export const menuSamping = reactive({
   peran: null as PeranMenu | null,
   terbuka: false,
+  /** Avatar ditekan: MenuSamping langsung membuka halaman profil (tanpa membuka laci). */
+  keProfil: false,
 });
 
 const profil = reactive<Record<PeranMenu, ProfilMenu | null>>({
@@ -96,6 +98,13 @@ export function bukaMenuSamping(peran: PeranMenu) {
     menuSamping.peran = peran;
   }
   void nextTick(() => (menuSamping.terbuka = true));
+}
+
+/** Avatar pojok kanan: langsung ke halaman profil peran ini. */
+export function bukaProfilAkun(peran: PeranMenu) {
+  menuSamping.terbuka = false;
+  menuSamping.peran = peran;
+  menuSamping.keProfil = true;
 }
 
 export function tutupMenuSamping() {

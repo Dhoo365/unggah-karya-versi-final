@@ -257,12 +257,18 @@ export function useGuruAksi() {
    * Kembali ke halaman sebelumnya. Jika tidak ada riwayat (mis. halaman dibuka langsung / setelah refresh),
    * pindah ke `fallback`; jika `fallback` belum terdaftar di router, ke beranda guru, lalu ke '/'.
    */
+  /** Halaman masuk / portal / onboarding: tombol kembali di dalam aplikasi tidak boleh mundur ke sini. */
+  const HALAMAN_MASUK = /^\/(pilihlogin|masuk|onboarding\d?|pilihakun|adminlogin|loginjuri|loginguru|siswalogin|loginpimpinan)(\?|$)/i;
+
   function kembali(fallback = GURU_ROUTES.beranda) {
     if (ionRouter.canGoBack()) {
       ionRouter.back();
       return;
     }
-    if (window.history.state?.back) {
+    // Setelah halaman dimuat ulang, riwayat browser bisa menunjuk ke halaman login sebelumnya.
+    // Jangan mundur ke sana (terasa seperti "keluar sendiri"); pakai halaman tujuan cadangan.
+    const sebelum = window.history.state?.back;
+    if (typeof sebelum === 'string' && sebelum && !HALAMAN_MASUK.test(sebelum)) {
       router.back();
       return;
     }

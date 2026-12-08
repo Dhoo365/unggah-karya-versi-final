@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="lomba-content">
       <div class="lomba">
-        <AppTopbar judul="Beranda" subjudul="Portal Siswa • Kota Manado">
+        <AppTopbar peran="siswa" judul="Beranda" subjudul="Portal Siswa • Kota Manado">
           <template #akhir><AvatarAkun peran="siswa" /></template>
         </AppTopbar>
 

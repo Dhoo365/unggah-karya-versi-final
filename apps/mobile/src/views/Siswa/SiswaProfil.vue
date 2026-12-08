@@ -4,7 +4,7 @@
       <div class="page">
 
         <!-- Header -->
-        <AppTopbar judul="Profil Saya" subjudul="Portal Siswa • Kota Manado">
+        <AppTopbar peran="siswa" judul="Profil Saya" subjudul="Portal Siswa • Kota Manado">
           <template #akhir><AvatarAkun peran="siswa" /></template>
         </AppTopbar>
 

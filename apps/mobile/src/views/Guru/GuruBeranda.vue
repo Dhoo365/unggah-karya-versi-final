@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="beranda-content">
       <div class="beranda">
-        <AppTopbar judul="Beranda" subjudul="Portal Guru Pembimbing">
+        <AppTopbar peran="guru" judul="Beranda" subjudul="Portal Guru Pembimbing">
           <template #akhir><AvatarAkun peran="guru" /></template>
         </AppTopbar>
 

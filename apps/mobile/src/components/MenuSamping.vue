@@ -4,21 +4,14 @@
   </Transition>
   <Transition name="ad-laci">
     <aside v-if="menuSamping.terbuka" class="ad" role="dialog" aria-modal="true" :aria-label="'Menu ' + k.label">
-      <!-- Profil -->
+      <!-- Kepala menu -->
       <div class="ad__kepala">
         <button class="ad__tutup" type="button" aria-label="Tutup menu" @click="tutup">
           <ion-icon :icon="closeOutline" />
         </button>
-        <div class="ad__avatar">{{ profil ? inisialNama(profil.nama) : '•' }}</div>
-        <strong class="ad__nama">{{ profil?.nama || k.label }}</strong>
-        <span class="ad__unit">{{ profil?.sub || k.portal }}</span>
-        <dl v-if="profil?.data.length" class="ad__data">
-          <div v-for="d in profil.data" :key="d.label"><dt>{{ d.label }}</dt><dd>{{ d.nilai }}</dd></div>
-        </dl>
-        <button class="ad__profil" type="button" @click="bukaProfil">
-          <ion-icon :icon="personCircleOutline" /> Lihat &amp; ubah profil
-          <ion-icon class="ad__panah" :icon="chevronForwardOutline" />
-        </button>
+        <div class="ad__merek"><LogoSikarya varian="ubin" ukuran="100%" /></div>
+        <strong class="ad__nama">SIKARYA</strong>
+        <span class="ad__unit">{{ k.portal }}</span>
       </div>
 
       <nav class="ad__nav">
@@ -57,11 +50,12 @@
  * Menu samping semua peran (satu komponen, isi menurut peran).
  * Dipasang sekali di App.vue dan dibuka lewat <AvatarAkun> di pojok kanan atas.
  */
-import { computed, watch } from 'vue';
+import { watch } from 'vue';
 import { IonIcon, useBackButton, useIonRouter } from '@ionic/vue';
 import { useRoute } from 'vue-router';
-import { closeOutline, personCircleOutline, chevronForwardOutline, logOutOutline } from 'ionicons/icons';
-import { menuSamping, profilMenu, tutupMenuSamping, inisialNama, type PeranMenu } from '../composables/useMenuSamping';
+import { closeOutline, logOutOutline } from 'ionicons/icons';
+import { menuSamping, tutupMenuSamping, type PeranMenu } from '../composables/useMenuSamping';
+import LogoSikarya from './LogoSikarya.vue';
 import { buatMenuPeran, type MenuItem } from '../composables/menuPeran';
 import { useNotifikasi } from '../composables/useNotifikasi';
 import { transisiTab } from '../composables/transisiHalaman';
@@ -74,7 +68,6 @@ const { belumDibaca } = useNotifikasi();
 
 // Dipanggil sekali saat komponen dibuat (App.vue memberi :key per peran).
 const k = buatMenuPeran(props.peran);
-const profil = computed(() => profilMenu(props.peran));
 
 const aktif = (m: MenuItem) => !!m.to && route.path === m.to;
 
@@ -90,7 +83,7 @@ function pilih(m: MenuItem) {
   else k.buka(m.to, m.label);
 }
 
-/** Tombol "Lihat & ubah profil": pakai item menu profil agar perilakunya sama (tab / halaman biasa). */
+/** Avatar pojok kanan: buka halaman profil memakai item menu profil (tab / halaman biasa). */
 function bukaProfil() {
   const m = k.grup.flatMap((g) => g.menu).find((x) => x.to === k.profil);
   pilih(m ?? { label: 'Profil', ket: '', icon: '', to: k.profil });
@@ -100,6 +93,16 @@ function keluar() {
   tutup();
   void k.aksiKeluar();
 }
+
+watch(
+  () => menuSamping.keProfil,
+  (v) => {
+    if (!v) return;
+    menuSamping.keProfil = false;
+    bukaProfil();
+  },
+  { immediate: true },
+);
 
 // Tutup otomatis saat pindah halaman.
 watch(() => route.path, tutup);
@@ -122,7 +125,7 @@ useBackButton(150, (lanjut) => {
 .ad {
   position: fixed;
   top: 0;
-  right: 0;
+  left: 0;
   bottom: 0;
   z-index: 1001;
   display: flex;
@@ -130,7 +133,7 @@ useBackButton(150, (lanjut) => {
   width: min(320px, 86vw);
   box-sizing: border-box;
   background: #f7f9fb;
-  box-shadow: -12px 0 28px rgba(15, 23, 42, 0.2);
+  box-shadow: 12px 0 28px rgba(15, 23, 42, 0.2);
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #191c1e;
 }
@@ -403,8 +406,10 @@ useBackButton(150, (lanjut) => {
 
 .ad-laci-enter-from,
 .ad-laci-leave-to {
-  transform: translateX(100%);
+  transform: translateX(-100%);
 }
+
+.ad__merek { width: 44px; height: 44px; margin-bottom: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
   .ad-laci-enter-active,

@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <AppTopbar judul="Profil" subjudul="Portal Guru Pembimbing">
+        <AppTopbar peran="guru" judul="Profil" subjudul="Portal Guru Pembimbing">
           <template #akhir><AvatarAkun peran="guru" /></template>
         </AppTopbar>
 

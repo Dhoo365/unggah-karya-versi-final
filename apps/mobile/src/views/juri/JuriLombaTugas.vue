@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="tugas-content">
       <div class="tugas">
-        <AppTopbar judul="Lomba Tugas" subjudul="Portal Juri • Kota Manado">
+        <AppTopbar peran="juri" judul="Lomba Tugas" subjudul="Portal Juri • Kota Manado">
           <template #akhir><AvatarAkun peran="juri" /></template>
         </AppTopbar>
 

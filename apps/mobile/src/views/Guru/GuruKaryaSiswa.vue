@@ -1,6 +1,6 @@
 <template>
   <ion-page>
-    <AppTopbar judul="Karya Siswa" subjudul="Portal Guru Pembimbing">
+    <AppTopbar peran="guru" judul="Karya Siswa" subjudul="Portal Guru Pembimbing">
       <template #akhir><AvatarAkun peran="guru" /></template>
     </AppTopbar>
 

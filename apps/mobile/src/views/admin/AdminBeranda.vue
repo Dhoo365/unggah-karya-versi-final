@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="lomba-content">
       <div class="page">
-        <AppTopbar judul="Kelola Lomba" subjudul="Admin SIKARYA • Kota Manado">
+        <AppTopbar peran="admin" judul="Kelola Lomba" subjudul="Admin SIKARYA • Kota Manado">
           <template #akhir><AvatarAkun peran="admin" /></template>
         </AppTopbar>
 

@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="eks-content">
       <div class="eks">
-        <AppTopbar judul="Dasbor Eksekutif" subjudul="Portal Pimpinan • Kota Manado">
+        <AppTopbar peran="pimpinan" judul="Dasbor Eksekutif" subjudul="Portal Pimpinan • Kota Manado">
           <template #akhir><AvatarAkun peran="pimpinan" /></template>
         </AppTopbar>
 

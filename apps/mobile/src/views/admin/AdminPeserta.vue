@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <AppTopbar judul="Data Peserta" subjudul="Admin SIKARYA • Kota Manado">
+        <AppTopbar peran="admin" judul="Data Peserta" subjudul="Admin SIKARYA • Kota Manado">
           <template #akhir><AvatarAkun peran="admin" /></template>
         </AppTopbar>
 

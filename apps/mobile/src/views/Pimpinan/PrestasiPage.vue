@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="prestasi-content">
       <div class="prestasi">
-        <AppTopbar judul="Prestasi" subjudul="Portal Pimpinan • Kota Manado">
+        <AppTopbar peran="pimpinan" judul="Prestasi" subjudul="Portal Pimpinan • Kota Manado">
           <template #akhir><AvatarAkun peran="pimpinan" /></template>
         </AppTopbar>
 

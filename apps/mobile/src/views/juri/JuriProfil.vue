@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="profil-content">
       <div class="profil">
-        <AppTopbar judul="Profil Juri" subjudul="Portal Juri • Kota Manado">
+        <AppTopbar peran="juri" judul="Profil Juri" subjudul="Portal Juri • Kota Manado">
           <template #akhir><AvatarAkun peran="juri" /></template>
         </AppTopbar>
 

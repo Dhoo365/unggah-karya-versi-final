@@ -144,7 +144,7 @@
             </div>
 
             <p v-if="cabang.idBidang" class="help">
-              Bentuk karya lomba ini: <b>{{ ringkasJenis(cabang.jenisKarya) }}</b> • {{ LABEL_JENIS_PESERTA[cabang.jenisPeserta] }}
+              Bentuk karya lomba ini: <b>{{ ringkasJenis(cabang.jenisKarya) }}</b> • {{ labelPeserta(cabang.jenisPeserta, cabang.minAnggota, cabang.maksAnggota) }}
             </p>
 
             <div v-if="perluBerkas" class="field">
@@ -369,7 +369,7 @@ import {
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
 import { kirimKaryaLengkap, ambilSiswaAktif, ambilBidangDibuka, type SiswaRingkas, type BidangDibuka } from '../../services/guruService';
 import {
-  LABEL_JENIS_PESERTA, acceptBerkas, butuhBerkas, cekBerkasKarya, ringkasJenis, POLA_VIDEO,
+  labelPeserta, acceptBerkas, butuhBerkas, cekBerkasKarya, ringkasJenis, POLA_VIDEO,
   type JenisKarya, type JenisPeserta,
 } from '../../lib/jenisKarya';
 import { useAkunGuru } from '../../composables/useAkunGuru';
@@ -409,6 +409,8 @@ const cabang = reactive({
   batas: '-',
   jenisKarya: ['dokumen'] as JenisKarya[],
   jenisPeserta: 'perorangan' as JenisPeserta,
+  minAnggota: null as number | null,
+  maksAnggota: null as number | null,
 });
 const perluBerkas = computed(() => butuhBerkas(cabang.jenisKarya));
 const perluVideo = computed(() => cabang.jenisKarya.includes('video'));
@@ -420,6 +422,8 @@ function setCabang(b: BidangDibuka) {
     nama: `${b.lomba} – ${b.bidang}`,
     jenisKarya: b.jenisKarya,
     jenisPeserta: b.jenisPeserta,
+    minAnggota: b.minAnggota,
+    maksAnggota: b.maksAnggota,
     batas: b.batas
       ? new Date(b.batas).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
       : 'ditentukan panitia'

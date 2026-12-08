@@ -28,10 +28,22 @@
             <button class="actions__btn actions__btn--primary" type="button" @click="tambah">
               <ion-icon :icon="personAddOutline" /> + Tambah Juri Baru
             </button>
-            <button class="actions__btn actions__btn--soft" type="button" @click="kelolaSk">
-              <ion-icon :icon="clipboardOutline" /> Kelola SK Kadis Penugasan
-            </button>
           </div>
+
+          <section class="sk">
+            <span class="sk__ikon" :class="{ 'sk__ikon--ada': skAda }"><ion-icon :icon="documentTextOutline" /></span>
+            <div class="sk__teks">
+              <b>SK Penugasan Dewan Juri</b>
+              <small :class="skAda ? 'sk__ok' : 'sk__belum'">
+                {{ skAda ? `Sudah diunggah${skTanggal ? ` • ${skTanggal}` : ''}` : 'Belum diunggah' }}
+              </small>
+            </div>
+            <template v-if="skAda">
+              <button class="sk__btn" type="button" @click="lihatSk">Lihat</button>
+              <button class="sk__btn sk__btn--line" type="button" @click="unggahSk">Ganti</button>
+            </template>
+            <button v-else class="sk__btn" type="button" @click="unggahSk"><ion-icon :icon="cloudUploadOutline" /> Unggah</button>
+          </section>
 
           <div class="search">
             <ion-icon class="search__icon" :icon="searchOutline" />
@@ -104,18 +116,19 @@ import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline, hourglassOutline, closeCircleOutline } from 'ionicons/icons';
+import { shieldCheckmarkOutline, notificationsOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline, hourglassOutline, closeCircleOutline, cloudUploadOutline } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
-  ubahJuri, aturStatusJuri, kirimUlangPakta, tugaskanJuri, hapusPenugasan, ambilUrlDokumenAdmin,
+  ubahJuri, aturStatusJuri, kirimUlangPakta, tugaskanJuri, hapusPenugasan,
   ambilDaftarJuri, ambilBidangUntukPenugasan, LABEL_PENUGASAN, type JuriAdmin, type KategoriJuri,
 } from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
+import { statusDokumenResmi, unggahDokumenResmi, urlDokumenResmi } from '../../lib/dokumenResmi';
 
 const {
-  buka, bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info, toast,
+  buka, bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info, toast, pilihBerkas,
 } = useAdminAksi();
 
 const query = ref('');
@@ -137,7 +150,32 @@ async function muat() {
   }
 }
 
-onIonViewWillEnter(muat);
+onIonViewWillEnter(() => {
+  muat();
+  muatStatusSk();
+});
+
+/* ---------- SK penugasan dewan juri ---------- */
+const skAda = ref(false);
+const skTanggal = ref('');
+async function muatStatusSk() {
+  try {
+    const s = (await statusDokumenResmi())['sk-dewan-juri'];
+    skAda.value = !!s?.ada;
+    skTanggal.value = s?.diperbarui
+      ? new Date(s.diperbarui).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' })
+      : '';
+  } catch {
+    skAda.value = false;
+  }
+}
+
+async function unggahSk() {
+  const file = await pilihBerkas('application/pdf', 10);
+  if (!file) return;
+  const r = await jalankan('Mengunggah SK...', () => unggahDokumenResmi('sk-dewan-juri', file), 'SK penugasan dewan juri berhasil diunggah.');
+  if (r) await muatStatusSk();
+}
 
 const KATEGORI: { key: KategoriJuri; label: string }[] = [
   { key: 'tari', label: 'Seni Tari' },
@@ -229,8 +267,8 @@ function tambah() {
   buka(ADMIN_ROUTES.juriBaru, 'Tambah juri baru');
 }
 
-async function kelolaSk() {
-  const url = await jalankan('Membuka SK Kadis penugasan...', () => ambilUrlDokumenAdmin('sk-kadis-penugasan-juri'));
+async function lihatSk() {
+  const url = await jalankan('Membuka SK...', () => urlDokumenResmi('sk-dewan-juri'));
   if (url) bukaUrl(url);
 }
 
@@ -584,6 +622,17 @@ async function menuJuri(j: KartuJuri) {
   border-radius: 50%;
   background: #0d47a1;
 }
+
+.sk { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid #e3e7ee; border-radius: 14px; background: #fff; }
+.sk__ikon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #fef3c7; font-size: 20px; color: #b45309; }
+.sk__ikon--ada { background: #d1fae5; color: #047857; }
+.sk__teks { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
+.sk__teks b { font-size: 13px; color: #191c1e; }
+.sk__teks small { font-size: 11.5px; font-weight: 600; }
+.sk__ok { color: #047857; }
+.sk__belum { color: #b45309; }
+.sk__btn { display: flex; flex: none; align-items: center; gap: 4px; padding: 8px 12px; border: 1px solid #0d47a1 !important; border-radius: 10px; background: #0d47a1 !important; font: inherit; font-size: 12px; font-weight: 700; color: #fff !important; cursor: pointer; }
+.sk__btn--line { background: #fff !important; color: #0d47a1 !important; }
 
 .actions {
   display: flex;

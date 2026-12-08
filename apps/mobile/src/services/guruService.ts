@@ -10,7 +10,7 @@ import {
   supabase, pastikan, PesanError, panggilFungsi, pasangSesi, gantiSandiAkun, unggahBerkas, urlBerkas, namaBerkas, keDaftar,
 } from '../lib/supabase';
 import { urlDokumenResmi } from '../lib/dokumenResmi';
-import { keJenisKarya, keJenisPeserta, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
+import { keJenisKarya, keJenisPeserta, keAnggota, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
 import { jadwalDariBaris, KOLOM_JADWAL, hariIniWita, type JadwalLomba } from '../lib/tahapanLomba';
 
 
@@ -207,6 +207,8 @@ export interface BidangDibuka {
   batas: string | null;
   jenisKarya: JenisKarya[];
   jenisPeserta: JenisPeserta;
+  minAnggota: number | null;
+  maksAnggota: number | null;
   jenjang: string[];
 }
 
@@ -215,7 +217,7 @@ export async function ambilBidangDibuka(): Promise<BidangDibuka[]> {
   const data = pastikan(
     await supabase
       .from('Lomba')
-      .select('id, nama_lomba, jenjang, batas_pengumpulan, Bidang_Lomba(id, nama_bidang, jenis_karya, jenis_peserta)')
+      .select('id, nama_lomba, jenjang, batas_pengumpulan, Bidang_Lomba(id, nama_bidang, jenis_karya, jenis_peserta, min_anggota, maks_anggota)')
       .eq('status', 'dibuka')
       .order('batas_pengumpulan', { ascending: true }),
     'Gagal memuat daftar lomba.',
@@ -226,6 +228,7 @@ export async function ambilBidangDibuka(): Promise<BidangDibuka[]> {
     (l.Bidang_Lomba ?? []).map((b: any) => ({
       idBidang: b.id, idLomba: l.id, lomba: l.nama_lomba, bidang: b.nama_bidang ?? '', batas: l.batas_pengumpulan,
       jenisKarya: keJenisKarya(b.jenis_karya), jenisPeserta: keJenisPeserta(b.jenis_peserta), jenjang: l.jenjang ?? [],
+      minAnggota: keAnggota(b.min_anggota), maksAnggota: keAnggota(b.maks_anggota),
     })),
   );
 }

@@ -200,10 +200,27 @@
                   class="seg__item"
                   :class="{ 'seg__item--on': b.jenisPeserta === k }"
                   :disabled="b.peserta > 0"
-                  @click="b.jenisPeserta = k"
+                  @click="pilihJenisPeserta(b, k)"
                 >
                   <ion-icon :icon="k === 'tim' ? peopleOutline : personOutline" /> {{ label }}
                 </button>
+              </div>
+
+              <div v-if="b.jenisPeserta === 'tim'" class="anggota">
+                <span class="mini-label">Jumlah anggota per kelompok</span>
+                <div class="anggota__baris">
+                  <label>
+                    <span>Minimal</span>
+                    <input v-model.number="b.minAnggota" class="input" type="number" inputmode="numeric" min="2" max="50" placeholder="2" :disabled="b.peserta > 0" />
+                  </label>
+                  <span class="anggota__sd">s.d.</span>
+                  <label>
+                    <span>Maksimal</span>
+                    <input v-model.number="b.maksAnggota" class="input" type="number" inputmode="numeric" min="2" max="50" placeholder="5" :disabled="b.peserta > 0" />
+                  </label>
+                  <span class="anggota__sd">orang</span>
+                </div>
+                <small class="anggota__ket">Termasuk ketua. Isi sama (mis. 3 s.d. 3) bila jumlahnya harus pas.</small>
               </div>
 
               <span class="mini-label">Bentuk karya yang dikumpulkan</span>
@@ -221,10 +238,66 @@
                 </button>
               </div>
 
-              <p v-if="idLomba && b.id" class="bidang__juri">
-                <ion-icon :icon="hammerOutline" />
-                {{ juriBidang(b.id) }}
-              </p>
+              <div class="kriteria">
+                <div class="kriteria__head">
+                  <span class="mini-label"><ion-icon :icon="clipboardOutline" /> Kriteria penilaian</span>
+                  <span v-if="b.kriteria.length" class="kriteria__total" :class="totalBobot(b) === 100 ? 'kriteria__total--ok' : 'kriteria__total--kurang'">
+                    Total {{ totalBobot(b) }}%
+                  </span>
+                </div>
+                <div v-for="(k, ki) in b.kriteria" :key="ki" class="kriteria__baris">
+                  <span class="kriteria__no">{{ ki + 1 }}</span>
+                  <input v-model.trim="k.judul" class="input" type="text" maxlength="150" placeholder="Nama kriteria, mis. Orisinalitas" :disabled="kunciSelesai" />
+                  <span class="kriteria__bobot">
+                    <input v-model.number="k.bobot" class="input" type="number" inputmode="numeric" min="1" max="100" placeholder="0" :disabled="kunciSelesai" />
+                    <i>%</i>
+                  </span>
+                  <button type="button" class="ikon ikon--hapus ikon--kecil" :aria-label="`Hapus kriteria ${ki + 1}`" :disabled="kunciSelesai" @click="b.kriteria.splice(ki, 1)">
+                    <ion-icon :icon="closeOutline" />
+                  </button>
+                </div>
+                <div class="kriteria__aksi">
+                  <button type="button" class="btn btn--soft btn--sm" :disabled="kunciSelesai || b.kriteria.length >= 20" @click="tambahKriteria(b)">
+                    <ion-icon :icon="addCircleOutline" /> Tambah kriteria
+                  </button>
+                  <button v-if="b.kriteria.length > 1 && totalBobot(b) !== 100" type="button" class="link-btn" :disabled="kunciSelesai" @click="ratakanBobot(b)">
+                    Bagi bobot rata
+                  </button>
+                </div>
+                <small class="kriteria__ket">
+                  {{ b.kriteria.length ? (totalBobot(b) === 100 ? 'Bobot sudah 100%.' : `Total bobot harus tepat 100% (kurang ${100 - totalBobot(b)}%).`) : 'Boleh dikosongkan dulu dan diatur nanti di menu Kriteria.' }}
+                  Passing grade & indikator bisa diatur di menu Kriteria.
+                </small>
+              </div>
+
+              <div class="juri-bidang">
+                <span class="mini-label"><ion-icon :icon="hammerOutline" /> Dewan juri bidang ini</span>
+                <p v-if="!juriAktif.length" class="juri-bidang__kosong">
+                  Belum ada akun juri aktif.
+                  <button type="button" class="link-btn" @click="buka(ADMIN_ROUTES.juriBaru, 'Tambah juri baru')">Tambah juri baru</button>
+                </p>
+                <div v-else class="chips">
+                  <button
+                    v-for="j in juriAktif"
+                    :key="j.id"
+                    type="button"
+                    class="chip chip--sm"
+                    :class="{ 'chip--on': b.juri.includes(j.id) }"
+                    :title="j.bidangKeahlian || j.instansi"
+                    :disabled="kunciSelesai"
+                    @click="toggle(b.juri, j.id)"
+                  >
+                    <ion-icon v-if="b.juri.includes(j.id)" :icon="checkmarkOutline" /> {{ j.nama }}
+                    <i v-if="statusJuri(b, j.id)" class="juri-status" :class="'juri-status--' + statusJuri(b, j.id)">
+                      {{ LABEL_PENUGASAN[statusJuri(b, j.id)!] }}
+                    </i>
+                  </button>
+                </div>
+                <small class="juri-bidang__ket">
+                  {{ b.juri.length ? `${b.juri.length} juri dipilih.` : 'Pilih satu juri atau lebih.' }}
+                  Permintaan menilai dikirim ke juri saat lomba disimpan.
+                </small>
+              </div>
             </article>
 
             <button type="button" class="btn btn--dashed" :disabled="kunciBidang" @click="tambahBidang">
@@ -265,11 +338,15 @@
           <section id="bagian-juri" class="kartu kartu--juri">
             <h2 class="kartu__judul"><span class="no">6</span> Dewan Juri<ion-icon v-if="ok('juri')" class="kartu__ok" :icon="checkmarkCircle" /></h2>
             <p class="kartu__sub">
-              Juri ditugaskan per bidang sesuai bidang keahliannya, setelah lomba disimpan.
-              <template v-if="idLomba"> {{ bidangTanpaJuri }} dari {{ f.bidang.filter((b) => b.id).length }} bidang belum memiliki juri.</template>
+              Juri dipilih langsung di setiap bidang (bagian 4), boleh lebih dari satu juri per bidang.
+              <template v-if="bidangTanpaJuri"> <b>{{ bidangTanpaJuri }} dari {{ f.bidang.filter((b) => b.nama).length }} bidang belum memiliki juri.</b></template>
+              <template v-else-if="f.bidang.some((b) => b.nama)"> Semua bidang sudah memiliki juri.</template>
             </p>
-            <button type="button" class="btn btn--line" :disabled="!idLomba" @click="keJuri">
-              <ion-icon :icon="hammerOutline" /> {{ idLomba ? 'Tetapkan juri per bidang' : 'Simpan lomba terlebih dahulu' }}
+            <button type="button" class="btn btn--line" @click="keBagian('bidang')">
+              <ion-icon :icon="hammerOutline" /> Atur juri di bagian Bidang
+            </button>
+            <button type="button" class="btn btn--soft btn--sm" @click="keJuri">
+              <ion-icon :icon="peopleOutline" /> Kelola akun juri
             </button>
           </section>
 
@@ -315,11 +392,12 @@ import {
   lockClosedOutline, informationCircleOutline, checkmarkOutline, imageOutline, cloudUploadOutline, flashOutline,
   alertCircleOutline, trashOutline, peopleOutline, personOutline, hammerOutline, addCircleOutline, documentTextOutline,
   saveOutline, megaphoneOutline, trophyOutline, checkmarkCircle, ellipseOutline,
-  ribbonOutline,
+  ribbonOutline, clipboardOutline, closeOutline,
 } from 'ionicons/icons';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
   ambilLombaAdmin, ambilDaftarJuri, buatLomba, ubahLomba, aturStatusLomba, simpanBidang, hapusBidangLomba,
+  tugaskanJuri, hapusPenugasan, LABEL_PENUGASAN, type StatusPenugasan, ambilRubrik, simpanKriteria,
   unggahJuknis, unggahPoster, urlDokumenLomba, JENJANG_LOMBA,
   type LombaAdmin, type StatusLomba, type JuriAdmin, type DataLomba,
 } from '../../services/adminService';
@@ -341,6 +419,15 @@ const LABEL_STATUS: Record<StatusLomba, string> = {
   selesai: 'Selesai — hasil diumumkan',
 };
 
+interface KriteriaForm {
+  id?: number | null;
+  judul: string;
+  bobot: number | '';
+  min: number;
+  singkat: string;
+  indikator: string;
+}
+
 interface BidangForm {
   kunci: string;
   id?: number;
@@ -349,6 +436,14 @@ interface BidangForm {
   jenisPeserta: JenisPeserta;
   jenisKarya: JenisKarya[];
   peserta: number;
+  /** Id juri yang dipilih untuk bidang ini. */
+  juri: number[];
+  /** Rubrik penilaian bidang (nama & bobot; passing grade/indikator dari menu Kriteria tetap dipertahankan). */
+  kriteria: KriteriaForm[];
+  /** Rubrik tersimpan (JSON) untuk mendeteksi perubahan. */
+  kriteriaAsal: string;
+  minAnggota: number | null | '';
+  maksAnggota: number | null | '';
 }
 
 const kosong = () => ({
@@ -379,7 +474,45 @@ const subjudul = computed(() => (lama.value ? lama.value.judul : 'Lengkapi semua
 let kunciUrut = 0;
 const bidangBaru = (): BidangForm => ({
   kunci: `b${++kunciUrut}`, nama: '', deskripsi: '', jenisPeserta: 'perorangan', jenisKarya: ['dokumen'], peserta: 0,
+  minAnggota: null, maksAnggota: null, juri: [], kriteria: [], kriteriaAsal: '[]',
 });
+
+/* ---------- Kriteria penilaian per bidang ---------- */
+const totalBobot = (b: BidangForm) => b.kriteria.reduce((n, k) => n + (Number(k.bobot) || 0), 0);
+const rubrikJson = (b: BidangForm) =>
+  JSON.stringify(b.kriteria.map((k) => ({ id: k.id ?? null, judul: k.judul.trim(), bobot: Number(k.bobot) || 0, min: k.min, singkat: k.singkat, indikator: k.indikator })));
+
+function tambahKriteria(b: BidangForm) {
+  const sisa = Math.max(0, 100 - totalBobot(b));
+  b.kriteria.push({ id: null, judul: '', bobot: sisa || '', min: 0, singkat: '', indikator: '' });
+}
+
+/** Bagi 100% rata ke semua kriteria; sisa pembulatan diberikan ke kriteria pertama. */
+function ratakanBobot(b: BidangForm) {
+  const n = b.kriteria.length;
+  if (!n) return;
+  const dasar = Math.floor(100 / n);
+  b.kriteria.forEach((k, i) => (k.bobot = dasar + (i === 0 ? 100 - dasar * n : 0)));
+}
+
+async function muatRubrikBidang() {
+  await Promise.all(
+    f.bidang.filter((b) => b.id).map(async (b) => {
+      const r = await ambilRubrik(b.id!).catch(() => []);
+      b.kriteria = r.map((k) => ({ id: k.id, judul: k.judul, bobot: k.bobot, min: k.min, singkat: k.singkat, indikator: k.indikator }));
+      b.kriteriaAsal = rubrikJson(b);
+    }),
+  );
+}
+
+/** Pilih perorangan / tim; tim baru langsung diberi jumlah anggota wajar (2–5 orang). */
+function pilihJenisPeserta(b: BidangForm, k: JenisPeserta) {
+  b.jenisPeserta = k;
+  if (k === 'tim' && !b.minAnggota && !b.maksAnggota) {
+    b.minAnggota = 2;
+    b.maksAnggota = 5;
+  }
+}
 
 /** Penjurian 1 hari: tanggal selesai = tanggal mulai. */
 const juriSehari = ref(true);
@@ -408,6 +541,12 @@ function isiDari(l: LombaAdmin) {
     bidang: l.bidang.map((b) => ({
       kunci: `b${++kunciUrut}`, id: b.id, nama: b.nama, deskripsi: b.deskripsi,
       jenisPeserta: b.jenisPeserta, jenisKarya: [...b.jenisKarya], peserta: b.peserta,
+      minAnggota: b.minAnggota, maksAnggota: b.maksAnggota,
+      juri: juriDb.value
+        .filter((j) => j.status === 'aktif' && j.tugas.some((t) => t.idBidang === b.id && t.status !== 'ditolak'))
+        .map((j) => j.id),
+      kriteria: [],
+      kriteriaAsal: '[]',
     })),
   });
 }
@@ -423,6 +562,7 @@ async function muat() {
     Object.assign(f, kosong());
     juriSehari.value = true;
     f.bidang.push(bidangBaru());
+    juriDb.value = await ambilDaftarJuri().catch(() => []);
     return;
   }
   memuat.value = true;
@@ -435,6 +575,7 @@ async function muat() {
     lama.value = l;
     juriDb.value = j;
     isiDari(l);
+    await muatRubrikBidang();
     juriSehari.value = !l.jadwal.selesaiPenjurian || l.jadwal.selesaiPenjurian === l.jadwal.mulaiPenjurian;
   } catch (e) {
     console.error(e);
@@ -515,14 +656,30 @@ async function hapusBidang(i: number) {
   f.bidang.splice(i, 1);
 }
 
-function juriBidang(idBidang: number): string {
-  const nama = juriDb.value.filter((j) => j.status === 'aktif' && j.tugas.some((t) => t.idBidang === idBidang)).map((j) => j.nama);
-  return nama.length ? `Juri: ${nama.join(', ')}` : 'Belum ada juri untuk bidang ini';
+const juriAktif = computed(() => juriDb.value.filter((j) => j.status === 'aktif'));
+
+/** Status permintaan menilai yang sudah tersimpan untuk juri di bidang ini (undefined = belum pernah diminta). */
+function statusJuri(b: BidangForm, idJuri: number): StatusPenugasan | undefined {
+  if (!b.id) return undefined;
+  return juriDb.value.find((j) => j.id === idJuri)?.tugas.find((t) => t.idBidang === b.id)?.status;
 }
 
-const bidangTanpaJuri = computed(
-  () => f.bidang.filter((b) => b.id && !juriDb.value.some((j) => j.status === 'aktif' && j.tugas.some((t) => t.idBidang === b.id))).length,
-);
+const bidangTanpaJuri = computed(() => f.bidang.filter((b) => b.nama && !b.juri.length).length);
+
+/** Kirim permintaan ke juri yang baru dipilih; cabut penugasan juri yang tidak dipilih lagi. */
+async function simpanJuriBidang(b: BidangForm) {
+  if (!b.id) return;
+  const tersimpan = juriDb.value.flatMap((j) =>
+    j.tugas.filter((t) => t.idBidang === b.id).map((t) => ({ idJuri: j.id, idTugas: t.id, status: t.status })),
+  );
+  for (const idJuri of b.juri) {
+    const ada = tersimpan.find((t) => t.idJuri === idJuri);
+    if (!ada || ada.status === 'ditolak') await tugaskanJuri(idJuri, b.id);
+  }
+  for (const t of tersimpan) {
+    if (t.status !== 'ditolak' && !b.juri.includes(t.idJuri)) await hapusPenugasan(t.idTugas);
+  }
+}
 
 function keJuri() {
   buka(ADMIN_ROUTES.juri, 'Halaman Kelola Dewan Juri');
@@ -589,7 +746,7 @@ const lengkap = computed<Record<IdBagian, boolean>>(() => ({
   kuota: true,
   bidang: cekBidang(),
   juknis: !!juknisFile.value || !!lama.value?.juknis,
-  juri: !!idLomba.value && f.bidang.some((b) => b.id) && bidangTanpaJuri.value === 0,
+  juri: f.bidang.some((b) => b.nama) && bidangTanpaJuri.value === 0,
 }));
 const ok = (id: IdBagian) => lengkap.value[id];
 
@@ -625,6 +782,12 @@ function durasi(t: (typeof TAHAPAN)[number]): string {
 
 const angka = (v: number | null | '') => (v === '' || v === null || !(Number(v) > 0) ? null : Math.floor(Number(v)));
 
+/** Jumlah anggota 2–50, selain itu null (bebas / tidak sah). */
+const angkaAnggota = (v: number | null | ''): number | null => {
+  const n = Number(v);
+  return v === '' || v === null || !Number.isInteger(n) || n < 2 || n > 50 ? null : n;
+};
+
 function validasi(publikasi: boolean): string {
   if (f.judul.length < 5) return 'Nama lomba minimal 5 karakter.';
   if (!f.jenjang.length) return 'Pilih minimal satu jenjang peserta.';
@@ -634,6 +797,22 @@ function validasi(publikasi: boolean): string {
   const nama = bidang.map((b) => b.nama.toLowerCase());
   if (new Set(nama).size !== nama.length) return 'Ada nama bidang yang sama.';
   if (bidang.some((b) => !b.jenisKarya.length)) return 'Setiap bidang wajib memiliki minimal satu bentuk karya.';
+  for (const b of bidang) {
+    if (!b.kriteria.length) {
+      if (b.kriteriaAsal !== '[]') return `Bidang ${b.nama} minimal memiliki 1 kriteria penilaian.`;
+      continue;
+    }
+    if (b.kriteria.some((k) => k.judul.trim().length < 3)) return `Nama setiap kriteria bidang ${b.nama} minimal 3 huruf (hapus baris yang tidak dipakai).`;
+    if (b.kriteria.some((k) => !(Number(k.bobot) >= 1 && Number(k.bobot) <= 100))) return `Bobot setiap kriteria bidang ${b.nama} harus 1–100%.`;
+    if (totalBobot(b) !== 100) return `Total bobot kriteria bidang ${b.nama} harus tepat 100% (sekarang ${totalBobot(b)}%).`;
+  }
+  for (const b of bidang.filter((x) => x.jenisPeserta === 'tim')) {
+    const min = angkaAnggota(b.minAnggota);
+    const maks = angkaAnggota(b.maksAnggota);
+    const salah = (v: number | null | '', n: number | null) => v !== '' && v !== null && n === null;
+    if (salah(b.minAnggota, min) || salah(b.maksAnggota, maks)) return `Jumlah anggota tim bidang ${b.nama} harus 2–50 orang.`;
+    if (min && maks && min > maks) return `Jumlah anggota minimal bidang ${b.nama} tidak boleh lebih dari maksimalnya.`;
+  }
   if ((f.kuota !== '' && f.kuota !== null && !(Number(f.kuota) > 0)) || (f.kuotaTotal !== '' && f.kuotaTotal !== null && !(Number(f.kuotaTotal) > 0))) {
     return 'Kuota harus lebih dari 0 atau dikosongkan.';
   }
@@ -681,8 +860,17 @@ async function simpan(publikasi: boolean) {
       const asal = lama.value?.bidang.find((x) => x.id === b.id);
       const berubah =
         !asal || asal.nama !== b.nama || asal.deskripsi !== b.deskripsi.trim() || asal.jenisPeserta !== b.jenisPeserta ||
-        asal.jenisKarya.join() !== b.jenisKarya.join();
-      if (berubah) b.id = (await simpanBidang(id, b)).id;
+        asal.jenisKarya.join() !== b.jenisKarya.join() ||
+        asal.minAnggota !== angkaAnggota(b.minAnggota) || asal.maksAnggota !== angkaAnggota(b.maksAnggota);
+      if (berubah) b.id = (await simpanBidang(id, { ...b, minAnggota: angkaAnggota(b.minAnggota), maksAnggota: angkaAnggota(b.maksAnggota) })).id;
+      await simpanJuriBidang(b);
+      if (b.id && b.kriteria.length && rubrikJson(b) !== b.kriteriaAsal) {
+        await simpanKriteria(
+          b.id,
+          b.kriteria.map((k) => ({ id: k.id ?? null, judul: k.judul.trim(), singkat: k.singkat, bobot: Number(k.bobot), min: k.min, indikator: k.indikator })),
+        );
+        b.kriteriaAsal = rubrikJson(b);
+      }
     }
     if (posterFile.value) await unggahPoster(id, posterFile.value);
     if (juknisFile.value) await unggahJuknis(id, juknisFile.value);
@@ -769,10 +957,40 @@ function tutup() {
 
 /* Chips */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.kriteria { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dashed #dfe5ef; }
+.kriteria__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kriteria__head .mini-label { display: flex; align-items: center; gap: 5px; }
+.kriteria__total { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.kriteria__total--ok { background: #d1fae5; color: #047857; }
+.kriteria__total--kurang { background: #fef3c7; color: #92400e; }
+.kriteria__baris { display: flex; align-items: center; gap: 6px; }
+.kriteria__baris > .input { flex: 1; min-width: 0; min-height: 38px; padding: 7px 10px; font-size: 13px; }
+.kriteria__no { flex: none; width: 18px; font-size: 11px; font-weight: 800; color: #64748b; text-align: center; }
+.kriteria__bobot { position: relative; flex: none; width: 70px; }
+.kriteria__bobot .input { width: 100%; min-height: 38px; padding: 7px 22px 7px 8px; font-size: 13px; text-align: right; }
+.kriteria__bobot i { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); font-size: 12px; font-style: normal; color: #64748b; }
+.ikon--kecil { flex: none; width: 30px !important; height: 30px !important; font-size: 15px; }
+.kriteria__aksi { display: flex; align-items: center; gap: 12px; }
+.kriteria__ket { font-size: 11px; color: #64748b; }
+.juri-bidang { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dashed #dfe5ef; }
+.juri-bidang .mini-label { display: flex; align-items: center; gap: 5px; }
+.juri-bidang__kosong { margin: 0; font-size: 12px; color: #7a3e00; }
+.juri-bidang__ket { font-size: 11px; color: #64748b; }
+.link-btn { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: #003178; text-decoration: underline; cursor: pointer; }
+.juri-status { padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-style: normal; font-weight: 800; }
+.juri-status--menunggu { background: #fef3c7; color: #92400e; }
+.juri-status--diterima { background: #d1fae5; color: #047857; }
+.juri-status--ditolak { background: #fee2e2; color: #b91c1c; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border: 1px solid #c9ced8 !important; border-radius: 999px; background: #fff !important; font-size: 13px; font-weight: 600; color: #334155; }
 .chip--sm { padding: 7px 12px; font-size: 12px; }
 .chip--on { border-color: #003178 !important; background: #003178 !important; color: #fff; }
 
+.anggota { display: flex; flex-direction: column; gap: 6px; }
+.anggota__baris { display: flex; align-items: flex-end; gap: 8px; }
+.anggota__baris label { display: flex; flex: 1; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: #475569; }
+.anggota__baris .input { min-height: 40px; padding: 8px 10px; font-size: 14px; text-align: center; }
+.anggota__sd { padding-bottom: 11px; font-size: 12px; font-weight: 600; color: #64748b; }
+.anggota__ket { font-size: 11px; color: #64748b; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 12px; background: #eef1f5; }
 .seg__item { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px; border-radius: 9px; font-size: 13px; font-weight: 600; color: #475569; }
 .seg__item--on { background: #fff !important; color: #003178; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }

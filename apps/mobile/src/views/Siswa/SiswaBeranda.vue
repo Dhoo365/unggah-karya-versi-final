@@ -218,7 +218,14 @@
 
             <!-- Detail satu lomba -->
             <template v-else-if="lembar === 'detail' && dipilih">
-              <img v-if="dipilih.data.poster" class="detail-poster" :src="dipilih.data.poster" :alt="'Poster ' + dipilih.title" />
+              <img
+                v-if="dipilih.data.poster"
+                class="detail-poster"
+                :src="dipilih.data.poster"
+                :alt="'Poster ' + dipilih.title"
+                role="button"
+                @click="poster = { src: dipilih.data.poster, judul: dipilih.title }"
+              />
               <span class="card__level" :class="'card__level--' + dipilih.tone">{{ dipilih.level }}</span>
               <h2 class="lembar__judul lembar__judul--detail">{{ dipilih.title }}</h2>
               <p v-if="dipilih.field" class="lembar__sub">{{ dipilih.field }}</p>
@@ -252,7 +259,7 @@
                   <b>{{ b.nama }}</b>
                   <small>{{ b.deskripsi || 'Ketentuan teknis lengkap ada di juknis lomba.' }}</small>
                   <small class="bidang__jenis">
-                    <ion-icon :icon="documentAttachOutline" /> {{ ringkasJenis(b.jenisKarya) }} • {{ LABEL_JENIS_PESERTA[b.jenisPeserta] }}
+                    <ion-icon :icon="documentAttachOutline" /> {{ ringkasJenis(b.jenisKarya) }} • {{ labelPeserta(b.jenisPeserta, b.minAnggota, b.maksAnggota) }}
                   </small>
                   <small class="bidang__peserta"><ion-icon :icon="peopleOutline" /> {{ ringkasan.pesertaBidang[b.id] ?? 0 }} peserta</small>
                 </div>
@@ -276,11 +283,13 @@
       </ion-modal>
     </ion-content>
     <SiswaTabbar />
+    <LihatGambar :src="poster.src" :judul="poster.judul ? `Poster ${poster.judul}` : ''" @tutup="poster = { src: '', judul: '' }" />
   </ion-page>
 </template>
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import LihatGambar from '../../components/LihatGambar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, IonModal, useIonRouter, onIonViewWillEnter } from '@ionic/vue';
@@ -311,7 +320,7 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { LABEL_JENIS_PESERTA, ringkasJenis } from '../../lib/jenisKarya';
+import { labelPeserta, ringkasJenis } from '../../lib/jenisKarya';
 import { ambilUrlJuknis, ambilDaftarLomba, ambilRingkasanBeranda, ambilAkunSiswa, ambilKaryaSaya, inisialNama } from '../../services/siswaService';
 import type { LombaSiswa, RingkasanBeranda, AkunSiswa, KaryaSaya } from '../../services/siswaService';
 import SiswaTabbar from './SiswaTabbar.vue';
@@ -381,6 +390,8 @@ function keKartu(l: LombaSiswa): Lomba {
 
 const lomba = ref<Lomba[]>([]);
 const memuat = ref(true);
+/** Poster yang sedang dilihat layar penuh. */
+const poster = ref({ src: '', judul: '' });
 const gagalMuat = ref(false);
 
 async function muat() {
@@ -514,7 +525,7 @@ function syaratLomba(l: Lomba): string[] {
     'Didampingi guru pembimbing dari sekolah asal.',
     d.kuotaMaks ? `Maksimal ${d.kuotaMaks} peserta per sekolah untuk setiap bidang.` : 'Tidak ada batas jumlah peserta per sekolah.',
     'Satu siswa hanya dapat mengirim satu karya pada setiap bidang.',
-    ...d.bidang.map((b) => `Bidang ${b.nama}: karya berupa ${ringkasJenis(b.jenisKarya).toLowerCase()}, ${LABEL_JENIS_PESERTA[b.jenisPeserta].toLowerCase()}.`),
+    ...d.bidang.map((b) => `Bidang ${b.nama}: karya berupa ${ringkasJenis(b.jenisKarya).toLowerCase()}, ${labelPeserta(b.jenisPeserta, b.minAnggota, b.maksAnggota).toLowerCase()}.`),
     ...(d.kuotaTotal ? [`Kuota total lomba ${d.kuotaTotal} peserta (siapa cepat dia dapat).`] : []),
     ...d.syarat,
     `Pendaftaran paling lambat ${fmtTanggal(d.jadwal.batasDaftar) || l.deadline}; unggah karya paling lambat ${l.deadline} pukul ${teksJamBatas(d.jadwal)}.`,
@@ -1768,7 +1779,7 @@ async function pilihUrutan() {
 .jadwal__item--berjalan .jadwal__teks b {
   color: #003178;
 }
-.detail-poster { display: block; width: 100%; max-height: 320px; margin-bottom: 12px; border-radius: 14px; object-fit: cover; }
+.detail-poster { display: block; width: 100%; max-height: 320px; margin-bottom: 12px; border-radius: 14px; object-fit: cover; cursor: zoom-in; }
 /* Segera dibuka */
 .segera { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding: 12px; border: 1px dashed #c3c6d4; border-radius: 14px; background: #fff; }
 .segera__judul { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 800; color: #7a3e00; }

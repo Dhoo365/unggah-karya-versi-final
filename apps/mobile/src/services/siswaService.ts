@@ -14,7 +14,7 @@ import {
   supabase, pastikan, PesanError, unggahBerkas, BUCKET_SISWA, panggilFungsi, pasangSesi, gantiSandiAkun, keDaftar,
 } from '../lib/supabase';
 import { urlDokumenResmi } from '../lib/dokumenResmi';
-import { keJenisKarya, keJenisPeserta, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
+import { keJenisKarya, keJenisPeserta, keAnggota, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
 import { jadwalDariBaris, KOLOM_JADWAL, type JadwalLomba } from '../lib/tahapanLomba';
 
 const jeda = (ms = 600) => new Promise((r) => setTimeout(r, ms));
@@ -242,7 +242,11 @@ export interface LombaSiswa {
   poster: string;
   /** Persyaratan dari admin (satu baris satu syarat). */
   syarat: string[];
-  bidang: { id: number; nama: string; deskripsi: string; jenisKarya: JenisKarya[]; jenisPeserta: JenisPeserta }[];
+  bidang: {
+    id: number; nama: string; deskripsi: string; jenisKarya: JenisKarya[]; jenisPeserta: JenisPeserta;
+    /** Jumlah orang per kelompok termasuk ketua (null = bebas). */
+    minAnggota: number | null; maksAnggota: number | null;
+  }[];
 }
 
 type BarisLomba = {
@@ -252,13 +256,16 @@ type BarisLomba = {
   kuota_total: number | null; lokasi_poster: string | null; syarat: string | null;
   batas_pendaftaran: string | null; mulai_unggah: string | null; mulai_verifikasi: string | null; selesai_verifikasi: string | null;
   mulai_penjurian: string | null; selesai_penjurian: string | null;
-  Bidang_Lomba: { id: number; nama_bidang: string | null; deskripsi: string | null; jenis_karya: string[] | null; jenis_peserta: string | null }[];
+  Bidang_Lomba: {
+    id: number; nama_bidang: string | null; deskripsi: string | null; jenis_karya: string[] | null; jenis_peserta: string | null;
+    min_anggota: number | null; maks_anggota: number | null;
+  }[];
 };
 
 const KOLOM_LOMBA =
   'id, nama_lomba, deskripsi, kategori, jenjang, kuota, kuota_maks, kuota_total, lokasi_juknis, lokasi_poster, syarat, ' +
   KOLOM_JADWAL + ', ' +
-  'Bidang_Lomba(id, nama_bidang, deskripsi, jenis_karya, jenis_peserta)';
+  'Bidang_Lomba(id, nama_bidang, deskripsi, jenis_karya, jenis_peserta, min_anggota, maks_anggota)';
 
 function keLombaSiswa(l: BarisLomba): LombaSiswa {
   return {
@@ -281,6 +288,7 @@ function keLombaSiswa(l: BarisLomba): LombaSiswa {
       .map((b) => ({
         id: b.id, nama: b.nama_bidang ?? '', deskripsi: b.deskripsi ?? '',
         jenisKarya: keJenisKarya(b.jenis_karya), jenisPeserta: keJenisPeserta(b.jenis_peserta),
+        minAnggota: keAnggota(b.min_anggota), maksAnggota: keAnggota(b.maks_anggota),
       }))
       .sort((a, b) => a.id - b.id),
   };
@@ -357,6 +365,8 @@ export async function ambilUrlJuknis(idLomba?: number): Promise<string> {
 export interface DataKaryaSiswa {
   idBidang: number;
   namaTim: string;
+  /** Nama anggota tim selain ketua (siswa pengirim). */
+  anggota: string[];
   idGuru: number;
   videoUrl: string;
   sinopsis: string;
@@ -390,6 +400,8 @@ const PESAN_KIRIM: Record<string, string> = {
   'Format berkas tidak sesuai': 'Format berkas karya tidak sesuai dengan ketentuan lomba.',
   'Tautan video wajib diisi': 'Tautan video karya wajib diisi (https://).',
   'Nama tim wajib diisi': 'Nama tim wajib diisi untuk lomba beregu.',
+  'Jumlah anggota tim kurang': 'Jumlah anggota tim kurang dari ketentuan lomba.',
+  'Jumlah anggota tim melebihi batas': 'Jumlah anggota tim melebihi ketentuan lomba.',
   'Guru pembimbing tidak valid': 'Pilih guru pembimbing dari sekolah Anda.',
 };
 
@@ -413,6 +425,7 @@ export async function kirimKarya(data: DataKaryaSiswa) {
     p_jenis_berkas: data.karya?.type ?? null,
     p_ukuran: data.karya?.size ?? null,
     p_berkas: berkas,
+    p_anggota: data.anggota,
   });
   if (error) {
     console.error(error);

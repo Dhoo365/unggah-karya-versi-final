@@ -99,16 +99,19 @@
               <div class="between top">
                 <div class="row gap8">
                   <span class="pill" :class="l.levelTone">{{ l.level }}</span>
-                  <span class="pill" :class="l.statusTone">{{ l.status }}</span>
+                  <button class="pill pill--ubah" :class="l.statusTone" type="button" aria-label="Ubah status lomba" @click="ubahStatusLomba(l)">
+                    {{ l.status }} <ion-icon :icon="chevronDownOutline" />
+                  </button>
                 </div>
                 <div class="row">
-                  <button class="mini" type="button" aria-label="Ubah lomba" @click="editLomba(l)"><ion-icon :icon="createOutline" /></button>
                   <button class="mini mini--danger" type="button" aria-label="Hapus lomba" @click="hapus(l)"><ion-icon :icon="trashOutline" /></button>
                 </div>
               </div>
 
               <div class="lomba-info">
-                <img v-if="l.data.poster" class="lomba-info__poster" :src="urlDokumenLomba(l.data.poster)" alt="" />
+                <button v-if="l.data.poster" class="lomba-info__btn" type="button" :aria-label="'Lihat poster ' + l.title" @click="poster = { src: urlDokumenLomba(l.data.poster), judul: l.title }">
+                  <img class="lomba-info__poster" :src="urlDokumenLomba(l.data.poster)" alt="" />
+                </button>
                 <div>
                   <h3 class="lg">{{ l.title }}</h3>
                   <p class="muted">{{ l.jenjangTeks }}</p>
@@ -151,35 +154,6 @@
           <section class="card stack8">
             <div class="between">
               <div class="row gap8">
-                <div class="sq sq--amber"><ion-icon :icon="hammerOutline" /></div>
-                <h2 class="lg">Penetapan Dewan Juri</h2>
-              </div>
-              <span class="count">{{ stat.juriAktif }} Aktif</span>
-            </div>
-            <div class="jury">
-              <div class="between gap8">
-                <div>
-                  <p class="jury__title">Penugasan Dewan Juri per Bidang Lomba</p>
-                  <p class="muted">
-                    {{ jumlahPenugasan }} penugasan aktif<template v-if="bidangTanpaJuri"> • {{ bidangTanpaJuri }} bidang belum memiliki juri</template>
-                  </p>
-                </div>
-                <span v-if="!bidangTanpaJuri && jumlahPenugasan" class="done"><ion-icon :icon="checkmarkCircle" /> Lengkap</span>
-              </div>
-              <div class="between jury__foot">
-                <div class="avatars"><div v-for="a in juri" :key="a.i" :class="a.tone">{{ a.i }}</div></div>
-                <button class="assign" type="button" @click="buka(ADMIN_ROUTES.juri, 'Halaman Kelola Dewan Juri')">Tentukan Penugasan Juri <ion-icon :icon="arrowForwardOutline" /></button>
-              </div>
-            </div>
-            <div class="row gap8">
-              <button class="act act--soft" type="button" @click="bukaDok('sk-dewan-juri', 'Membuka SK Dewan Juri...')"><ion-icon :icon="personAddOutline" /> SK Dewan Juri</button>
-              <button class="act act--line" type="button" @click="bukaDok('pakta-integritas-juri', 'Membuka Pakta Integritas...')"><ion-icon :icon="idCardOutline" /> Pakta Integritas</button>
-            </div>
-          </section>
-
-          <section class="card stack8">
-            <div class="between">
-              <div class="row gap8">
                 <div class="sq sq--blue"><ion-icon :icon="clipboardOutline" /></div>
                 <div><h2 class="lg">Kriteria &amp; Rubrik Skor</h2><p class="muted">Bobot penilaian per bidang lomba</p></div>
               </div>
@@ -216,28 +190,30 @@
 
 
     <AdminTabBar/>
+    <LihatGambar :src="poster.src" :judul="poster.judul ? `Poster ${poster.judul}` : ''" @tutup="poster = { src: '', judul: '' }" />
   </ion-page>
 </template>
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import LihatGambar from '../../components/LihatGambar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, reactive, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, checkmarkCircleOutline, checkmarkCircle, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, personAddOutline, idCardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, shieldHalfOutline, alertCircleOutline, timeOutline } from 'ionicons/icons';
+import { shieldCheckmarkOutline, notificationsOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, checkmarkCircleOutline, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, shieldHalfOutline, alertCircleOutline, timeOutline, chevronDownOutline } from 'ionicons/icons';
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
-  aturStatusLomba, hapusLomba, terbitkanPengumuman, ambilUrlDokumenAdmin,
-  ambilAkunAdmin, ambilStatistikAdmin, ambilDaftarLombaAdmin, ambilPengumumanAdmin, ambilDaftarJuri,
+  aturStatusLomba, hapusLomba, terbitkanPengumuman,
+  ambilAkunAdmin, ambilStatistikAdmin, ambilDaftarLombaAdmin, ambilPengumumanAdmin,
   ambilRingkasanKriteria, urlJuknis, urlDokumenLomba,
   JENJANG_LOMBA, type LombaAdmin, type StatusLomba, type AkunAdmin, type StatistikAdmin,
-  type PengumumanAdmin, type JuriAdmin,
+  type PengumumanAdmin,
 } from '../../services/adminService';
 import { namaBerkas, PesanError } from '../../lib/supabase';
 import { daftarTahap, tahapSekarang, diarsipkan, tahunLomba, ARSIP_HARI, hariIniWita } from '../../lib/tahapanLomba';
 
-const { buka, bukaNotifikasi, bukaMenuAkun, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast } = useAdminAksi();
+const { buka, bukaNotifikasi, bukaMenuAkun, pilihRadio, konfirmasi, jalankan, bukaUrl, toast } = useAdminAksi();
 const ionRouter = useIonRouter();
 
 const query = ref('');
@@ -271,10 +247,11 @@ const stat = reactive<StatistikAdmin>({
 });
 const lombaDb = ref<LombaAdmin[]>([]);
 const pengumumanDb = ref<PengumumanAdmin[]>([]);
-const juriDb = ref<JuriAdmin[]>([]);
 const kriteriaDb = ref<{ judul: string; bobot: number; maks: number; deskripsi: string }[]>([]);
 const kriteriaUntuk = ref('');
 const memuat = ref(true);
+/** Poster yang sedang dilihat layar penuh. */
+const poster = ref({ src: '', judul: '' });
 
 const tahunAjaran = computed(() => {
   const d = new Date();
@@ -285,19 +262,17 @@ const tahunAjaran = computed(() => {
 async function muat() {
   memuat.value = true;
   try {
-    const [a, s, l, p, j, k] = await Promise.all([
+    const [a, s, l, p, k] = await Promise.all([
       ambilAkunAdmin(),
       ambilStatistikAdmin(),
       ambilDaftarLombaAdmin(),
       ambilPengumumanAdmin(),
-      ambilDaftarJuri(),
       ambilRingkasanKriteria(),
     ]);
     akun.value = a;
     Object.assign(stat, s);
     lombaDb.value = l;
     pengumumanDb.value = p;
-    juriDb.value = j;
     kriteriaDb.value = k.kriteria;
     kriteriaUntuk.value = k.untuk;
   } catch (e) {
@@ -372,31 +347,6 @@ const lombaTampil = computed(() => {
   );
 });
 
-/* ---------- Ringkasan juri ---------- */
-
-const TONE_AVATAR = ['av-pri', 'av-sec', 'av-tert'];
-const inisial = (nama: string) =>
-  nama.replace(/^(Dr|Dra|Drs|Ir|Prof)\.?\s+/i, '').split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
-
-const juri = computed(() =>
-  juriDb.value
-    .filter((j) => j.status === 'aktif')
-    .slice(0, 3)
-    .map((j, i) => ({ i: inisial(j.nama), tone: TONE_AVATAR[i % 3] })),
-);
-
-const bidangTanpaJuri = computed(() => {
-  const ditugaskan = new Set(juriDb.value.filter((j) => j.status === 'aktif').flatMap((j) => j.tugas.map((t) => t.idBidang)));
-  return lombaDb.value
-    .filter((l) => l.status !== 'selesai')
-    .flatMap((l) => l.bidang)
-    .filter((b) => !ditugaskan.has(b.id)).length;
-});
-
-const jumlahPenugasan = computed(() =>
-  juriDb.value.filter((j) => j.status === 'aktif').reduce((n, j) => n + j.tugas.length, 0),
-);
-
 /* ---------- Kriteria ---------- */
 
 const TONE_KRITERIA = ['pri', 'sec', 'tert'];
@@ -439,17 +389,6 @@ function buatLombaBaru() {
 
 function bukaForm(l: KartuLomba) {
   ionRouter.navigate(`/admin/lomba/${l.id}`, 'forward');
-}
-
-async function editLomba(l: KartuLomba) {
-  const p = await pilihMenu(l.title, [
-    { text: 'Ubah data lomba (tahapan, bidang, kuota, juknis, poster)', value: 'data' },
-    { text: 'Ubah status lomba', value: 'status' },
-    ...(l.data.status !== 'draf' ? [{ text: 'Pantau penilaian juri, hasil & pengumuman', value: 'pantau' }] : []),
-  ]);
-  if (p === 'data') bukaForm(l);
-  else if (p === 'status') ubahStatusLomba(l);
-  else if (p === 'pantau') bukaPantau(l);
 }
 
 function bukaPantau(l: KartuLomba) {
@@ -495,11 +434,6 @@ function aksiFoot(l: KartuLomba) {
 function bukaFileLomba(l: KartuLomba) {
   if (l.data.juknis) bukaUrl(urlJuknis(l.data.juknis));
   else bukaForm(l);
-}
-
-async function bukaDok(jenis: string, pesan: string) {
-  const url = await jalankan(pesan, () => ambilUrlDokumenAdmin(jenis));
-  if (url) bukaUrl(url);
 }
 
 /* ---------- Pengumuman ---------- */
@@ -1584,6 +1518,7 @@ h1, h2, h3, p {
 
 /* Kartu lomba: informasi terstruktur */
 .lomba-info { display: flex; align-items: center; gap: 12px; }
+.lomba-info__btn { flex: none; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .lomba-info__poster { width: 52px; height: 68px; flex: none; border-radius: 10px; object-fit: cover; border: 1px solid #e0e3e5; }
 .tahap-kini { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #e6f7ee; font-size: 12px; font-weight: 700; color: #047857; }
 .tahap-kini--kosong { background: #f2f4f6; color: #64748b; }
@@ -1608,4 +1543,6 @@ h1, h2, h3, p {
 .arsip-tab button { padding: 7px 12px; border: 1px solid #c3c6d4; border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; color: #434652; }
 .arsip-tab button.on { border-color: #003178; background: #003178; color: #fff; }
 .arsip-tab select { padding: 6px 10px; border: 1px solid #c3c6d4; border-radius: 10px; background: #fff; font: inherit; font-size: 12px; color: #003178; }
+.pill--ubah { display: inline-flex; align-items: center; gap: 3px; border: 0; font-family: inherit; cursor: pointer; }
+.pill--ubah ion-icon { font-size: 11px; }
 </style>

@@ -23,7 +23,7 @@
             <p class="banner__text">Periode unggah: {{ lomba.periode }}</p>
             <p class="banner__text">Batas akhir: {{ lomba.deadline }}</p>
             <div v-if="lomba.idBidang" class="ketentuan">
-              <span class="ketentuan__chip"><ion-icon :icon="peopleOutline" /> {{ LABEL_JENIS_PESERTA[lomba.jenisPeserta] }}</span>
+              <span class="ketentuan__chip"><ion-icon :icon="peopleOutline" /> {{ labelPeserta(lomba.jenisPeserta, lomba.minAnggota, lomba.maksAnggota) }}</span>
               <span v-for="j in lomba.jenisKarya" :key="j" class="ketentuan__chip">
                 <ion-icon :icon="IKON_JENIS[j]" /> {{ LABEL_JENIS_KARYA[j] }}
               </span>
@@ -37,7 +37,7 @@
               <div class="panel__icon"><ion-icon :icon="peopleOutline" /></div>
               <div class="panel__text">
                 <h2 class="panel__title">Data Peserta</h2>
-                <p class="panel__desc">{{ lomba.jenisPeserta === 'tim' ? 'Lomba beregu: isi nama tim Anda' : 'Lomba perorangan' }}</p>
+                <p class="panel__desc">{{ lomba.jenisPeserta === 'tim' ? `Lomba beregu${teksAnggota(lomba.minAnggota, lomba.maksAnggota) ? ` (${teksAnggota(lomba.minAnggota, lomba.maksAnggota)} per tim)` : ''}: isi nama tim & anggota` : 'Lomba perorangan' }}</p>
               </div>
             </div>
 
@@ -49,6 +49,36 @@
                   <ion-icon class="field__icon" :icon="idCardOutline" />
                 </span>
               </label>
+
+              <div v-if="lomba.jenisPeserta === 'tim'" class="field">
+                <span class="field__label">
+                  Anggota Tim <i class="wajib">*</i>
+                  <small class="anggota__hitung">{{ 1 + form.anggota.length }}{{ lomba.maksAnggota ? ` / ${lomba.maksAnggota}` : '' }} orang</small>
+                </span>
+                <span class="field__box field__box--readonly">
+                  <span class="anggota__no">1</span>
+                  <input :value="`${namaSaya || 'Anda'} (ketua)`" class="field__input" type="text" readonly />
+                </span>
+                <span v-for="(_, i) in form.anggota" :key="i" class="field__box">
+                  <span class="anggota__no">{{ i + 2 }}</span>
+                  <input v-model="form.anggota[i]" class="field__input" type="text" maxlength="100" :placeholder="`Nama lengkap anggota ${i + 2}`" />
+                  <button
+                    v-if="1 + form.anggota.length > minTim"
+                    type="button"
+                    class="anggota__hapus"
+                    :aria-label="`Hapus anggota ${i + 2}`"
+                    @click="form.anggota.splice(i, 1)"
+                  >
+                    <ion-icon :icon="closeOutline" />
+                  </button>
+                </span>
+                <button v-if="1 + form.anggota.length < maksTim" type="button" class="anggota__tambah" @click="form.anggota.push('')">
+                  <ion-icon :icon="addOutline" /> Tambah anggota
+                </button>
+                <small class="field__hint">
+                  {{ teksAnggota(lomba.minAnggota, lomba.maksAnggota) ? `Ketentuan lomba: ${teksAnggota(lomba.minAnggota, lomba.maksAnggota)} per tim, termasuk Anda sebagai ketua.` : 'Anda tercatat sebagai ketua tim.' }}
+                </small>
+              </div>
 
               <label class="field">
                 <span class="field__label">Asal Sekolah</span>
@@ -199,6 +229,8 @@ import {
   saveOutline,
   createOutline,
   calendarOutline,
+  addOutline,
+  closeOutline,
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
@@ -208,7 +240,7 @@ import {
 import { sedangUnggah, hariIniWita } from '../../lib/tahapanLomba';
 import { fmtTanggal } from '../../lib/tanggal';
 import {
-  LABEL_JENIS_KARYA, LABEL_JENIS_PESERTA, acceptBerkas, butuhBerkas, cekBerkasKarya, ringkasJenis, POLA_VIDEO,
+  LABEL_JENIS_KARYA, labelPeserta, teksAnggota, acceptBerkas, butuhBerkas, cekBerkasKarya, ringkasJenis, POLA_VIDEO,
   type JenisKarya, type JenisPeserta,
 } from '../../lib/jenisKarya';
 import SiswaTabbar from './SiswaTabbar.vue';
@@ -230,7 +262,24 @@ const lomba = reactive({
   periode: '-',
   jenisKarya: ['dokumen'] as JenisKarya[],
   jenisPeserta: 'perorangan' as JenisPeserta,
+  minAnggota: null as number | null,
+  maksAnggota: null as number | null,
 });
+const namaSaya = ref('');
+/** Batas jumlah orang per tim (termasuk ketua); bila admin tidak mengatur: 2–50. */
+const minTim = computed(() => lomba.minAnggota ?? 2);
+const maksTim = computed(() => lomba.maksAnggota ?? 50);
+
+/** Sesuaikan jumlah kolom anggota dengan ketentuan bidang (tanpa menghapus nama yang sudah diisi). */
+function rapikanAnggota() {
+  if (lomba.jenisPeserta !== 'tim') {
+    form.anggota = [];
+    return;
+  }
+  const lain = form.anggota.slice(0, maksTim.value - 1);
+  while (1 + lain.length < minTim.value) lain.push('');
+  form.anggota = lain;
+}
 const adaPilihanLain = ref(false);
 /** Pesan bila tidak ada lomba yang sedang menerima karya ('' = ada). */
 const tutup = ref('');
@@ -238,7 +287,7 @@ let jenjangSaya = '';
 const sekolah = ref('');
 const daftarGuru = ref<{ id: number; nama: string; mapel: string }[]>([]);
 
-const form = reactive({ namaTim: '', idGuru: 0, videoUrl: '', sinopsis: '', judulKarya: '' });
+const form = reactive({ namaTim: '', anggota: [] as string[], idGuru: 0, videoUrl: '', sinopsis: '', judulKarya: '' });
 
 const perluBerkas = computed(() => butuhBerkas(lomba.jenisKarya));
 const perluVideo = computed(() => lomba.jenisKarya.includes('video'));
@@ -262,8 +311,11 @@ function terapkanBidang(l: LombaSiswa, idBidang: number) {
       : formatBatas(l.batas),
     jenisKarya: b.jenisKarya,
     jenisPeserta: b.jenisPeserta,
+    minAnggota: b.minAnggota,
+    maksAnggota: b.maksAnggota,
   });
   if (bidangBerubah) hapusKarya();
+  rapikanAnggota();
 }
 
 /** Pilih lomba (dari ?id= atau dari daftar) lalu bidangnya. */
@@ -337,7 +389,8 @@ async function gantiLomba() {
 function muatDraf() {
   try {
     const d = JSON.parse(localStorage.getItem(KUNCI_DRAF) ?? 'null');
-    if (d && d.idBidang === lomba.idBidang) Object.assign(form, d.form);
+    if (d && d.idBidang === lomba.idBidang) Object.assign(form, d.form, { anggota: Array.isArray(d.form?.anggota) ? d.form.anggota : [] });
+    rapikanAnggota();
   } catch {
     /* abaikan */
   }
@@ -348,6 +401,7 @@ onIonViewWillEnter(async () => {
   const akun = await jalankan('Memuat data akun...', ambilAkunSiswa);
   if (!akun) return ganti(SISWA_ROUTES.beranda);
   sekolah.value = akun.sekolah;
+  namaSaya.value = akun.nama;
   jenjangSaya = akun.jenjang ?? '';
   if (!(await muatLomba())) return ganti(SISWA_ROUTES.beranda);
   if (tutup.value) return;
@@ -424,6 +478,14 @@ const gantiFile = (e: Event) => {
 function cekForm(): string {
   if (!lomba.idBidang) return 'Data lomba belum dimuat.';
   if (lomba.jenisPeserta === 'tim' && form.namaTim.trim().length < 3) return 'Nama tim wajib diisi.';
+  if (lomba.jenisPeserta === 'tim') {
+    const nama = form.anggota.map((x) => x.trim());
+    if (nama.some((x) => x.length < 3)) return 'Isi nama lengkap setiap anggota tim (hapus baris yang tidak dipakai).';
+    const jumlah = 1 + nama.length;
+    if (jumlah < minTim.value || jumlah > maksTim.value) return `Jumlah anggota tim harus ${teksAnggota(lomba.minAnggota, lomba.maksAnggota) || `${minTim.value}–${maksTim.value} orang`}, termasuk ketua.`;
+    const kecil = [namaSaya.value, ...nama].map((x) => x.toLowerCase());
+    if (new Set(kecil).size !== kecil.length) return 'Ada nama anggota tim yang sama.';
+  }
   if (!form.idGuru) return 'Pilih guru pembimbing.';
   if (form.judulKarya.trim().length < 5) return 'Judul karya minimal 5 karakter.';
   if (perluBerkas.value && !karyaFile.value) return 'Pilih berkas karya terlebih dahulu.';
@@ -462,6 +524,7 @@ async function kirim() {
         kirimKarya({
           idBidang: lomba.idBidang,
           namaTim: form.namaTim.trim(),
+          anggota: lomba.jenisPeserta === 'tim' ? form.anggota.map((x) => x.trim()) : [],
           idGuru: form.idGuru,
           videoUrl: perluVideo.value ? form.videoUrl.trim() : '',
           sinopsis: form.sinopsis.trim(),
@@ -479,7 +542,7 @@ async function kirim() {
     }
     hapusKarya();
     berkasFile.value = [null, null, null];
-    Object.assign(form, { namaTim: '', videoUrl: '', sinopsis: '', judulKarya: '' });
+    Object.assign(form, { namaTim: '', anggota: [], videoUrl: '', sinopsis: '', judulKarya: '' });
     ganti(SISWA_ROUTES.hasil);
   } finally {
     mengirim.value = false;
@@ -806,6 +869,20 @@ async function kirim() {
   font-family: inherit;
   font-size: 14px;
   color: #191c1e;
+}
+
+.anggota__hitung { margin-left: 6px; font-size: 11px; font-weight: 600; color: #64748b; }
+.anggota__no {
+  display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: #e8eefc; font-size: 11px; font-weight: 800; color: #003178;
+}
+.anggota__hapus {
+  display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  background: #fee2e2; color: #b91c1c; font-size: 16px; cursor: pointer;
+}
+.anggota__tambah {
+  display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; border: 1.5px dashed #9fb3d9;
+  border-radius: 12px; background: #f5f8ff; font: inherit; font-size: 13px; font-weight: 700; color: #003178; cursor: pointer;
 }
 
 .field__icon {

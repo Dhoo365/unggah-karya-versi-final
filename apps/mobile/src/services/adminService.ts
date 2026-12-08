@@ -10,7 +10,7 @@ import {
   supabase, PesanError, pastikan, panggilFungsi, pasangSesi, urlBerkas, namaBerkas, unggahBerkas,
 } from '../lib/supabase';
 import { urlDokumenResmi } from '../lib/dokumenResmi';
-import { keJenisKarya, keJenisPeserta, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
+import { keJenisKarya, keJenisPeserta, keAnggota, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
 import { jadwalDariBaris, KOLOM_JADWAL, type JadwalLomba } from '../lib/tahapanLomba';
 
 const BUCKET_DOKUMEN_LOMBA = 'dokumen-lomba';
@@ -157,6 +157,9 @@ export interface BidangAdmin {
   peserta: number;
   jenisKarya: JenisKarya[];
   jenisPeserta: JenisPeserta;
+  /** Jumlah orang per kelompok termasuk ketua (hanya bidang tim; null = bebas). */
+  minAnggota: number | null;
+  maksAnggota: number | null;
 }
 
 export interface LombaAdmin {
@@ -189,6 +192,7 @@ interface BarisLombaAdmin {
   mulai_verifikasi: string | null; selesai_verifikasi: string | null; mulai_penjurian: string | null; selesai_penjurian: string | null;
   Bidang_Lomba: {
     id: number; nama_bidang: string | null; deskripsi: string | null; jenis_karya: string[] | null; jenis_peserta: string | null;
+    min_anggota: number | null; maks_anggota: number | null;
     Keikutsertaan: { count: number }[];
   }[];
 }
@@ -196,7 +200,7 @@ interface BarisLombaAdmin {
 const KOLOM_LOMBA_ADMIN =
   'id, nama_lomba, deskripsi, kategori, jenjang, status, kuota_maks, kuota_total, lokasi_juknis, lokasi_poster, syarat, ' +
   KOLOM_JADWAL +
-  ', Bidang_Lomba(id, nama_bidang, deskripsi, jenis_karya, jenis_peserta, Keikutsertaan(count))';
+  ', Bidang_Lomba(id, nama_bidang, deskripsi, jenis_karya, jenis_peserta, min_anggota, maks_anggota, Keikutsertaan(count))';
 
 /** Pecah teks persyaratan (satu baris = satu syarat). */
 export const pecahSyarat = (teks: string | null | undefined) =>
@@ -207,6 +211,7 @@ function keLombaAdmin(l: BarisLombaAdmin): LombaAdmin {
     .map((b) => ({
       id: b.id, nama: b.nama_bidang ?? '-', deskripsi: b.deskripsi ?? '', peserta: b.Keikutsertaan?.[0]?.count ?? 0,
       jenisKarya: keJenisKarya(b.jenis_karya), jenisPeserta: keJenisPeserta(b.jenis_peserta),
+      minAnggota: keAnggota(b.min_anggota), maksAnggota: keAnggota(b.maks_anggota),
     }))
     .sort((a, b) => a.id - b.id);
   return {
@@ -261,6 +266,8 @@ export interface DataBidang {
   deskripsi: string;
   jenisKarya: JenisKarya[];
   jenisPeserta: JenisPeserta;
+  minAnggota: number | null;
+  maksAnggota: number | null;
 }
 
 export interface DataLomba {
@@ -335,11 +342,14 @@ export async function aturStatusLomba(id: number, status: StatusLomba) {
 /** Tambah / perbarui bidang lomba. */
 export async function simpanBidang(idLomba: number, b: DataBidang) {
   if (!b.jenisKarya.length) throw new PesanError(`Pilih minimal satu bentuk karya untuk bidang ${b.nama}.`);
+  const tim = b.jenisPeserta === 'tim';
   const isi = {
     nama_bidang: b.nama.trim(),
     deskripsi: b.deskripsi.trim() || null,
     jenis_karya: b.jenisKarya,
     jenis_peserta: b.jenisPeserta,
+    min_anggota: tim ? b.minAnggota : null,
+    maks_anggota: tim ? b.maksAnggota : null,
   };
   if (b.id) {
     pastikanAturan(
@@ -869,6 +879,8 @@ export interface KaryaMenunggu {
   lomba: string;
   bidang: string;
   namaTim: string;
+  /** Nama anggota tim selain ketua. */
+  anggotaTim: string[];
   pembimbing: string;
   pengunggah: string;
   tautanVideo: string;
@@ -881,7 +893,7 @@ export async function ambilKaryaMenunggu(): Promise<KaryaMenunggu[]> {
     await supabase
       .from('Karya_Lomba')
       .select(
-        'id, judul, deskripsi, nama_tim, nama_guru_pembimbing, jenis_pengunggah, tautan_video, lokasi_berkas, lokasi_poster, berkas_pendukung, diunggah_pada, diperbarui_pada, ' +
+        'id, judul, deskripsi, nama_tim, anggota_tim, nama_guru_pembimbing, jenis_pengunggah, tautan_video, lokasi_berkas, lokasi_poster, berkas_pendukung, diunggah_pada, diperbarui_pada, ' +
           'Keikutsertaan!inner(Siswa!inner(nisn, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap), Sekolah(nama_sekolah)), Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))',
       )
       .eq('status_validasi_berkass', 'menunggu')
@@ -907,6 +919,7 @@ export async function ambilKaryaMenunggu(): Promise<KaryaMenunggu[]> {
       lomba: kk?.Bidang_Lomba?.Lomba?.nama_lomba ?? '-',
       bidang: kk?.Bidang_Lomba?.nama_bidang ?? '-',
       namaTim: k.nama_tim ?? '',
+      anggotaTim: Array.isArray(k.anggota_tim) ? k.anggota_tim : [],
       pembimbing: k.nama_guru_pembimbing ?? '',
       pengunggah: k.jenis_pengunggah === 'guru' ? 'Guru' : 'Siswa',
       tautanVideo: k.tautan_video ?? '',

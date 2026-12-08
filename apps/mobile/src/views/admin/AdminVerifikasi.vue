@@ -82,7 +82,8 @@
               <dl class="info">
                 <div><dt>Siswa</dt><dd>{{ k.siswa }}<template v-if="k.nisn"> ({{ k.nisn }})</template></dd></div>
                 <div><dt>Sekolah</dt><dd>{{ k.sekolah }}</dd></div>
-                <div v-if="k.namaTim"><dt>Tim</dt><dd>{{ k.namaTim }}</dd></div>
+                <div v-if="k.namaTim"><dt>Tim</dt><dd>{{ k.namaTim }} • {{ 1 + k.anggotaTim.length }} orang</dd></div>
+                <div v-if="k.anggotaTim.length"><dt>Anggota</dt><dd>{{ k.siswa }} (ketua), {{ k.anggotaTim.join(', ') }}</dd></div>
                 <div v-if="k.pembimbing"><dt>Pembimbing</dt><dd>{{ k.pembimbing }}</dd></div>
                 <div><dt>Diunggah</dt><dd>{{ k.pengunggah }} • {{ fmtWaktu(k.diunggah) }}</dd></div>
               </dl>

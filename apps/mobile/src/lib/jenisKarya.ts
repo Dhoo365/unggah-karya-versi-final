@@ -24,6 +24,23 @@ export function keJenisKarya(v: unknown): JenisKarya[] {
 
 export const keJenisPeserta = (v: unknown): JenisPeserta => (v === 'tim' ? 'tim' : 'perorangan');
 
+/** Angka anggota dari database (null = bebas). */
+export const keAnggota = (v: unknown): number | null => (typeof v === 'number' && v > 0 ? v : null);
+
+/** Jumlah orang per kelompok, mis. "3–5 orang" / "4 orang" / "maks. 5 orang" ('' = bebas). */
+export function teksAnggota(min: number | null, maks: number | null): string {
+  if (min && maks) return min === maks ? `${min} orang` : `${min}–${maks} orang`;
+  if (maks) return `maks. ${maks} orang`;
+  if (min) return `min. ${min} orang`;
+  return '';
+}
+
+/** Label peserta bidang, mis. "Perorangan" / "Tim / Kelompok (3–5 orang)". */
+export function labelPeserta(j: JenisPeserta, min: number | null = null, maks: number | null = null): string {
+  const t = j === 'tim' ? teksAnggota(min, maks) : '';
+  return t ? `${LABEL_JENIS_PESERTA.tim} (${t})` : LABEL_JENIS_PESERTA[j];
+}
+
 /** Butuh berkas karya utama (PDF / gambar)? */
 export const butuhBerkas = (j: JenisKarya[]) => j.includes('dokumen') || j.includes('gambar');
 

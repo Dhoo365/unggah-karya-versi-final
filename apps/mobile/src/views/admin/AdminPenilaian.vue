@@ -34,7 +34,7 @@
 
             <p v-if="!b.rubrikTerkunci" class="peringatan">
               <ion-icon :icon="alertCircleOutline" /> Rubrik belum dikunci — juri belum bisa menilai.
-              <a href="#" @click.prevent="buka(ADMIN_ROUTES.kriteria, 'Kriteria & Rubrik')">Atur rubrik</a>
+              <a href="#" @click.prevent="buka(`${ADMIN_ROUTES.lomba}/${idLomba}`, 'Kelola lomba')">Atur kriteria</a>
             </p>
             <p v-if="b.karyaMenungguValidasi" class="peringatan">
               <ion-icon :icon="alertCircleOutline" /> {{ b.karyaMenungguValidasi }} karya belum diverifikasi admin.

@@ -9,32 +9,26 @@
         <div class="body">
           <section class="hero">
             <ion-icon class="hero__mark" :icon="trophy" />
-            <span class="hero__pill"><ion-icon :icon="starOutline" /> Program Pembinaan {{ tahun }}</span>
-            <h2 class="hero__title">Database Talenta Emas {{ tahun }}</h2>
-            <p class="hero__text">Pembinaan talenta pelajar Kota Manado untuk diusulkan ke seleksi jenjang berikutnya.</p>
-            <div class="hero__foot">
-              <a class="hero__link hero__link--unduh" href="#" @click.prevent="ekspor"><ion-icon :icon="downloadOutline" /> Unduh data</a>
-              <a class="hero__link" href="#" @click.prevent="finalisasi">
-                {{ final ? 'Kurasi Final' : 'Tahap Finalisasi' }} <ion-icon :icon="final ? lockClosedOutline : arrowForwardOutline" />
-              </a>
-            </div>
+            <span class="hero__pill"><ion-icon :icon="medalOutline" /> Siswa Berprestasi</span>
+            <h2 class="hero__title">Talenta Pelajar Kota Manado</h2>
+            <p class="hero__text">Daftar siswa berprestasi per bidang, berdasarkan sertifikat prestasi yang sudah divalidasi admin.</p>
+            <a class="hero__link" href="#" @click.prevent="ekspor"><ion-icon :icon="downloadOutline" /> Unduh data (Excel)</a>
           </section>
 
           <section class="stats">
             <div v-for="s in stats" :key="s.label" class="stat">
-              <div class="stat__head">
-                <span class="stat__label">{{ s.label }}</span>
-                <div class="stat__icon" :class="'stat__icon--' + s.tone"><ion-icon :icon="s.icon" /></div>
-              </div>
-              <b class="stat__value" :class="'stat__value--' + s.tone">{{ s.value }}</b>
-              <small class="stat__note" :class="'stat__note--' + s.tone">{{ s.note }}</small>
+              <span class="stat__icon" :class="'stat__icon--' + s.tone"><ion-icon :icon="s.icon" /></span>
+              <b class="stat__value">{{ s.value }}</b>
+              <small class="stat__label">{{ s.label }}</small>
             </div>
           </section>
 
           <div class="search">
             <ion-icon class="search__icon" :icon="searchOutline" />
-            <input v-model="query" class="search__input" type="text" placeholder="Cari siswa berprestasi, NISN, atau sekolah..." />
-            <button class="search__filter" type="button" aria-label="Urutkan" @click="pilihUrutan"><ion-icon :icon="optionsOutline" /></button>
+            <input v-model="query" class="search__input" type="search" placeholder="Cari nama, sekolah, NISN, atau prestasi..." />
+            <button v-if="query" class="search__hapus" type="button" aria-label="Hapus pencarian" @click="query = ''">
+              <ion-icon :icon="closeCircle" />
+            </button>
           </div>
 
           <div class="filters">
@@ -46,118 +40,104 @@
               type="button"
               @click="active = f.key"
             >
-              <ion-icon v-if="active === f.key" :icon="checkmarkOutline" />
+              <ion-icon :icon="f.icon" />
               {{ f.label }} ({{ f.count }})
             </button>
           </div>
 
           <div class="section-head">
-            <h2 class="section-head__title">Daftar Talenta Teratas <i class="section-head__dot"></i></h2>
-            <a class="section-head__sort" href="#" @click.prevent="pilihUrutan">Urutkan: {{ labelUrut }}</a>
+            <h2 class="section-head__title">
+              {{ active === 'semua' ? 'Semua siswa berprestasi' : infoBidang(active).label }}
+              <small>{{ tampil.length }} siswa</small>
+            </h2>
+            <a class="section-head__sort" href="#" @click.prevent="pilihUrutan"><ion-icon :icon="swapVerticalOutline" /> {{ labelUrut }}</a>
           </div>
 
-          <article v-for="t in tampil" :key="t.data.idSiswa" class="talent" :class="{ 'talent--top': t.rank === 1 }">
-            <div class="talent__top">
-              <div class="talent__rank" :class="'talent__rank--' + t.rankTone">#{{ t.rank }}</div>
-              <div class="talent__who">
-                <h3 class="talent__name">
-                  {{ t.name }}
-                  <ion-icon v-if="t.nameIcon" class="talent__medal" :class="'talent__medal--' + t.rankTone" :icon="t.nameIcon" />
-                </h3>
-                <p class="talent__school">{{ t.school }}</p>
+          <article v-for="s in tampil" :key="s.idSiswa" class="siswa" @click="detail = s">
+            <div class="siswa__top">
+              <span class="siswa__avatar">{{ inisial(s.nama) }}</span>
+              <div class="siswa__who">
+                <h3>{{ s.nama }}</h3>
+                <p>{{ s.sekolah }}</p>
+                <small v-if="s.nisn">NISN {{ s.nisn }}</small>
               </div>
-              <div class="talent__score" :class="{ 'talent__score--top': t.rank === 1 }">
-                <small>Skor Kurasi</small>
-                <b>{{ t.score }}<span>/100</span></b>
-              </div>
+              <span class="siswa__jumlah"><b>{{ s.prestasiTampil.length }}</b> prestasi</span>
             </div>
 
-            <div class="talent__field">
-              <b class="talent__bidang"><ion-icon :icon="t.icon" /> {{ t.bidang }}</b>
-              <span class="talent__badge" :class="'talent__badge--' + t.badgeTone">
-                <ion-icon :icon="t.badgeIcon" /> {{ t.badge }}
-              </span>
-            </div>
+            <ul class="siswa__pres">
+              <li v-for="x in s.prestasiTampil.slice(0, 2)" :key="x.id">
+                <ion-icon :icon="medalOutline" />
+                <span><b>{{ x.peringkat || 'Prestasi' }}</b> · {{ x.lomba }}<template v-if="x.tingkat"> ({{ x.tingkat }})</template></span>
+              </li>
+              <li v-if="s.prestasiTampil.length > 2" class="siswa__lagi">+{{ s.prestasiTampil.length - 2 }} prestasi lainnya</li>
+            </ul>
 
-            <div v-if="t.rank === 1" class="talent__actions">
-              <button class="btn btn--primary" type="button" @click="lihatPortofolio(t)"><ion-icon :icon="eyeOutline" /> Detail Prestasi</button>
-              <button class="btn btn--soft" type="button" @click="putuskan(t)"><ion-icon :icon="checkmarkDoneOutline" /> Keputusan Kurasi</button>
-            </div>
-            <div v-else class="talent__actions talent__actions--end">
-              <button class="btn btn--ghost" type="button" @click="lihatPortofolio(t)">Detail</button>
-              <button class="btn" :class="t.data.status === 'tidak_direkomendasikan' ? 'btn--gray' : 'btn--soft'" type="button" @click="putuskan(t)">
-                <ion-icon :icon="documentTextOutline" /> Kurasi
-              </button>
+            <div class="siswa__foot">
+              <div class="siswa__tags">
+                <span v-for="k in s.bidang" :key="k" class="tag" :class="{ 'tag--on': active === k }">
+                  <ion-icon :icon="infoBidang(k).icon" /> {{ infoBidang(k).label }}
+                </span>
+              </div>
+              <span class="siswa__lihat">Lihat <ion-icon :icon="chevronForwardOutline" /></span>
             </div>
           </article>
 
-          <p v-if="memuat && !talenta.length" class="empty">Memuat daftar talenta...</p>
-          <p v-else-if="!talenta.length" class="empty">Belum ada kandidat. Talenta muncul setelah ada nilai lomba atau sertifikat prestasi yang divalidasi.</p>
-          <p v-else-if="!tampil.length" class="empty">Tidak ada talenta yang cocok dengan pencarian / filter.</p>
-
-          <section class="exec">
-            <h2 class="exec__title"><ion-icon :icon="shieldCheckmarkOutline" /> Aksi Eksekutif Dikda Sulut</h2>
-            <p class="exec__text">Keputusan final tersimpan di SIKARYA dan dapat diekspor untuk laporan Dikda Sulut.</p>
-            <button class="exec__btn exec__btn--primary" type="button" @click="ekspor">
-              <ion-icon :icon="shareOutline" /> Ekspor Kurasi Talenta ke Dinas Provinsi (Excel)
-            </button>
-          </section>
+          <p v-if="memuat && !prestasi.length" class="empty">Memuat data prestasi...</p>
+          <p v-else-if="!prestasi.length" class="empty">
+            Belum ada sertifikat prestasi yang divalidasi. Validasi sertifikat siswa di tab Peserta, lalu siswanya akan muncul di sini.
+          </p>
+          <p v-else-if="!tampil.length" class="empty">Tidak ada siswa yang cocok dengan pencarian / bidang ini.</p>
         </div>
       </div>
     </ion-content>
 
-    <!-- Detail prestasi (panel bawah) -->
+    <!-- Detail prestasi siswa -->
     <Transition name="dt-latar">
       <div v-if="detail" class="dt-latar" @click="detail = null"></div>
     </Transition>
     <Transition name="dt-panel">
-      <section v-if="detail" class="dt" role="dialog" aria-modal="true" :aria-label="'Detail prestasi ' + detail.name">
+      <section v-if="detail" class="dt" role="dialog" aria-modal="true" :aria-label="'Prestasi ' + detail.nama">
         <i class="dt__pegangan" aria-hidden="true"></i>
 
         <div class="dt__kepala">
-          <span class="dt__avatar" :class="'dt__avatar--' + detail.rankTone">{{ inisialTalenta(detail.name) }}</span>
+          <span class="dt__avatar">{{ inisial(detail.nama) }}</span>
           <div class="dt__siapa">
-            <b>{{ detail.name }}</b>
-            <small>{{ detail.school }}{{ detail.data.jenjang ? ` (${detail.data.jenjang})` : '' }}</small>
-            <small>NISN {{ detail.data.nisn || '-' }}</small>
+            <b>{{ detail.nama }}</b>
+            <small>{{ detail.sekolah }}</small>
+            <small v-if="detail.nisn">NISN {{ detail.nisn }}</small>
           </div>
-          <span class="dt__rank">#{{ detail.rank }}</span>
         </div>
-
-        <span class="talent__badge dt__status" :class="'talent__badge--' + detail.badgeTone">
-          <ion-icon :icon="detail.badgeIcon" /> {{ detail.badge }}
-        </span>
 
         <div class="dt__angka">
-          <div><b>{{ detail.score }}</b><small>Skor tertinggi</small></div>
-          <div><b>{{ detail.data.jumlahJuara }}</b><small>Kali juara</small></div>
-          <div><b>{{ detail.data.sertifikatValid }}</b><small>Sertifikat valid</small></div>
+          <div><b>{{ detail.prestasi.length }}</b><small>Prestasi valid</small></div>
+          <div><b>{{ detail.juara1 }}</b><small>Juara 1</small></div>
+          <div><b>{{ detail.tingkatTertinggi || '-' }}</b><small>Tingkat tertinggi</small></div>
         </div>
 
-        <div class="dt__blok">
-          <span class="dt__label"><ion-icon :icon="trophyOutline" /> Prestasi terbaik</span>
-          <template v-if="detail.data.lomba">
-            <b class="dt__lomba">{{ detail.data.lomba }}</b>
-            <small class="dt__sub">
-              {{ detail.data.bidang || 'Bidang umum' }}
-              <template v-if="detail.data.peringkat"> • <span class="dt__juara">Peringkat {{ detail.data.peringkat }}</span></template>
-            </small>
-          </template>
-          <small v-else class="dt__sub">Belum ada nilai lomba. Talenta berasal dari sertifikat prestasi yang divalidasi.</small>
+        <div class="dt__tags">
+          <span v-for="k in detail.bidang" :key="k" class="tag"><ion-icon :icon="infoBidang(k).icon" /> {{ infoBidang(k).label }}</span>
         </div>
 
-        <div class="dt__blok">
-          <span class="dt__label"><ion-icon :icon="documentTextOutline" /> Catatan kurasi</span>
-          <p class="dt__catatan">{{ detail.data.catatan || 'Belum ada catatan.' }}</p>
+        <div class="dt__daftar">
+          <div v-for="x in detail.prestasi" :key="x.id" class="dt__pres">
+            <span class="dt__pres-ikon"><ion-icon :icon="infoBidang(bidangDari(x)[0]).icon" /></span>
+            <div class="dt__pres-teks">
+              <b>{{ x.lomba }}</b>
+              <small>
+                <span v-if="x.peringkat" class="dt__juara">{{ x.peringkat }}</span>
+                <template v-if="x.tingkat"> • {{ x.tingkat }}</template>
+                <template v-if="x.penyelenggara"> • {{ x.penyelenggara }}</template>
+              </small>
+              <small v-if="x.judul && x.judul !== x.lomba" class="dt__ket">{{ x.judul }}</small>
+              <small class="dt__ket">
+                {{ bidangDari(x).map((k) => infoBidang(k).label).join(', ') }}<template v-if="x.tanggal"> • {{ fmtTgl(x.tanggal) }}</template>
+              </small>
+            </div>
+            <button v-if="x.path" type="button" class="dt__lihat" @click="lihatSertifikat(x.path)">Lihat</button>
+          </div>
         </div>
 
-        <div class="dt__aksi">
-          <button class="btn btn--ghost" type="button" @click="detail = null">Tutup</button>
-          <button class="btn btn--primary" type="button" :disabled="detail.data.final" @click="putuskanDariDetail">
-            <ion-icon :icon="detail.data.final ? lockClosedOutline : checkmarkDoneOutline" />
-            {{ detail.data.final ? 'Kurasi sudah final' : 'Keputusan Kurasi' }}
-          </button>
-        </div>
+        <button class="dt__tutup" type="button" @click="detail = null">Tutup</button>
       </section>
     </Transition>
 
@@ -166,50 +146,43 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * Kurasi talenta: siswa berprestasi per bidang, dari sertifikat prestasi yang sudah divalidasi admin.
+ * Bidang dikenali dari kata kunci pada nama lomba & judul sertifikat.
+ */
 import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
-import { ribbonOutline, downloadOutline, notificationsOutline, trophy, trophyOutline, starOutline, arrowForwardOutline, peopleOutline, checkmarkCircleOutline, checkmarkDoneOutline, clipboardOutline, searchOutline, optionsOutline, checkmarkOutline, medalOutline, flaskOutline, musicalNotesOutline, colorPaletteOutline, brushOutline,
-  bulbOutline,
-  folderOutline,
-  eyeOutline,
-  documentTextOutline,
-  shieldCheckmarkOutline,
-  shareOutline,
-  lockClosedOutline,
-  closeCircleOutline,
+import {
+  trophy, trophyOutline, medalOutline, downloadOutline, searchOutline, closeCircle, peopleOutline, ribbonOutline,
+  flagOutline, swapVerticalOutline, chevronForwardOutline, gridOutline, bodyOutline, musicalNotesOutline,
+  colorPaletteOutline, bookOutline, flaskOutline, footballOutline, ellipsisHorizontalCircleOutline,
 } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi } from '../../composables/useAdminAksi';
-import {
-  eksporTalenta, finalisasiKurasi, ambilTalenta, putuskanKurasi,
-  type Talenta, type StatusKurasi,
-} from '../../services/adminService';
+import { ambilPrestasiValid, ambilUrlBerkasAdmin, type PrestasiValid } from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
 
-const {
-  bukaNotifikasi, bukaMenuAkun, pilihMenu, pilihRadio, konfirmasi, jalankan, unduhUrl, toast, info, formAlert,
-} = useAdminAksi();
+const { pilihMenu, jalankan, unduhUrl, bukaUrl, toast } = useAdminAksi();
 
-type Bidang = 'seni' | 'sains';
+type Bidang = 'tari' | 'musik' | 'rupa' | 'sastra' | 'sains' | 'olahraga' | 'lainnya';
 
 const query = ref('');
 const active = ref<'semua' | Bidang>('semua');
-const urut = ref<'skor' | 'nama'>('skor');
-const tahun = new Date().getFullYear();
+const urut = ref<'prestasi' | 'tingkat' | 'nama'>('prestasi');
 
-const data = ref<Talenta[]>([]);
+const prestasi = ref<PrestasiValid[]>([]);
 const memuat = ref(true);
 
 async function muat() {
   memuat.value = true;
   try {
-    data.value = await ambilTalenta();
+    prestasi.value = await ambilPrestasiValid();
   } catch (e) {
     console.error(e);
-    toast(e instanceof PesanError ? e.message : 'Gagal memuat daftar talenta.', 'danger');
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat data prestasi.', 'danger');
   } finally {
     memuat.value = false;
   }
@@ -217,915 +190,258 @@ async function muat() {
 
 onIonViewWillEnter(muat);
 
-const SAINS = /riset|inovasi|ilmiah|sains|teknologi|kir|robot|olimpiade|osn|matematika|fisika|kimia|biologi|informatika/i;
-const ikonBidang = (teks: string) => {
-  if (SAINS.test(teks)) return /teknologi|robot|inovasi/i.test(teks) ? bulbOutline : flaskOutline;
-  if (/musik|vokal|lagu|nyanyi/i.test(teks)) return musicalNotesOutline;
-  if (/kriya|anyam|ukir/i.test(teks)) return brushOutline;
-  return colorPaletteOutline;
+/* ---------- Bidang prestasi ---------- */
+const BIDANG: { key: Bidang; label: string; icon: string; re: RegExp }[] = [
+  { key: 'tari', label: 'Seni Tari', icon: bodyOutline, re: /\btari|menari|dance|koreografi/i },
+  { key: 'musik', label: 'Musik & Vokal', icon: musicalNotesOutline, re: /musik|vokal|nyanyi|lagu|paduan suara|\bband\b|gitar|piano|biola|kolintang|drum|qasidah|solo song/i },
+  { key: 'rupa', label: 'Seni Rupa & Kriya', icon: colorPaletteOutline, re: /lukis|gambar|poster|desain|kriya|seni rupa|anyam|ukir|kaligrafi|komik|fotografi|film|batik|patung|mewarnai/i },
+  { key: 'sastra', label: 'Sastra & Bahasa', icon: bookOutline, re: /puisi|pidato|cerpen|sastra|bahasa|debat|story ?telling|mendongeng|menulis|esai|essay|teater|drama|baca|monolog|\bmc\b/i },
+  { key: 'sains', label: 'Sains & KIR', icon: flaskOutline, re: /riset|inovasi|ilmiah|sains|teknologi|\bkir\b|robot|olimpiade|\bosn\b|matematika|fisika|kimia|biologi|informatika|astronomi|geografi|ekonomi/i },
+  { key: 'olahraga', label: 'Olahraga', icon: footballOutline, re: /olahraga|o2sn|atletik|\blari\b|renang|sepak ?bola|futsal|basket|voli|bulu ?tangkis|badminton|catur|silat|karate|taekwondo|judo|tenis|panahan/i },
+];
+const LAINNYA = { key: 'lainnya' as Bidang, label: 'Lainnya', icon: ellipsisHorizontalCircleOutline };
+const infoBidang = (k: Bidang) => BIDANG.find((b) => b.key === k) ?? LAINNYA;
+const bidangDari = (x: PrestasiValid): Bidang[] => {
+  const teks = `${x.lomba} ${x.judul}`;
+  const hasil = BIDANG.filter((b) => b.re.test(teks)).map((b) => b.key);
+  return hasil.length ? hasil : ['lainnya'];
 };
 
-const final = computed(() => {
-  const rekom = data.value.filter((t) => t.status === 'direkomendasikan');
-  return rekom.length > 0 && rekom.every((t) => t.final);
-});
-
-const stats = computed(() => {
-  const rekom = data.value.filter((t) => t.status === 'direkomendasikan');
-  const persen = rekom.length ? Math.round((rekom.filter((t) => t.final).length / rekom.length) * 100) : 0;
-  return [
-    { label: 'Kandidat Talenta', value: String(data.value.length), note: 'Nilai / sertifikat valid', icon: peopleOutline, tone: 'blue' },
-    { label: 'Rekomendasi', value: String(rekom.length), note: 'Usulan ke Provinsi', icon: checkmarkCircleOutline, tone: 'sky' },
-    { label: 'Juara 1', value: String(data.value.filter((t) => t.peringkat === 1).length), note: 'Peringkat pertama', icon: trophyOutline, tone: 'amber' },
-    { label: 'Status Final', value: `${persen}%`, note: 'Rekomendasi terkunci', icon: clipboardOutline, tone: 'green' },
-  ];
-});
-
-const BADGE: Record<StatusKurasi, { badge: string; tone: string; icon: string }> = {
-  kandidat: { badge: 'Kandidat Kurasi', tone: 'blue', icon: checkmarkDoneOutline },
-  direkomendasikan: { badge: 'Rekomendasi Kontingen Provinsi', tone: 'green', icon: checkmarkCircleOutline },
-  tidak_direkomendasikan: { badge: 'Tidak Direkomendasikan', tone: 'gray', icon: closeCircleOutline },
+/* ---------- Urutan prestasi: tingkat tertinggi, lalu juara terbaik ---------- */
+const TINGKAT = ['internasional', 'nasional', 'provinsi', 'kabupaten', 'kota', 'kecamatan', 'sekolah'];
+const nilaiTingkat = (t: string) => {
+  const i = TINGKAT.findIndex((x) => t.toLowerCase().includes(x));
+  return i < 0 ? TINGKAT.length : i;
 };
+const nilaiJuara = (p: string) => {
+  const m = /(\d+)/.exec(p);
+  if (m) return Number(m[1]) + (/harapan/i.test(p) ? 3 : 0);
+  return /favorit|terbaik/i.test(p) ? 5 : 9;
+};
+const urutPrestasi = (a: PrestasiValid, b: PrestasiValid) =>
+  nilaiTingkat(a.tingkat) - nilaiTingkat(b.tingkat) || nilaiJuara(a.peringkat) - nilaiJuara(b.peringkat);
+const juara1 = (p: string) => /\b1\b|pertama/i.test(p) && !/harapan/i.test(p);
 
-/** Bentuk kartu untuk template; peringkat mengikuti urutan skor dari database. */
-const talenta = computed(() =>
-  data.value.map((t, i) => {
-    const rank = i + 1;
-    const teks = `${t.lomba} ${t.bidang} ${t.kategori}`;
-    const b = t.final && t.status === 'direkomendasikan'
-      ? { badge: 'Rekomendasi Final', tone: 'green', icon: lockClosedOutline }
-      : BADGE[t.status];
+/* ---------- Kelompokkan per siswa ---------- */
+const siswa = computed(() => {
+  const m = new Map<number, PrestasiValid[]>();
+  for (const x of prestasi.value) m.set(x.idSiswa, [...(m.get(x.idSiswa) ?? []), x]);
+  return [...m.entries()].map(([idSiswa, daftar]) => {
+    const urutan = [...daftar].sort(urutPrestasi);
+    const bidang = [...new Set(urutan.flatMap(bidangDari))];
+    const teratas = urutan[0];
     return {
-      data: t,
-      rank,
-      rankTone: rank === 1 ? 'gold' : rank === 3 ? 'amber' : 'gray',
-      name: t.nama,
-      school: t.sekolah,
-      score: t.skor !== null ? t.skor.toFixed(1) : '-',
-      bidangKey: (SAINS.test(teks) ? 'sains' : 'seni') as Bidang,
-      nameIcon: t.peringkat === 1 ? trophyOutline : t.jumlahJuara ? medalOutline : '',
-      icon: t.lomba ? ikonBidang(teks) : folderOutline,
-      bidang: t.lomba
-        ? `${t.lomba}${t.bidang ? ` — ${t.bidang}` : ''}${t.peringkat ? ` (Peringkat ${t.peringkat})` : ''}`
-        : `${t.sertifikatValid} sertifikat prestasi valid`,
-      badge: b.badge,
-      badgeTone: b.tone,
-      badgeIcon: b.icon,
+      idSiswa,
+      nama: teratas.nama,
+      nisn: teratas.nisn,
+      sekolah: teratas.sekolah,
+      prestasi: urutan,
+      bidang: bidang.length > 1 ? bidang.filter((k) => k !== 'lainnya') : bidang,
+      juara1: urutan.filter((x) => juara1(x.peringkat)).length,
+      tingkatTertinggi: teratas.tingkat,
+      cari: [teratas.nama, teratas.nisn, teratas.sekolah, ...urutan.map((x) => `${x.lomba} ${x.judul} ${x.penyelenggara} ${x.tingkat} ${x.peringkat}`)]
+        .join(' ')
+        .toLowerCase(),
     };
-  }),
-);
-type KartuTalenta = (typeof talenta.value)[number];
+  });
+});
+type SiswaPrestasi = (typeof siswa.value)[number];
 
-const filters = computed(() => [
-  { key: 'semua' as const, label: 'Semua Talenta', count: talenta.value.length },
-  { key: 'seni' as const, label: 'Seni & Budaya', count: talenta.value.filter((t) => t.bidangKey === 'seni').length },
-  { key: 'sains' as const, label: 'Sains & KIR', count: talenta.value.filter((t) => t.bidangKey === 'sains').length },
+const stats = computed(() => [
+  { label: 'Siswa berprestasi', value: siswa.value.length, icon: peopleOutline, tone: 'blue' },
+  { label: 'Sertifikat valid', value: prestasi.value.length, icon: ribbonOutline, tone: 'sky' },
+  { label: 'Juara 1', value: prestasi.value.filter((x) => juara1(x.peringkat)).length, icon: trophyOutline, tone: 'amber' },
+  { label: 'Provinsi ke atas', value: prestasi.value.filter((x) => nilaiTingkat(x.tingkat) <= 2).length, icon: flagOutline, tone: 'green' },
 ]);
 
-const labelUrut = computed(() => (urut.value === 'skor' ? 'Skor Tertinggi' : 'Nama A–Z'));
+const filters = computed(() => [
+  { key: 'semua' as const, label: 'Semua', icon: gridOutline, count: siswa.value.length },
+  ...[...BIDANG, LAINNYA]
+    .map((b) => ({ key: b.key, label: b.label, icon: b.icon, count: siswa.value.filter((s) => s.bidang.includes(b.key)).length }))
+    .filter((f) => f.count > 0),
+]);
 
+const LABEL_URUT = { prestasi: 'Prestasi terbanyak', tingkat: 'Tingkat tertinggi', nama: 'Nama A–Z' } as const;
+const labelUrut = computed(() => LABEL_URUT[urut.value]);
+
+/** Daftar yang tampil; bila bidang dipilih, prestasi di kartu hanya yang sesuai bidang itu. */
 const tampil = computed(() => {
   const q = query.value.trim().toLowerCase();
-  const list = talenta.value.filter(
-    (t) =>
-      (active.value === 'semua' || t.bidangKey === active.value) &&
-      (!q || `${t.name} ${t.school} ${t.bidang}`.toLowerCase().includes(q)),
-  );
-  return urut.value === 'skor' ? list : [...list].sort((a, b) => a.name.localeCompare(b.name));
+  const k = active.value;
+  const list = siswa.value
+    .filter((s) => (k === 'semua' || s.bidang.includes(k)) && (!q || s.cari.includes(q)))
+    .map((s) => ({ ...s, prestasiTampil: k === 'semua' ? s.prestasi : s.prestasi.filter((x) => bidangDari(x).includes(k)) }));
+  if (urut.value === 'nama') return list.sort((a, b) => a.nama.localeCompare(b.nama));
+  if (urut.value === 'tingkat') return list.sort((a, b) => urutPrestasi(a.prestasiTampil[0], b.prestasiTampil[0]) || b.prestasiTampil.length - a.prestasiTampil.length);
+  return list.sort((a, b) => b.prestasiTampil.length - a.prestasiTampil.length || urutPrestasi(a.prestasiTampil[0], b.prestasiTampil[0]));
 });
 
 /* ---------- Aksi ---------- */
+const detail = ref<SiswaPrestasi | null>(null);
+
+const inisial = (nama: string) => nama.split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
+const fmtTgl = (iso: string) => new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 
 async function pilihUrutan() {
-  const p = await pilihMenu('Urutkan Talenta', [
-    { text: 'Skor tertinggi', value: 'skor' },
-    { text: 'Nama A–Z', value: 'nama' },
-  ]);
+  const p = await pilihMenu('Urutkan Siswa', (Object.keys(LABEL_URUT) as (keyof typeof LABEL_URUT)[]).map((k) => ({ text: LABEL_URUT[k], value: k })));
   if (p) urut.value = p as typeof urut.value;
 }
 
-const detail = ref<KartuTalenta | null>(null);
-
-function lihatPortofolio(t: KartuTalenta) {
-  detail.value = t;
+async function lihatSertifikat(path: string) {
+  const url = await jalankan('Membuka sertifikat...', () => ambilUrlBerkasAdmin(path));
+  if (url) bukaUrl(url);
 }
 
-const inisialTalenta = (nama: string) =>
-  nama.split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
-
-function putuskanDariDetail() {
-  const t = detail.value;
-  detail.value = null;
-  if (t) void putuskan(t);
-}
-
-async function putuskan(t: KartuTalenta) {
-  if (t.data.final) return toast('Kurasi siswa ini sudah difinalisasi.', 'warning');
-  const st = await pilihRadio(
-    `Keputusan Kurasi: ${t.name}`,
-    (Object.keys(BADGE) as StatusKurasi[])
-      .sort((a, b) => (a === t.data.status ? -1 : b === t.data.status ? 1 : 0))
-      .map((k) => ({ label: BADGE[k].badge, value: k })),
-    'Lanjut',
-  );
-  if (!st) return;
-  const d = await formAlert(
-    'Catatan Kurasi',
-    [{ name: 'catatan', type: 'textarea', placeholder: 'Catatan (opsional)', value: t.data.catatan }],
-    'Simpan',
-  );
-  if (!d) return;
-  const r = await jalankan(
-    'Menyimpan keputusan...',
-    () => putuskanKurasi(t.data.idSiswa, st as StatusKurasi, (d.catatan ?? '').trim()),
-    'Keputusan kurasi disimpan.',
-  );
-  if (r) await muat();
-}
-
-async function ekspor() {
-  if (!data.value.length) return toast('Belum ada data talenta untuk diekspor.', 'warning');
-  const url = await jalankan('Menyiapkan berkas ekspor...', () => eksporTalenta('excel', data.value), 'Berkas ekspor siap.');
-  if (!url) return;
-  unduhUrl(url, `Kurasi-Talenta-${tahun}.csv`);
+function ekspor() {
+  const baris = tampil.value.flatMap((s) => s.prestasiTampil.map((x) => ({ s, x })));
+  if (!baris.length) return toast('Belum ada data prestasi untuk diunduh.', 'warning');
+  const sel = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const isi = [
+    ['No', 'Nama', 'NISN', 'Sekolah', 'Bidang', 'Nama Lomba', 'Judul Prestasi', 'Peringkat', 'Tingkat', 'Penyelenggara', 'Tanggal'],
+    ...baris.map(({ s, x }, i) => [
+      i + 1, s.nama, `'${s.nisn}`, s.sekolah, bidangDari(x).map((k) => infoBidang(k).label).join(', '),
+      x.lomba, x.judul, x.peringkat, x.tingkat, x.penyelenggara, x.tanggal ? fmtTgl(x.tanggal) : '',
+    ]),
+  ];
+  const csv = '﻿' + isi.map((r) => r.map(sel).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const akhiran = active.value === 'semua' ? '' : `-${infoBidang(active.value).label.replace(/\W+/g, '-')}`;
+  unduhUrl(url, `Talenta-Siswa${akhiran}.csv`);
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-async function finalisasi() {
-  if (final.value) {
-    toast('Semua rekomendasi talenta sudah difinalisasi.');
-    return;
-  }
-  const ok = await konfirmasi(
-    'Finalisasi kurasi talenta?',
-    'Semua siswa berstatus "Direkomendasikan" akan dikunci sebagai usulan ke Dinas Pendidikan Provinsi Sulawesi Utara. Keputusan yang sudah final tidak bisa diubah.',
-    'Finalisasi',
-    true,
-  );
-  if (!ok) return;
-  const r = await jalankan('Memfinalisasi kurasi...', finalisasiKurasi);
-  if (!r) return;
-  toast(`${r.jumlah} talenta difinalisasi.`, 'success');
-  await muat();
 }
 </script>
 
 <style scoped>
-.talenta-content {
-  --background: #f7f9fb;
-}
-
+.talenta-content { --background: #f7f9fb; }
 .talenta {
   min-height: 100%;
   background: #f7f9fb;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #191c1e;
+  color-scheme: light;
 }
-
-.talenta ion-icon {
-  flex-shrink: 0;
-}
-
-:where(.talenta) button {
-  font-family: inherit;
-  border: 0;
-  background: none;
-  padding: 0;
-  color: inherit;
-  cursor: pointer;
-}
-
-:where(.talenta) h1, :where(.talenta) h2, :where(.talenta) h3, :where(.talenta) p {
-  margin: 0;
-}
-
-/* Top bar */
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
-  background: #fff;
-  border-bottom: 1px solid #e0e3e5;
-}
-
-.topbar__brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.topbar__logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: 12px;
-  background: #d9e2ff;
-  font-size: 22px;
-  color: #0d47a1;
-}
-
-.topbar__title {
-  font-size: 18px;
-  line-height: 22px;
-  font-weight: 800;
-  color: #001a6e;
-  letter-spacing: -0.3px;
-}
-
-.topbar__subtitle {
-  font-size: 11px;
-  line-height: 14px;
-  color: #434652;
-}
-
-.topbar__actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.topbar__btn {
-  position: relative;
-  display: flex;
-  font-size: 22px;
-  color: #191c1e;
-}
-
-.topbar__dot {
-  position: absolute;
-  top: -1px;
-  right: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #e5383b;
-}
-
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px 16px 24px;
-}
+.talenta ion-icon { flex-shrink: 0; }
+:where(.talenta, .dt) button { font-family: inherit; border: 0; cursor: pointer; }
+.body { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 110px; }
 
 /* Hero */
 .hero {
-  position: relative;
-  overflow: hidden;
-  padding: 16px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #003178 0%, #0d47a1 55%, #00639a 100%);
-  color: #fff;
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 18px;
+  border-radius: 18px; background: linear-gradient(135deg, #003178, #0d47a1); color: #fff;
 }
-
-.hero__mark {
-  position: absolute;
-  top: 8px;
-  right: 14px;
-  font-size: 84px;
-  color: rgba(255, 255, 255, 0.12);
-}
-
+.hero__mark { position: absolute; right: -14px; bottom: -14px; font-size: 110px; color: rgba(255, 255, 255, 0.08); }
 .hero__pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 222, 172, 0.5);
-  font-size: 11px;
-  font-weight: 600;
-  color: #ffdeac;
+  display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16); font-size: 11px; font-weight: 700;
 }
-
-.hero__pill ion-icon {
-  font-size: 14px;
-}
-
-.hero__title {
-  position: relative;
-  margin-top: 10px !important;
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 800;
-}
-
-.hero__text {
-  position: relative;
-  margin-top: 8px !important;
-  font-size: 12px;
-  line-height: 18px;
-  color: #d9e2ff;
-}
-
-.hero__foot {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.15);
-  font-size: 11px;
-}
-
-.hero__org {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #d9e2ff;
-}
-
-.hero__org ion-icon {
-  font-size: 15px;
-}
-
-.hero__link--unduh {
-  color: #fff;
-}
-
+.hero__title { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.25; }
+.hero__text { margin: 0; font-size: 12.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.85); }
 .hero__link {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 700;
-  color: #ffba38;
-  text-decoration: none;
+  position: relative; display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; margin-top: 4px;
+  padding: 8px 12px; border-radius: 10px; background: #fff; font-size: 12px; font-weight: 700; color: #003178; text-decoration: none;
 }
 
-.hero__link ion-icon {
-  font-size: 14px;
-}
+/* Statistik */
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.stat { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid #e3e7ee; border-radius: 14px; background: #fff; }
+.stat__icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; font-size: 17px; }
+.stat__icon--blue { background: #e8eefc; color: #003178; }
+.stat__icon--sky { background: #e0f2fe; color: #0369a1; }
+.stat__icon--amber { background: #fef3c7; color: #b45309; }
+.stat__icon--green { background: #dcfce7; color: #047857; }
+.stat__value { font-size: 22px; font-weight: 800; line-height: 1.1; color: #0f172a; }
+.stat__label { font-size: 11.5px; font-weight: 600; color: #64748b; }
 
-/* Stats */
-.stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.stat {
-  padding: 14px;
-  border: 1px solid #e0e3e5;
-  border-radius: 16px;
-  background: #fff;
-}
-
-.stat__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.stat__label {
-  font-size: 11px;
-  color: #434652;
-}
-
-.stat__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  font-size: 16px;
-}
-
-.stat__icon--blue {
-  background: #d9e2ff;
-  color: #0d47a1;
-}
-
-.stat__icon--sky {
-  background: #cee5ff;
-  color: #0d47a1;
-}
-
-.stat__icon--amber {
-  background: #ffdeac;
-  color: #674600;
-}
-
-.stat__icon--green {
-  background: #d1fae5;
-  color: #047857;
-}
-
-.stat__value {
-  display: block;
-  margin: 10px 0 4px;
-  font-size: 28px;
-  line-height: 1;
-  font-weight: 800;
-}
-
-.stat__value--blue,
-.stat__value--sky {
-  color: #0d47a1;
-}
-
-.stat__value--amber {
-  color: #f59e0b;
-}
-
-.stat__value--green {
-  color: #047857;
-}
-
-.stat__note {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.stat__note--blue,
-.stat__note--sky {
-  color: #00639a;
-}
-
-.stat__note--amber {
-  color: #674600;
-}
-
-.stat__note--green {
-  color: #047857;
-}
-
-/* Search & filters */
-.search {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.search__icon {
-  position: absolute;
-  left: 14px;
-  font-size: 20px;
-  color: #434652;
-}
-
-.search__input {
-  width: 100%;
-  height: 48px;
-  box-sizing: border-box;
-  padding: 0 52px 0 44px;
-  border: 1px solid #c3c6d4;
-  border-radius: 12px;
-  background: #fff;
-  font: inherit;
-  font-size: 13px;
-  color: #191c1e;
-  outline: none;
-}
-
-.search__input::placeholder {
-  color: rgba(67, 70, 82, 0.7);
-}
-
-.search__input:focus {
-  border-color: #00639a;
-  box-shadow: 0 0 0 1px #00639a;
-}
-
-.search__filter {
-  position: absolute;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: #eceef0 !important;
-  font-size: 18px;
-  color: #434652;
-}
-
-.filters {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.filters::-webkit-scrollbar {
-  display: none;
-}
-
+/* Pencarian & filter */
+.search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #d5dbe5; border-radius: 14px; background: #fff; }
+.search:focus-within { border-color: #0d47a1; box-shadow: 0 0 0 3px rgba(13, 71, 161, 0.12); }
+.search__icon { font-size: 18px; color: #64748b; }
+.search__input { flex: 1; min-width: 0; height: 46px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13.5px; color: #0f172a; }
+.search__hapus { display: grid; place-items: center; padding: 4px; background: none !important; font-size: 18px; color: #94a3b8 !important; }
+.filters { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
+.filters::-webkit-scrollbar { display: none; }
 .filters__item {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 16px;
-  border: 1px solid #c3c6d4 !important;
-  border-radius: 10px;
-  background: #fff !important;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: #191c1e;
+  display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #c3c6d4 !important;
+  border-radius: 999px; background: #fff !important; font-size: 12px; font-weight: 700; color: #434652 !important; white-space: nowrap;
 }
+.filters__item--active { border-color: #0d47a1 !important; background: #0d47a1 !important; color: #fff !important; }
 
-.filters__item ion-icon {
-  font-size: 16px;
+.section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.section-head__title { display: flex; flex-direction: column; margin: 0; font-size: 15px; font-weight: 800; }
+.section-head__title small { font-size: 11.5px; font-weight: 600; color: #64748b; }
+.section-head__sort { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #0d47a1; text-decoration: none; }
+
+/* Kartu siswa */
+.siswa {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #e3e7ee; border-radius: 16px;
+  background: #fff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); cursor: pointer;
 }
-
-.filters__item--active {
-  background: #0d47a1 !important;
-  border-color: #0d47a1 !important;
-  font-weight: 700;
-  color: #fff;
+.siswa:active { transform: scale(0.99); }
+.siswa__top { display: flex; align-items: flex-start; gap: 12px; }
+.siswa__avatar {
+  display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: #e8eefc; font-size: 14px; font-weight: 800; color: #003178;
 }
-
-/* Section head */
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 8px;
+.siswa__who { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.siswa__who h3 { margin: 0; font-size: 14.5px; font-weight: 800; }
+.siswa__who p { margin: 0; font-size: 12px; color: #475569; }
+.siswa__who small { font-size: 11px; color: #94a3b8; }
+.siswa__jumlah {
+  display: flex; flex: none; flex-direction: column; align-items: center; padding: 6px 10px; border-radius: 12px;
+  background: #fff7e6; font-size: 10.5px; font-weight: 700; color: #92400e;
 }
-
-.section-head__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 800;
+.siswa__jumlah b { font-size: 18px; line-height: 1.1; }
+.siswa__pres { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 10px 12px; border-radius: 12px; background: #f2f4f6; list-style: none; }
+.siswa__pres li { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 16px; color: #334155; }
+.siswa__pres li ion-icon { margin-top: 1px; font-size: 14px; color: #b45309; }
+.siswa__pres li b { color: #0f172a; }
+.siswa__pres .siswa__lagi { padding-left: 20px; font-size: 11px; color: #64748b; }
+.siswa__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.siswa__tags, .dt__tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.siswa__lihat { display: inline-flex; flex: none; align-items: center; gap: 2px; font-size: 12px; font-weight: 700; color: #0d47a1; }
+.tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid #d5dbe5; border-radius: 999px;
+  background: #fff; font-size: 10.5px; font-weight: 700; color: #475569;
 }
+.tag ion-icon { font-size: 12px; }
+.tag--on { border-color: #0d47a1; background: #e8eefc; color: #0d47a1; }
+.empty { margin: 0; padding: 18px 8px; font-size: 12.5px; line-height: 1.5; text-align: center; color: #737783; }
 
-.section-head__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #f59e0b;
-}
-
-.section-head__sort {
-  font-size: 11px;
-  font-weight: 600;
-  color: #0d47a1;
-  text-decoration: none;
-}
-
-/* Talent card */
-.talent {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid #e0e3e5;
-  border-radius: 16px;
-  background: #fff;
-}
-
-.talent--top {
-  border: 2px solid #f5b400;
-  background: linear-gradient(180deg, #fffbee 0%, #ffffff 60%);
-  box-shadow: 0 4px 14px rgba(245, 180, 0, 0.18);
-}
-
-.talent__top {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.talent__rank {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: 10px;
-  font-size: 16px;
-  font-weight: 800;
-}
-
-.talent__rank--gold {
-  background: #ffdeac;
-  border: 1px solid #f5b400;
-  color: #674600;
-}
-
-.talent__rank--gray {
-  background: #e6e8ea;
-  color: #434652;
-}
-
-.talent__rank--amber {
-  background: #ffefc2;
-  color: #674600;
-}
-
-.talent__who {
-  flex: 1;
-  min-width: 0;
-}
-
-.talent__name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 800;
-}
-
-.talent__medal {
-  font-size: 14px;
-}
-
-.talent__medal--gold,
-.talent__medal--amber {
-  color: #b45309;
-}
-
-.talent__medal--gray {
-  color: #737783;
-}
-
-.talent__school {
-  font-size: 11px;
-  color: #434652;
-}
-
-.talent__score {
-  text-align: right;
-}
-
-.talent__score small {
-  display: block;
-  font-size: 10px;
-  color: #434652;
-}
-
-.talent__score b {
-  font-size: 22px;
-  line-height: 26px;
-  font-weight: 800;
-  color: #0d47a1;
-}
-
-.talent__score span {
-  font-size: 11px;
-  font-weight: 500;
-  color: #737783;
-}
-
-.talent__score--top {
-  margin: -4px -6px -4px 0;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.7);
-}
-
-.talent__field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid #e0e3e5;
-  border-radius: 12px;
-  background: #f2f4f6;
-}
-
-.talent__bidang {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  line-height: 16px;
-  color: #00639a;
-}
-
-.talent__bidang ion-icon {
-  font-size: 16px;
-}
-
-.talent__badge {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.talent__badge ion-icon {
-  font-size: 13px;
-}
-
-.talent__badge--green {
-  background: #e6f7ee;
-  border: 1px solid #b8e6cb;
-  color: #047857;
-}
-
-.talent__badge--blue {
-  background: #e8f0fe;
-  color: #0d47a1;
-}
-
-.talent__badge--amber {
-  background: #fff1c9;
-  color: #7a3e00;
-}
-
-.talent__badge--gray {
-  background: #e6e8ea;
-  color: #434652;
-}
-
-.talent__actions {
-  display: flex;
-  gap: 10px;
-}
-
-.talent__actions--end {
-  justify-content: flex-end;
-}
-
-/* Buttons */
-.btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 15px;
-  transition: transform 0.15s ease;
-}
-
-.btn:active {
-  transform: scale(0.97);
-}
-
-.btn ion-icon {
-  font-size: 16px;
-}
-
-.btn--primary {
-  flex: 1;
-  background: #003178 !important;
-  color: #fff !important;
-}
-
-.btn--soft {
-  flex: 1;
-  background: #d9e2ff !important;
-  color: #001a6e !important;
-}
-
-.talent__actions--end .btn--soft,
-.talent__actions--end .btn--gray {
-  flex: none;
-}
-
-.btn--gray {
-  background: #e6e8ea !important;
-  color: #434652 !important;
-}
-
-.btn--ghost {
-  border: 1px solid #c3c6d4 !important;
-  background: #fff !important;
-  color: #0d47a1;
-}
-
-/* Aksi eksekutif */
-.exec {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  margin-top: 4px;
-  border: 1px solid #e0e3e5;
-  border-radius: 16px;
-  background: #f2f4f6;
-}
-
-.exec__title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 800;
-  color: #0d47a1;
-}
-
-.exec__title ion-icon {
-  font-size: 18px;
-}
-
-.exec__text {
-  font-size: 12px;
-  line-height: 17px;
-  color: #434652;
-}
-
-.exec__btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-}
-
-.exec__btn ion-icon {
-  font-size: 18px;
-}
-
-.exec__btn--primary {
-  background: #003178 !important;
-  color: #fff !important;
-}
-
-.exec__btn--gold {
-  background: #ffdeac !important;
-  color: #281900 !important;
-}
-
-/* ---------- Tambahan ---------- */
-.ion-page {
-  color-scheme: light;
-}
-
-.empty {
-  padding: 16px 0;
-  text-align: center;
-  font-size: 12px;
-  color: #737783;
-}
-
-.exec__btn:active,
-.topbar__btn:active,
-.search__filter:active {
-  transform: scale(0.97);
-}
-
-
-/* === Perbaikan ukuran tombol (otomatis) === */
-.btn { line-height: 1.25; text-align: center; }
-.exec__btn { white-space: nowrap; }
-.exec__btn--primary { font-size: 11.5px; }
-
-/* ---------- Detail prestasi (panel bawah) ---------- */
+/* Panel detail */
 .dt-latar { position: fixed; inset: 0; z-index: 900; background: rgba(15, 23, 42, 0.45); }
 .dt {
-  position: fixed; right: 0; bottom: 0; left: 0; z-index: 901;
-  display: flex; flex-direction: column; gap: 12px; max-height: 88vh; overflow-y: auto; box-sizing: border-box;
-  padding: 10px 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  position: fixed; right: 0; bottom: 0; left: 0; z-index: 901; display: flex; flex-direction: column; gap: 12px;
+  max-width: 560px; max-height: 88vh; margin: 0 auto; box-sizing: border-box; padding: 10px 18px calc(env(safe-area-inset-bottom, 0px) + 16px);
   border-radius: 22px 22px 0 0; background: #fff; box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.18);
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #191c1e;
 }
-:where(.dt) button { font-family: inherit; border: 0; cursor: pointer; }
-:where(.dt) button:disabled { opacity: 0.55; cursor: not-allowed; }
 .dt__pegangan { align-self: center; width: 40px; height: 4px; border-radius: 999px; background: #d5d9e0; }
 .dt__kepala { display: flex; align-items: center; gap: 12px; }
 .dt__avatar {
-  display: flex; flex: none; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%;
-  background: #e8f0fc; font-size: 17px; font-weight: 800; color: #003178;
+  display: grid; flex: none; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+  background: #e8eefc; font-size: 17px; font-weight: 800; color: #003178;
 }
-.dt__avatar--gold { background: #fdf0c2; color: #7a5400; }
-.dt__avatar--amber { background: #f6dfcc; color: #7a3e12; }
-.dt__siapa { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.dt__siapa b { font-size: 17px; font-weight: 800; color: #003178; }
-.dt__siapa small { font-size: 12px; line-height: 17px; color: #64748b; }
-.dt__rank { flex: none; padding: 4px 10px; border-radius: 999px; background: #eef3ff; font-size: 13px; font-weight: 800; color: #003178; }
-.dt__status { align-self: flex-start; }
+.dt__siapa { display: flex; flex-direction: column; min-width: 0; }
+.dt__siapa b { font-size: 16px; }
+.dt__siapa small { font-size: 12px; color: #64748b; }
 .dt__angka { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.dt__angka div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border: 1px solid #e3e7ee; border-radius: 14px; background: #f8fafc; text-align: center; }
-.dt__angka b { font-size: 22px; line-height: 1; font-weight: 800; color: #003178; }
-.dt__angka small { font-size: 11px; color: #64748b; }
-.dt__blok { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid #e3e7ee; border-radius: 14px; }
-.dt__label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #64748b; }
-.dt__label ion-icon { font-size: 15px; }
-.dt__lomba { font-size: 14px; color: #191c1e; }
-.dt__sub { font-size: 12.5px; line-height: 18px; color: #475569; }
-.dt__juara { font-weight: 800; color: #7a5400; }
-.dt__catatan { margin: 0; font-size: 13px; line-height: 19px; color: #334155; white-space: pre-line; }
-.dt__aksi { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 4px; }
-.dt__aksi .btn { justify-content: center; min-height: 46px; }
+.dt__angka div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; background: #f2f4f6; text-align: center; }
+.dt__angka b { font-size: 16px; color: #003178; }
+.dt__angka small { font-size: 10.5px; font-weight: 600; color: #64748b; }
+.dt__daftar { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border: 1px solid #e3e7ee; border-radius: 14px; padding: 0 12px; }
+.dt__pres { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-top: 1px solid #eef0f3; }
+.dt__pres:first-child { border-top: 0; }
+.dt__pres-ikon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #fff4dc; font-size: 17px; color: #b45309; }
+.dt__pres-teks { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.dt__pres-teks b { font-size: 13px; }
+.dt__pres-teks small { font-size: 11.5px; color: #475569; }
+.dt__juara { font-weight: 800; color: #b45309; }
+.dt__ket { color: #64748b !important; }
+.dt__lihat {
+  flex: none; padding: 6px 12px; border: 1px solid #0d47a1 !important; border-radius: 8px; background: #fff !important;
+  font-size: 11.5px; font-weight: 700; color: #0d47a1 !important;
+}
+.dt__tutup { min-height: 46px; border-radius: 12px; background: #0d47a1 !important; font-size: 14px; font-weight: 700; color: #fff !important; }
 .dt-latar-enter-active, .dt-latar-leave-active { transition: opacity 0.22s ease; }
 .dt-latar-enter-from, .dt-latar-leave-to { opacity: 0; }
 .dt-panel-enter-active, .dt-panel-leave-active { transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }

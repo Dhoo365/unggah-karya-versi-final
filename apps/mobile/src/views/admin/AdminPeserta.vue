@@ -207,7 +207,7 @@
                       @click="validasi(peserta)"
                     >
                       <ion-icon :icon="checkmarkCircleOutline" />
-                      {{ sibuk === peserta.id ? 'Memproses...' : 'Validasi Sertifikat' }}
+                      {{ sibuk === peserta.id ? 'Memproses...' : 'Validasi' }}
                     </button>
                   </div>
                 </article>
@@ -481,7 +481,7 @@ async function validasi(p: Peserta) {
   );
   if (!ok) return;
   sibuk.value = p.id;
-  const r = await jalankan('Memvalidasi sertifikat...', () => validasiPrestasi(p.id), `Prestasi ${p.nama} tervalidasi.`);
+  const r = await jalankan('Memvalidasi...', () => validasiPrestasi(p.id), `Prestasi ${p.nama} tervalidasi.`);
   sibuk.value = null;
   if (r) await muat();
 }

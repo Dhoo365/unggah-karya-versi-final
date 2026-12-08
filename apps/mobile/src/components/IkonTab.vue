@@ -17,7 +17,7 @@
 /** Nama ikon yang tersedia untuk tab bar. */
 export type NamaIkonTab =
   | 'beranda' | 'unggah' | 'folder' | 'profil' | 'grup' | 'piala' | 'palu'
-  | 'papan' | 'medali' | 'antrean' | 'riwayat' | 'dasbor' | 'grafik';
+  | 'papan' | 'tambah' | 'perisai' | 'medali' | 'antrean' | 'riwayat' | 'dasbor' | 'grafik';
 
 interface DataIkon {
   garis: string[];
@@ -68,6 +68,14 @@ const IKON: Record<NamaIkonTab, DataIkon> = {
       'm9 12.5 1.8 1.8 3.7-3.8', 'M9 17.5h6',
     ],
     isi: ['M5.5 6.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v12.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2z'],
+  },
+  tambah: {
+    garis: ['M7 3.5h10a3.5 3.5 0 0 1 3.5 3.5v10a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5z', 'M12 8v8', 'M8 12h8'],
+    isi: ['M7 3.5h10a3.5 3.5 0 0 1 3.5 3.5v10a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5z'],
+  },
+  perisai: {
+    garis: ['M12 3.2 19 6v5.6c0 4.3-2.9 7.9-7 9.2-4.1-1.3-7-4.9-7-9.2V6z', 'm8.8 12.2 2.3 2.3 4.3-4.4'],
+    isi: ['M12 3.2 19 6v5.6c0 4.3-2.9 7.9-7 9.2-4.1-1.3-7-4.9-7-9.2V6z'],
   },
   medali: {
     garis: [

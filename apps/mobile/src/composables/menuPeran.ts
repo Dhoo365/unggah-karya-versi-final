@@ -55,17 +55,16 @@ function menuAdmin(): MenuPeran {
           { label: 'Kelola Lomba', ket: 'Lomba, tahapan & pengumuman', icon: trophyOutline, to: ADMIN_ROUTES.dashboard, tab: true },
           { label: 'Data Peserta', ket: 'Pendaftar, karya & sertifikat', icon: peopleOutline, to: ADMIN_ROUTES.peserta, tab: true },
           { label: 'Dewan Juri', ket: 'Akun & penugasan juri', icon: hammerOutline, to: ADMIN_ROUTES.juri, tab: true },
-          { label: 'Kriteria & Rubrik', ket: 'Bobot penilaian per bidang', icon: clipboardOutline, to: ADMIN_ROUTES.kriteria, tab: true },
+          { label: 'Verifikasi Data', ket: 'Akun guru, karya & sekolah', icon: shieldCheckmarkOutline, to: ADMIN_ROUTES.verifikasi, tab: true },
+          { label: 'Buat Lomba Baru', ket: 'Jadwal, bidang, kriteria & juri', icon: addCircleOutline, to: ADMIN_ROUTES.lombaBaru, tab: true },
           { label: 'Kurasi Talenta', ket: 'Database talenta daerah', icon: ribbonOutline, to: ADMIN_ROUTES.talenta, tab: true },
         ],
       },
       {
         judul: 'Administrasi',
         menu: [
-          { label: 'Verifikasi Data', ket: 'Akun guru, karya & sekolah', icon: shieldCheckmarkOutline, to: ADMIN_ROUTES.verifikasi, warna: 'hijau' },
           { label: 'Tambah Juri Baru', ket: 'Buat akun & kirim undangan', icon: personAddOutline, to: ADMIN_ROUTES.juriBaru, warna: 'hijau' },
           { label: 'Buat Pengumuman', ket: 'Info resmi untuk siswa & guru', icon: megaphoneOutline, to: ADMIN_ROUTES.pengumumanBaru, warna: 'hijau' },
-          { label: 'Buat Lomba Baru', ket: 'Isi jadwal, juknis & bidang', icon: addCircleOutline, to: ADMIN_ROUTES.lombaBaru, warna: 'hijau' },
           { label: 'Template Sertifikat', ket: 'Desain sertifikat juara & partisipasi', icon: medalOutline, to: ADMIN_ROUTES.sertifikat, warna: 'emas' },
           { label: 'Laporan Rekapitulasi', ket: 'Sekolah berprestasi & tren', icon: statsChartOutline, to: ADMIN_ROUTES.laporan, warna: 'emas' },
           notifikasi('Kabar terbaru untuk admin'),
@@ -92,14 +91,14 @@ function menuSiswa(): MenuPeran {
         judul: 'Menu utama',
         menu: [
           { label: 'Beranda', ket: 'Lomba yang dibuka & segera dibuka', icon: homeOutline, to: SISWA_ROUTES.beranda, tab: true },
-          { label: 'Unggah Karya', ket: 'Kirim karya pada periode unggah', icon: cloudUploadOutline, to: SISWA_ROUTES.unggah, tab: true },
+          { label: 'Daftar Lomba', ket: 'Daftar & kirim karya lomba', icon: clipboardOutline, to: SISWA_ROUTES.unggah, tab: true },
           { label: 'Karya Saya', ket: 'Status karya, hasil & sertifikat', icon: folderOutline, to: SISWA_ROUTES.hasil, tab: true },
         ],
       },
       {
         judul: 'Prestasi',
         menu: [
-          { label: 'Validasi Sertifikat', ket: 'Ajukan prestasi dari luar SIKARYA', icon: medalOutline, to: SISWA_ROUTES.validasi, warna: 'hijau' },
+          { label: 'Ajukan Prestasi', ket: 'Sertifikat prestasi dari luar SIKARYA', icon: medalOutline, to: SISWA_ROUTES.validasi, tab: true },
           notifikasi('Kabar lomba & hasil penilaian'),
         ],
       },

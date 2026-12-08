@@ -1274,6 +1274,88 @@ export async function validasiMassal(ids: number[]) {
   return { ok: true, jumlah: Number(data ?? 0) };
 }
 
+/* ---------- Pengajuan perubahan data karya (dari siswa) ---------- */
+
+export interface PengajuanEditAdmin {
+  id: number;
+  alasan: string;
+  dataLama: Record<string, unknown>;
+  dataBaru: Record<string, unknown>;
+  dibuat: string;
+  judulKarya: string;
+  lomba: string;
+  bidang: string;
+  nama: string;
+  nisn: string;
+  sekolah: string;
+}
+
+export async function ambilPengajuanEdit(): Promise<PengajuanEditAdmin[]> {
+  const { data, error } = await supabase
+    .from('Pengajuan_Edit_Karya')
+    .select(
+      'id, alasan, data_lama, data_baru, dibuat_pada, ' +
+        'Karya_Lomba(judul, Keikutsertaan(Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))), ' +
+        'Siswa(nisn, Profil_Pengguna!Siswa_id_profil_fkey(nama_lengkap), Sekolah(nama_sekolah))',
+    )
+    .eq('status', 'menunggu')
+    .order('dibuat_pada', { ascending: true });
+  if (error) {
+    // Tabel belum ada (migrasi 26 belum dijalankan) → anggap kosong.
+    if (/Pengajuan_Edit_Karya|does not exist|schema cache/i.test(error.message)) return [];
+    console.error(error);
+    throw new PesanError('Gagal memuat pengajuan perubahan karya.');
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map((x) => {
+    const bl = x.Karya_Lomba?.Keikutsertaan?.Bidang_Lomba;
+    return {
+      id: x.id,
+      alasan: x.alasan ?? '',
+      dataLama: x.data_lama ?? {},
+      dataBaru: x.data_baru ?? {},
+      dibuat: x.dibuat_pada,
+      judulKarya: x.Karya_Lomba?.judul ?? '-',
+      lomba: bl?.Lomba?.nama_lomba ?? '',
+      bidang: bl?.nama_bidang ?? '',
+      nama: x.Siswa?.Profil_Pengguna?.nama_lengkap ?? '-',
+      nisn: x.Siswa?.nisn ?? '',
+      sekolah: x.Siswa?.Sekolah?.nama_sekolah ?? '-',
+    };
+  });
+}
+
+export async function putuskanEditKarya(id: number, setuju: boolean, catatan = '') {
+  const { error } = await supabase.rpc('putuskan_edit_karya', { p_id: id, p_setuju: setuju, p_catatan: catatan });
+  if (error) {
+    console.error(error);
+    throw new PesanError(
+      /sudah diputuskan/i.test(error.message)
+        ? 'Pengajuan ini sudah diputuskan admin lain.'
+        : /Alasan penolakan/i.test(error.message)
+          ? 'Tuliskan alasan penolakan.'
+          : 'Gagal menyimpan keputusan.',
+    );
+  }
+  return { ok: true };
+}
+
+/** Semua sertifikat prestasi yang sudah divalidasi, untuk kurasi talenta per bidang. */
+export interface PrestasiValid extends SertifikatAdmin { idSiswa: number }
+export async function ambilPrestasiValid(): Promise<PrestasiValid[]> {
+  const { data, error } = await supabase
+    .from('Sertifikat_Prestasi')
+    .select('id_siswa, ' + KOLOM_SERTIFIKAT)
+    .eq('status_validasi', 'valid')
+    .order('tanggal_prestasi', { ascending: false, nullsFirst: false });
+  if (error) {
+    console.error(error);
+    throw new PesanError('Gagal memuat prestasi tervalidasi.');
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((data ?? []) as any[]).map((x) => ({ ...keSertifikat(x), idSiswa: x.id_siswa }));
+}
+
 /* ---------- Talenta ---------- */
 
 export type StatusKurasi = 'kandidat' | 'direkomendasikan' | 'tidak_direkomendasikan';

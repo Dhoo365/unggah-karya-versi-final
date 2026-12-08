@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="unggah-content">
       <div class="unggah">
-        <AppTopbar peran="siswa" judul="Unggah Karya" subjudul="Portal Siswa • Kota Manado">
+        <AppTopbar peran="siswa" judul="Daftar Lomba" subjudul="Portal Siswa • Kota Manado">
           <template #akhir><AvatarAkun peran="siswa" /></template>
         </AppTopbar>
 
@@ -88,17 +88,47 @@
                 </span>
               </label>
 
-              <label class="field">
+              <div class="field">
                 <span class="field__label">Guru Pembimbing <i class="wajib">*</i></span>
-                <span class="field__box">
-                  <select v-model.number="form.idGuru" class="field__input field__select">
-                    <option :value="0" disabled>{{ daftarGuru.length ? 'Pilih guru pembimbing' : 'Belum ada guru aktif di sekolah Anda' }}</option>
-                    <option v-for="g in daftarGuru" :key="g.id" :value="g.id">{{ g.nama }}{{ g.mapel ? ` (${g.mapel})` : '' }}</option>
-                  </select>
-                  <ion-icon class="field__icon" :icon="personOutline" />
-                </span>
+                <button
+                  type="button"
+                  class="field__box guru__pilih"
+                  :class="{ 'guru__pilih--buka': bukaGuru }"
+                  :disabled="!daftarGuru.length"
+                  :aria-expanded="bukaGuru"
+                  @click="toggleGuru"
+                >
+                  <span class="guru__nama" :class="{ 'guru__nama--kosong': !guruTerpilih }">
+                    {{ guruTerpilih ? labelGuru(guruTerpilih) : daftarGuru.length ? 'Pilih guru pembimbing' : 'Belum ada guru aktif di sekolah Anda' }}
+                  </span>
+                  <ion-icon class="field__icon" :icon="bukaGuru ? chevronUpOutline : chevronDownOutline" />
+                </button>
+                <div v-if="bukaGuru" class="guru__panel">
+                  <div class="guru__cari">
+                    <ion-icon :icon="searchOutline" />
+                    <input ref="inputCariGuru" v-model="cariGuru" type="search" placeholder="Cari nama atau mapel guru..." />
+                    <button v-if="cariGuru" type="button" class="guru__hapus" aria-label="Hapus pencarian" @click="cariGuru = ''">
+                      <ion-icon :icon="closeOutline" />
+                    </button>
+                  </div>
+                  <div class="guru__daftar">
+                    <button
+                      v-for="g in guruTampil"
+                      :key="g.id"
+                      type="button"
+                      class="guru__opsi"
+                      :class="{ 'guru__opsi--on': form.idGuru === g.id }"
+                      @click="pilihGuru(g.id)"
+                    >
+                      <span class="guru__avatar">{{ inisialGuru(g.nama) }}</span>
+                      <span class="guru__teks"><b>{{ g.nama }}</b><small>{{ g.mapel || 'Guru' }}</small></span>
+                      <ion-icon v-if="form.idGuru === g.id" class="guru__cek" :icon="checkmarkCircle" />
+                    </button>
+                    <p v-if="!guruTampil.length" class="guru__kosong">Guru dengan kata "{{ cariGuru }}" tidak ditemukan.</p>
+                  </div>
+                </div>
                 <small class="field__hint">NIP/NUPTK guru diisi otomatis dari data akun guru.</small>
-              </label>
+              </div>
             </div>
           </section>
 
@@ -215,7 +245,6 @@ import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   starOutline,
   peopleOutline,
-  personOutline,
   idCardOutline,
   schoolOutline,
   documentAttachOutline,
@@ -231,6 +260,10 @@ import {
   calendarOutline,
   addOutline,
   closeOutline,
+  searchOutline,
+  chevronDownOutline,
+  chevronUpOutline,
+  checkmarkCircle,
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
@@ -286,6 +319,29 @@ const tutup = ref('');
 let jenjangSaya = '';
 const sekolah = ref('');
 const daftarGuru = ref<{ id: number; nama: string; mapel: string }[]>([]);
+
+/* Pilih guru pembimbing dengan pencarian */
+const bukaGuru = ref(false);
+const cariGuru = ref('');
+const inputCariGuru = ref<HTMLInputElement | null>(null);
+const labelGuru = (g: { nama: string; mapel: string }) => `${g.nama}${g.mapel ? ` (${g.mapel})` : ''}`;
+const inisialGuru = (nama: string) => nama.split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
+const guruTerpilih = computed(() => daftarGuru.value.find((g) => g.id === form.idGuru) ?? null);
+const guruTampil = computed(() => {
+  const q = cariGuru.value.trim().toLowerCase();
+  const urut = [...daftarGuru.value].sort((a, b) => a.nama.localeCompare(b.nama));
+  return q ? urut.filter((g) => `${g.nama} ${g.mapel}`.toLowerCase().includes(q)) : urut;
+});
+function toggleGuru() {
+  bukaGuru.value = !bukaGuru.value;
+  cariGuru.value = '';
+  if (bukaGuru.value) setTimeout(() => inputCariGuru.value?.focus(), 50);
+}
+function pilihGuru(id: number) {
+  form.idGuru = id;
+  bukaGuru.value = false;
+  cariGuru.value = '';
+}
 
 const form = reactive({ namaTim: '', anggota: [] as string[], idGuru: 0, videoUrl: '', sinopsis: '', judulKarya: '' });
 
@@ -1197,6 +1253,29 @@ async function kirim() {
   appearance: none;
   cursor: pointer;
 }
+
+/* Guru pembimbing (bisa dicari) */
+.guru__pilih { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.guru__pilih:disabled { cursor: not-allowed; opacity: 0.7; }
+.guru__pilih--buka { border-color: #003178; background: #fff; }
+.guru__nama { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; color: #191c1e; white-space: nowrap; text-overflow: ellipsis; }
+.guru__nama--kosong { color: #737783; }
+.guru__panel { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #d5dbe5; border-radius: 12px; background: #fff; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08); }
+.guru__cari { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid #c4c6d0; border-radius: 10px; background: #f7f9fb; }
+.guru__cari:focus-within { border-color: #003178; background: #fff; }
+.guru__cari ion-icon { flex: none; font-size: 17px; color: #737783; }
+.guru__cari input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13.5px; color: #191c1e; }
+.guru__hapus { display: grid; place-items: center; padding: 2px; border: 0; background: none; cursor: pointer; }
+.guru__daftar { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.guru__opsi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 1px solid transparent; border-radius: 10px; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.guru__opsi:active { background: #f2f4f6; }
+.guru__opsi--on { border-color: #b9c9ea; background: #eef3ff; }
+.guru__avatar { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #e8eefc; font-size: 12px; font-weight: 800; color: #003178; }
+.guru__teks { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.guru__teks b { overflow: hidden; font-size: 13.5px; color: #191c1e; white-space: nowrap; text-overflow: ellipsis; }
+.guru__teks small { font-size: 11.5px; color: #737783; }
+.guru__cek { flex: none; font-size: 20px; color: #003178; }
+.guru__kosong { margin: 0; padding: 12px; font-size: 12.5px; text-align: center; color: #737783; }
 
 .karya {
   display: flex;

@@ -2,7 +2,15 @@
   <ion-page>
     <ion-content :fullscreen="true" class="fl-content">
       <div class="fl">
-        <AppTopbar :judul="idLomba ? 'Ubah Lomba' : 'Buat Lomba Baru'" :subjudul="subjudul" kembali @kembali="tutup" />
+        <AppTopbar
+          :judul="idLomba ? 'Ubah Lomba' : 'Buat Lomba Baru'"
+          :subjudul="subjudul"
+          :kembali="!!idLomba"
+          :peran="idLomba ? undefined : 'admin'"
+          @kembali="tutup"
+        >
+          <template v-if="!idLomba" #akhir><AvatarAkun peran="admin" /></template>
+        </AppTopbar>
 
         <p v-if="memuat" class="fl__memuat">Memuat data lomba...</p>
 
@@ -400,11 +408,16 @@
         </form>
       </div>
     </ion-content>
+
+    <!-- Buat lomba baru = salah satu tab admin -->
+    <AdminTabBar v-if="!idLomba" />
   </ion-page>
 </template>
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
+import AdminTabBar from './AdminTabBar.vue';
 import { computed, reactive, ref, watch, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '@ionic/vue';

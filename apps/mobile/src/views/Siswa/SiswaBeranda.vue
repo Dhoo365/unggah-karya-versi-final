@@ -56,7 +56,8 @@
           <!-- Statistik: ketuk untuk melihat rinciannya -->
           <section class="stats">
             <button v-for="s in stats" :key="s.key" class="stat" type="button" @click="bukaLembar(s.key)">
-              <span class="stat__label">{{ s.label }}</span>
+              <span class="stat__ikon"><ion-icon :icon="trophyOutline" /></span>
+              <span class="stat__label">{{ s.label }}<small>Ketuk untuk melihat semua lomba yang dibuka</small></span>
               <span class="stat__row">
                 <b class="stat__value">{{ s.value }}</b>
                 <small class="stat__unit">{{ s.unit }}</small>
@@ -184,38 +185,6 @@
               <p v-if="!lomba.length" class="empty">Belum ada lomba yang dibuka.</p>
             </template>
 
-            <!-- Sekolah terdaftar -->
-            <template v-else-if="lembar === 'sekolah'">
-              <h2 class="lembar__judul">Sekolah Terdaftar</h2>
-              <p class="lembar__sub">{{ ringkasan.sekolah }} sekolah terdaftar di SIKARYA</p>
-              <div v-for="s in ringkasan.daftarSekolah" :key="s.nama" class="baris baris--statis">
-                <span class="baris__ikon"><ion-icon :icon="schoolOutline" /></span>
-                <span class="baris__teks">
-                  <b>{{ s.nama }}</b>
-                  <small>{{ s.jenjang || 'Jenjang belum diisi' }}</small>
-                </span>
-                <span class="baris__angka">{{ s.peserta }}<small>peserta</small></span>
-              </div>
-              <p v-if="!ringkasan.daftarSekolah.length" class="empty">Rincian sekolah belum tersedia.</p>
-            </template>
-
-            <!-- Total peserta -->
-            <template v-else-if="lembar === 'peserta'">
-              <h2 class="lembar__judul">Total Peserta</h2>
-              <p class="lembar__sub">{{ ringkasan.peserta }} siswa mengikuti lomba yang sedang dibuka</p>
-              <div v-for="l in lomba" :key="l.id" class="grup">
-                <div class="grup__head">
-                  <b>{{ l.title }}</b>
-                  <span>{{ pesertaLomba(l.data) }} peserta</span>
-                </div>
-                <div v-for="b in l.data.bidang" :key="b.id" class="grup__baris">
-                  <span>{{ b.nama }}</span>
-                  <b>{{ ringkasan.pesertaBidang[b.id] ?? 0 }}</b>
-                </div>
-              </div>
-              <p v-if="!lomba.length" class="empty">Belum ada lomba yang dibuka.</p>
-            </template>
-
             <!-- Detail satu lomba -->
             <template v-else-if="lembar === 'detail' && dipilih">
               <img
@@ -308,7 +277,6 @@ import {
   waterOutline,
   flaskOutline,
   layersOutline,
-  schoolOutline,
   trophyOutline,
   arrowForwardOutline,
   cloudUploadOutline,
@@ -343,12 +311,10 @@ const jenjang = [
 const ringkasan = ref<RingkasanBeranda>({ lombaAktif: 0, sekolah: 0, peserta: 0, daftarSekolah: [], pesertaBidang: {} });
 const formatAngka = (n: number) => n.toLocaleString('id-ID');
 
-type Lembar = 'lomba' | 'sekolah' | 'peserta' | 'detail';
+type Lembar = 'lomba' | 'detail';
 
 const stats = computed(() => [
   { key: 'lomba' as const, label: 'Lomba Aktif', value: formatAngka(ringkasan.value.lombaAktif), unit: 'Lomba' },
-  { key: 'sekolah' as const, label: 'Sekolah Terdaftar', value: formatAngka(ringkasan.value.sekolah), unit: 'Sekolah' },
-  { key: 'peserta' as const, label: 'Total Peserta', value: formatAngka(ringkasan.value.peserta), unit: 'Siswa' },
 ]);
 
 type Lomba = {
@@ -821,15 +787,16 @@ async function pilihUrutan() {
 /* Statistik */
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
 .stat {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
   padding: 12px;
   border: 1px solid #e0e3e5;
   border-radius: 14px;
@@ -837,9 +804,34 @@ async function pilihUrutan() {
 }
 
 .stat__label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+  color: #191c1e;
+}
+
+.stat__label small {
   font-size: 11px;
+  font-weight: 500;
   line-height: 14px;
-  color: #434652;
+  color: #737783;
+}
+
+.stat__ikon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #e8eefc;
+  font-size: 21px;
+  color: #003178;
 }
 
 .stat__row {

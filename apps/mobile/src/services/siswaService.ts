@@ -11,7 +11,7 @@
  */
 
 import {
-  supabase, pastikan, PesanError, unggahBerkas, BUCKET_SISWA, panggilFungsi, pasangSesi, gantiSandiAkun, keDaftar,
+  supabase, pastikan, PesanError, unggahBerkas, BUCKET_SISWA, panggilFungsi, pasangSesi, gantiSandiAkun, keDaftar, urlBerkas,
 } from '../lib/supabase';
 import { urlDokumenResmi } from '../lib/dokumenResmi';
 import { keJenisKarya, keJenisPeserta, keAnggota, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
@@ -468,7 +468,53 @@ export interface KaryaSaya {
   adaSk: boolean;
   namaGuru: string;
   nipGuru: string;
+  /** Rincian yang dikirim siswa. */
+  deskripsi: string;
+  tautan: string;
+  namaTim: string;
+  anggotaTim: string[];
+  jenisPeserta: JenisPeserta;
+  minAnggota: number | null;
+  maksAnggota: number | null;
+  berkasUtama: string | null;
+  berkasPendukung: { nama: string; path: string }[];
+  statusBerkas: string;
+  /** Pengajuan perubahan data, terbaru di depan. */
+  pengajuan: PengajuanEdit[];
 }
+
+export type StatusPengajuan = 'menunggu' | 'disetujui' | 'ditolak';
+export interface DataEditKarya {
+  judul?: string;
+  deskripsi?: string;
+  tautan_video?: string;
+  nama_tim?: string;
+  anggota_tim?: string[];
+  nama_guru?: string;
+  nip_guru?: string;
+}
+export interface PengajuanEdit {
+  id: number;
+  status: StatusPengajuan;
+  alasan: string;
+  catatanAdmin: string;
+  dataLama: DataEditKarya;
+  dataBaru: DataEditKarya;
+  dibuat: string;
+  diputuskan: string | null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const kePengajuan = (x: any): PengajuanEdit => ({
+  id: x.id,
+  status: x.status,
+  alasan: x.alasan ?? '',
+  catatanAdmin: x.catatan_admin ?? '',
+  dataLama: x.data_lama ?? {},
+  dataBaru: x.data_baru ?? {},
+  dibuat: x.dibuat_pada,
+  diputuskan: x.diputuskan_pada ?? null,
+});
 
 /** Karya yang sudah dikirim siswa beserta hasilnya (hasil hanya terlihat setelah diumumkan). */
 export async function ambilKaryaSaya(): Promise<KaryaSaya[]> {
@@ -478,8 +524,10 @@ export async function ambilKaryaSaya(): Promise<KaryaSaya[]> {
       .select(`
         id,
         id_bidang_lomba,
-        Bidang_Lomba(nama_bidang, Lomba(id, nama_lomba, kategori, status, lokasi_sk_pemenang, ${KOLOM_JADWAL})),
-        Karya_Lomba!inner(id, judul, diunggah_pada, nama_guru_pembimbing, nip_pembimbing, status_validasi_berkass, catatan_validasi, batas_revisi),
+        Bidang_Lomba(nama_bidang, jenis_peserta, min_anggota, maks_anggota, Lomba(id, nama_lomba, kategori, status, lokasi_sk_pemenang, ${KOLOM_JADWAL})),
+        Karya_Lomba!inner(id, judul, deskripsi, tautan_video, nama_tim, anggota_tim, lokasi_berkas, berkas_pendukung, diunggah_pada,
+          nama_guru_pembimbing, nip_pembimbing, status_validasi_berkass, catatan_validasi, batas_revisi,
+          Pengajuan_Edit_Karya(id, status, alasan, catatan_admin, data_lama, data_baru, dibuat_pada, diputuskan_pada)),
         Hasil_Lomba(nilai_akhir, peringkat, catatan_juri, status_pengumuman, Sertifikat_Pemenang(id))
       `)
       .order('tanggal_pendaftaran', { ascending: false }),
@@ -527,8 +575,58 @@ export async function ambilKaryaSaya(): Promise<KaryaSaya[]> {
       adaSk: !!(hasil && lomba.lokasi_sk_pemenang),
       namaGuru: karya.nama_guru_pembimbing ?? '',
       nipGuru: karya.nip_pembimbing ?? '',
+      deskripsi: karya.deskripsi ?? '',
+      tautan: karya.tautan_video ?? '',
+      namaTim: karya.nama_tim ?? '',
+      anggotaTim: karya.anggota_tim ?? [],
+      jenisPeserta: keJenisPeserta(k.Bidang_Lomba?.jenis_peserta),
+      minAnggota: keAnggota(k.Bidang_Lomba?.min_anggota),
+      maksAnggota: keAnggota(k.Bidang_Lomba?.maks_anggota),
+      berkasUtama: karya.lokasi_berkas ?? null,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      berkasPendukung: ((karya.berkas_pendukung ?? []) as any[]).filter((b) => b?.path).map((b) => ({ nama: b.nama ?? 'Berkas', path: b.path })),
+      statusBerkas: v,
+      pengajuan: keDaftar(karya.Pengajuan_Edit_Karya).map(kePengajuan).sort((a, b) => b.dibuat.localeCompare(a.dibuat)),
     } satisfies KaryaSaya;
   });
+}
+
+/** Tautan sementara untuk membuka berkas karya milik siswa. */
+export const ambilUrlBerkasKarya = (path: string) => urlBerkas(path);
+
+const PESAN_EDIT: Record<string, string> = {
+  'Alasan pengajuan wajib diisi': 'Tuliskan alasan perubahan (minimal 5 karakter).',
+  'Hasil lomba sudah diumumkan': 'Hasil lomba sudah diumumkan; data karya tidak dapat diubah lagi.',
+  'Masih ada pengajuan yang menunggu': 'Masih ada pengajuan perubahan yang menunggu keputusan admin.',
+  'Tidak ada perubahan': 'Belum ada data yang diubah.',
+  'Tautan tidak valid': 'Tautan harus diawali http:// atau https://.',
+  'Jumlah anggota tim kurang': 'Jumlah anggota tim kurang dari ketentuan lomba.',
+  'Jumlah anggota tim melebihi batas': 'Jumlah anggota tim melebihi ketentuan lomba.',
+  'Guru pembimbing tidak valid': 'Pilih guru pembimbing dari sekolah Anda.',
+  'Karya tidak ditemukan': 'Karya tidak ditemukan.',
+};
+
+/** Ajukan perubahan data karya; kolom yang tidak diisi (undefined) tidak diubah. */
+export async function ajukanEditKarya(
+  idKarya: number,
+  alasan: string,
+  d: { judul?: string; deskripsi?: string; tautan?: string; namaTim?: string; anggota?: string[]; idGuru?: number },
+) {
+  const { error } = await supabase.rpc('ajukan_edit_karya', {
+    p_id_karya: idKarya,
+    p_alasan: alasan,
+    p_judul: d.judul ?? null,
+    p_deskripsi: d.deskripsi ?? null,
+    p_tautan: d.tautan ?? null,
+    p_nama_tim: d.namaTim ?? null,
+    p_anggota: d.anggota ?? null,
+    p_id_guru: d.idGuru ?? null,
+  });
+  if (error) {
+    console.error(error);
+    throw new PesanError(PESAN_EDIT[error.message] ?? 'Gagal mengirim pengajuan perubahan.');
+  }
+  return { ok: true };
 }
 
 /* ---------- Hasil, sertifikat & portofolio ---------- */

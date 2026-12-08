@@ -38,10 +38,6 @@
               </div>
             </div>
 
-            <div class="dok-aksi">
-              <button type="button" class="dok-aksi__btn" @click="buka(SISWA_ROUTES.validasi, 'Validasi sertifikat')"><ion-icon :icon="ribbonOutline" /> Ajukan prestasi dari luar SIKARYA</button>
-            </div>
-
             <div class="profile-card__footer">
               <span>SIKARYA Dikda Sulut</span>
               <span class="badge-status" role="button" @click="buka(SISWA_ROUTES.profil)">
@@ -84,7 +80,7 @@
           <div class="achievement-list">
             <p v-if="memuat" class="ach-card__desc sk-memuat">Memuat karya Anda...</p>
             <p v-else-if="!karyaFilter.length" class="ach-card__desc">
-              {{ karya.length ? 'Tidak ada karya pada pilihan ini.' : 'Belum ada karya yang dikirim. Unggah karya pertama Anda dari menu Unggah Karya.' }}
+              {{ karya.length ? 'Tidak ada karya pada pilihan ini.' : 'Belum ada karya yang dikirim. Unggah karya pertama Anda dari menu Daftar Lomba.' }}
             </p>
 
             <article
@@ -103,6 +99,13 @@
               <h3>{{ k.lomba }}</h3>
               <p class="ach-card__desc">{{ k.bidang }} • Karya: "{{ k.judulKarya }}"</p>
               <p class="ach-card__ket">{{ keteranganTahap(k) }}</p>
+              <p v-if="k.pengajuan[0]?.status === 'menunggu'" class="aju-tanda">
+                <ion-icon :icon="hourglassOutline" /> Pengajuan perubahan data sedang diperiksa admin
+              </p>
+              <p v-else-if="k.pengajuan[0] && baruDiputuskan(k)" class="aju-tanda" :class="'aju-tanda--' + k.pengajuan[0].status">
+                <ion-icon :icon="k.pengajuan[0].status === 'disetujui' ? checkmarkCircle : closeCircleOutline" />
+                Pengajuan perubahan {{ k.pengajuan[0].status === 'disetujui' ? 'disetujui' : 'ditolak' }} admin
+              </p>
 
               <template v-if="k.tahap === 'diumumkan'">
                 <div v-if="k.nilai !== null" class="score-box">
@@ -128,10 +131,15 @@
                 </button>
               </template>
 
-              <button type="button" class="detail-toggle" @click="toggleDetail(k.idKaryaLomba)">
-                <ion-icon :icon="dibuka.has(k.idKaryaLomba) ? chevronUpOutline : chevronDownOutline" />
-                {{ dibuka.has(k.idKaryaLomba) ? 'Tutup tahapan lomba' : 'Lihat tahapan lomba' }}
-              </button>
+              <div class="kartu-aksi">
+                <button type="button" class="detail-toggle" @click="toggleDetail(k.idKaryaLomba)">
+                  <ion-icon :icon="dibuka.has(k.idKaryaLomba) ? chevronUpOutline : chevronDownOutline" />
+                  {{ dibuka.has(k.idKaryaLomba) ? 'Tutup tahapan lomba' : 'Lihat tahapan lomba' }}
+                </button>
+                <button type="button" class="lihat-karya" @click="dipilihId = k.idKaryaLomba">
+                  <ion-icon :icon="documentTextOutline" /> Detail karya
+                </button>
+              </div>
               <ol v-if="dibuka.has(k.idKaryaLomba)" class="tahapan">
                 <li v-for="t in daftarTahap(k.jadwal)" :key="t.kode" :class="'tahapan--' + t.keadaan">
                   <i></i>
@@ -176,6 +184,8 @@
       </div>
     </ion-content>
     <SiswaTabbar />
+
+    <PanelKaryaSiswa :karya="dipilih" :nama-siswa="siswa.nama" @tutup="dipilihId = null" @diperbarui="muat" />
   </ion-page>
 </template>
 
@@ -221,6 +231,7 @@ import {
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
 import SiswaTabbar from './SiswaTabbar.vue';
+import PanelKaryaSiswa from './PanelKaryaSiswa.vue';
 
 const { kembali, ganti, buka, bukaDokumen, pilihMenu, info, toast, formAlert, jalankan } = useSiswaAksi();
 
@@ -323,22 +334,35 @@ const formatPengumuman = (iso: string | null) =>
     ? new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA'
     : 'Belum dijadwalkan';
 
-onIonViewWillEnter(async () => {
-  memuat.value = true;
+/* ---------- Detail karya & pengajuan perubahan ---------- */
+const dipilihId = ref<number | null>(null);
+const dipilih = computed(() => karya.value.find((k) => k.idKaryaLomba === dipilihId.value) ?? null);
+/** Keputusan admin ditandai di kartu selama 14 hari. */
+const baruDiputuskan = (k: KaryaSaya) => {
+  const t = k.pengajuan[0]?.diputuskan;
+  return !!t && Date.now() - new Date(t).getTime() < 14 * 864e5;
+};
+
+onIonViewWillEnter(() => muat(true));
+
+async function muat(awal: boolean | Event = false) {
+  memuat.value = awal === true || !karya.value.length;
   try {
     const [akun, daftar] = await Promise.all([ambilAkunSiswa(), ambilKaryaSaya()]);
     Object.assign(siswa, { nama: akun.nama, nisn: akun.nisn, sekolah: akun.sekolah });
     karya.value = daftar;
     // Tampilkan tab yang berisi: bila tidak ada yang sedang berjalan, buka riwayat.
-    if (!daftar.some((k) => k.tahap !== 'diumumkan') && daftar.length) filterAktif.value = 'riwayat';
-    halaman.value = 1;
+    if (awal === true) {
+      if (!daftar.some((k) => k.tahap !== 'diumumkan') && daftar.length) filterAktif.value = 'riwayat';
+      halaman.value = 1;
+    }
   } catch (e) {
     console.error(e);
     toast(e instanceof PesanError ? e.message : 'Gagal memuat karya Anda.', 'danger');
   } finally {
     memuat.value = false;
   }
-});
+}
 
 function inisial(nama: string) {
   return nama
@@ -1019,7 +1043,17 @@ small {
 .keterangan-tab { margin: 6px 2px 0 !important; font-size: 12px; line-height: 17px; color: #64748b; }
 .ach-card__ket { margin-top: 6px !important; font-size: 12px; line-height: 17px; color: #434652; }
 .lapor { margin-top: 8px; font-size: 11px; font-weight: 600; text-decoration: underline; color: #64748b; }
-.detail-toggle { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; font-weight: 700; color: #003178; }
+.detail-toggle { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #003178; }
+.kartu-aksi { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.lihat-karya {
+  display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 7px 12px; border: 1px solid #003178; border-radius: 999px;
+  background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #003178; cursor: pointer;
+}
+.lihat-karya ion-icon { font-size: 15px; }
+.aju-tanda { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: #fff7e6; font-size: 11.5px; font-weight: 700; color: #b45309; }
+.aju-tanda ion-icon { flex: none; font-size: 15px; }
+.aju-tanda--disetujui { background: #ecfdf5; color: #047857; }
+.aju-tanda--ditolak { background: #fef2f2; color: #b91c1c; }
 .detail-toggle ion-icon { font-size: 16px; }
 .tahapan { display: flex; flex-direction: column; gap: 0; margin: 8px 0 0; padding: 0; list-style: none; }
 .tahapan li { position: relative; display: flex; gap: 10px; padding: 6px 0 6px 2px; }

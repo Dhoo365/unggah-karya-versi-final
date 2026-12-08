@@ -21,7 +21,6 @@
             </div>
             <div class="hero__foot">
               <span class="hero__access"><ion-icon :icon="shieldCheckmarkOutline" /> Hak Akses Verifikator Utama</span>
-              <a href="#quick" @click.prevent="keBuatLomba">Pusat Kontrol <ion-icon :icon="arrowForwardOutline" /></a>
             </div>
           </section>
 
@@ -48,31 +47,6 @@
                 <div><b>{{ s.value }}</b><span>{{ s.label }}</span></div>
               </div>
             </div>
-          </section>
-
-          <section class="create create--verif">
-            <div class="create__left">
-              <div class="create__ico"><ion-icon :icon="antreanVerifikasi ? alertCircleOutline : shieldHalfOutline" /></div>
-              <div>
-                <h3>Verifikasi Data</h3>
-                <ul class="verif-list">
-                  <li><span>Akun guru menunggu</span><b>{{ stat.guruMenunggu }}</b></li>
-                  <li><span>Berkas karya menunggu</span><b>{{ stat.karyaMenunggu }}</b></li>
-                  <li><span>Sekolah terdaftar</span><b>{{ stat.sekolah }}</b></li>
-                </ul>
-              </div>
-            </div>
-            <button class="create__btn" type="button" @click="buka(ADMIN_ROUTES.verifikasi, 'Halaman Verifikasi')">
-              {{ antreanVerifikasi ? `${antreanVerifikasi} Antre` : 'Buka' }}
-            </button>
-          </section>
-
-          <section id="quick" ref="quickRef" class="create">
-            <div class="create__left">
-              <div class="create__ico"><ion-icon :icon="addCircleOutline" /></div>
-              <div><h3>Buat Lomba Baru</h3><p>Tahapan &amp; tanggal, bidang, kuota, juknis, dan poster sekaligus</p></div>
-            </div>
-            <button class="create__btn" type="button" @click="buatLombaBaru">+ Buat</button>
           </section>
 
           <section class="stack12">
@@ -147,27 +121,8 @@
             </article>
 
             <p v-if="memuat && !lombas.length" class="empty">Memuat data lomba...</p>
-            <p v-else-if="!lombas.length" class="empty">Belum ada lomba. Tekan "+ Buat" untuk membuat lomba pertama.</p>
+            <p v-else-if="!lombas.length" class="empty">Belum ada lomba. Buka tab "Buat Lomba" untuk membuat lomba pertama.</p>
             <p v-else-if="!lombaTampil.length" class="empty">Tidak ada lomba yang cocok dengan pencarian / filter.</p>
-          </section>
-
-          <section class="card stack8">
-            <div class="between">
-              <div class="row gap8">
-                <div class="sq sq--blue"><ion-icon :icon="clipboardOutline" /></div>
-                <div><h2 class="lg">Kriteria &amp; Rubrik Skor</h2><p class="muted">Bobot penilaian per bidang lomba</p></div>
-              </div>
-              <button class="tune" type="button" aria-label="Ubah rubrik" @click="buka(ADMIN_ROUTES.kriteria, 'Halaman Kriteria & Rubrik')"><ion-icon :icon="optionsOutline" /></button>
-            </div>
-            <div class="stack8">
-              <p v-if="!kriteria.length" class="muted">Belum ada kriteria penilaian. Atur rubrik per bidang di menu Kriteria.</p>
-              <p v-else class="muted">Contoh: {{ kriteriaUntuk }}</p>
-              <div v-for="k in kriteria" :key="k.title" class="crit">
-                <div class="between"><b>{{ k.title }}</b><b :class="'c-' + k.tone">{{ k.pct }}%</b></div>
-                <div class="track track--thin"><div :class="'bg-' + k.tone" :style="{ width: k.pct + '%' }"></div></div>
-                <span>{{ k.desc }}</span>
-              </div>
-            </div>
           </section>
 
           <section class="card stack12">
@@ -200,13 +155,13 @@ import LihatGambar from '../../components/LihatGambar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, reactive, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, ribbon, arrowForwardOutline, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, checkmarkCircleOutline, addCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, clipboardOutline, optionsOutline, megaphoneOutline, cloudUploadOutline, shieldHalfOutline, alertCircleOutline, timeOutline, chevronDownOutline } from 'ionicons/icons';
+import { shieldCheckmarkOutline, notificationsOutline, ribbon, searchOutline, checkmarkOutline, trophyOutline, peopleOutline, hammerOutline, checkmarkCircleOutline, createOutline, trashOutline, documentTextOutline, chevronForwardOutline, megaphoneOutline, cloudUploadOutline, timeOutline, chevronDownOutline } from 'ionicons/icons';
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
   aturStatusLomba, hapusLomba, terbitkanPengumuman,
   ambilAkunAdmin, ambilStatistikAdmin, ambilDaftarLombaAdmin, ambilPengumumanAdmin,
-  ambilRingkasanKriteria, urlJuknis, urlDokumenLomba,
+  urlJuknis, urlDokumenLomba,
   JENJANG_LOMBA, type LombaAdmin, type StatusLomba, type AkunAdmin, type StatistikAdmin,
   type PengumumanAdmin,
 } from '../../services/adminService';
@@ -217,7 +172,6 @@ const { buka, bukaNotifikasi, bukaMenuAkun, pilihRadio, konfirmasi, jalankan, bu
 const ionRouter = useIonRouter();
 
 const query = ref('');
-const quickRef = ref<HTMLElement | null>(null);
 
 const jenjang = ['Semua Jenjang', ...JENJANG_LOMBA.map((j) => j.label)];
 const active = ref(jenjang[0]);
@@ -247,8 +201,6 @@ const stat = reactive<StatistikAdmin>({
 });
 const lombaDb = ref<LombaAdmin[]>([]);
 const pengumumanDb = ref<PengumumanAdmin[]>([]);
-const kriteriaDb = ref<{ judul: string; bobot: number; maks: number; deskripsi: string }[]>([]);
-const kriteriaUntuk = ref('');
 const memuat = ref(true);
 /** Poster yang sedang dilihat layar penuh. */
 const poster = ref({ src: '', judul: '' });
@@ -262,19 +214,16 @@ const tahunAjaran = computed(() => {
 async function muat() {
   memuat.value = true;
   try {
-    const [a, s, l, p, k] = await Promise.all([
+    const [a, s, l, p] = await Promise.all([
       ambilAkunAdmin(),
       ambilStatistikAdmin(),
       ambilDaftarLombaAdmin(),
       ambilPengumumanAdmin(),
-      ambilRingkasanKriteria(),
     ]);
     akun.value = a;
     Object.assign(stat, s);
     lombaDb.value = l;
     pengumumanDb.value = p;
-    kriteriaDb.value = k.kriteria;
-    kriteriaUntuk.value = k.untuk;
   } catch (e) {
     console.error(e);
     toast(e instanceof PesanError ? e.message : 'Gagal memuat data dashboard.', 'danger');
@@ -292,7 +241,6 @@ const stats = computed(() => [
   { value: stat.sertifikatValid, label: 'Sertifikat Valid', icon: checkmarkCircleOutline, tone: 'tone-green' },
 ]);
 
-const antreanVerifikasi = computed(() => stat.guruMenunggu + stat.karyaMenunggu);
 
 const fmtTgl = (iso: string) =>
   new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
@@ -347,19 +295,6 @@ const lombaTampil = computed(() => {
   );
 });
 
-/* ---------- Kriteria ---------- */
-
-const TONE_KRITERIA = ['pri', 'sec', 'tert'];
-const kriteria = computed(() => {
-  const total = kriteriaDb.value.reduce((n, k) => n + (k.bobot || 0), 0) || 1;
-  return kriteriaDb.value.slice(0, 3).map((k, i) => ({
-    title: k.judul,
-    pct: Math.round(((k.bobot || 0) / total) * 100),
-    tone: TONE_KRITERIA[i % 3],
-    desc: k.deskripsi || `Nilai maksimum ${k.maks || 100} poin`,
-  }));
-});
-
 /* ---------- Pengumuman ---------- */
 
 const pengumuman = computed(() =>
@@ -379,13 +314,6 @@ const pengumuman = computed(() =>
 
 /* ---------- Lomba ---------- */
 
-function keBuatLomba() {
-  quickRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-
-function buatLombaBaru() {
-  ionRouter.navigate(ADMIN_ROUTES.lombaBaru, 'forward');
-}
 
 function bukaForm(l: KartuLomba) {
   ionRouter.navigate(`/admin/lomba/${l.id}`, 'forward');

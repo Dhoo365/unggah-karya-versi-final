@@ -4,7 +4,9 @@
       <div class="page">
 
         <!-- Header -->
-        <AppTopbar judul="Validasi Sertifikat" :subjudul="'Portal Siswa • Kota Manado'" kembali @kembali="kembali()" />
+        <AppTopbar peran="siswa" judul="Ajukan Prestasi" subjudul="Portal Siswa • Kota Manado">
+          <template #akhir><AvatarAkun peran="siswa" /></template>
+        </AppTopbar>
 
         <main class="main">
 
@@ -339,8 +341,9 @@ import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
 import { kirimSertifikat, unggahUlangSkSertifikat, ambilSertifikatPrestasi } from '../../services/siswaService';
 import type { SertifikatPrestasi } from '../../services/siswaService';
 import SiswaTabbar from './SiswaTabbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 
-const { kembali, ganti, jalankan, info, pilihBerkas, bukaDokumen, hubungiOperator, toast } = useSiswaAksi();
+const { ganti, jalankan, info, pilihBerkas, bukaDokumen, hubungiOperator, toast } = useSiswaAksi();
 const tabAktif = ref<'unggah' | 'riwayat'>('unggah');
 const riwayatSection = ref<HTMLElement | null>(null);
 
@@ -361,7 +364,7 @@ function scrollKeRiwayat() {
 const daftarTingkat = [
   { value: 'kota', label: 'Tingkat Kota Manado', icon: checkmarkCircle },
   { value: 'kecamatan', label: 'Antar Kecamatan', icon: businessOutline },
-  { value: 'sekolah', label: 'Antar Sekolah Manado', icon: schoolOutline },
+  { value: 'sekolah', label: 'Antar Sekolah', icon: schoolOutline },
   { value: 'pekan', label: 'Pekan Prestasi Manado', icon: trophyOutline }
 ];
 

@@ -2,7 +2,7 @@
   <ion-footer class="ion-no-border app-tabbar-footer">
     <nav
       class="tabbar"
-      :class="{ 'tabbar--siap': siap }"
+      :class="{ 'tabbar--siap': siap, 'tabbar--padat': tabs.length >= 6 }"
       :style="gaya"
       :aria-label="label"
     >
@@ -239,6 +239,8 @@ function pindah(t: TabItem, i: number) {
   letter-spacing: 0.1px;
   transition: color 0.25s ease, font-weight 0.25s ease;
 }
+
+.tabbar--padat .tabbar__label { font-size: 10px; letter-spacing: 0; }
 
 .tabbar__item--aktif .tabbar__label {
   color: var(--tab-aksen);

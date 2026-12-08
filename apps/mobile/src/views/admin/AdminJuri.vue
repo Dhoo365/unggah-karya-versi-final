@@ -94,8 +94,9 @@
             <div class="card__foot">
               <span class="card__sk">{{ j.sk }}</span>
               <div class="card__foot-actions">
-                <button class="card__detail" type="button" @click="detailTugas(j)">Detail &amp; Tugas</button>
-                <button class="card__edit" type="button" aria-label="Ubah" @click="ubah(j)"><ion-icon :icon="createOutline" /></button>
+                <button class="card__detail" type="button" @click="bukaPermintaan(j)">
+                  <ion-icon :icon="paperPlaneOutline" /> Permintaan Menilai<template v-if="j.data.tugas.length"> ({{ j.data.tugas.length }})</template>
+                </button>
               </div>
             </div>
           </article>
@@ -108,6 +109,152 @@
     </ion-content>
 
     <AdminTabBar variant="icon" />
+
+    <!-- Panel permintaan menilai -->
+    <Teleport to="body">
+      <Transition name="pm-fade">
+        <div v-if="panel" class="pm-latar" @click="panelId = null"></div>
+      </Transition>
+      <Transition name="pm-naik">
+        <section v-if="panel" class="pm" role="dialog" aria-modal="true" :aria-label="'Permintaan menilai ' + panel.name">
+          <i class="pm__pegangan" aria-hidden="true"></i>
+          <div class="pm__kepala">
+            <span class="pm__avatar">{{ panel.initial }}</span>
+            <div class="pm__who">
+              <b>{{ panel.name }}</b>
+              <small>{{ panel.data.bidangKeahlian || panel.data.instansi || 'Dewan juri' }}</small>
+            </div>
+          </div>
+
+          <div class="pm__ringkas">
+            <div class="pm__angka pm__angka--ok"><b>{{ hitung(panel, 'diterima') }}</b><span>Bersedia</span></div>
+            <div class="pm__angka pm__angka--tunggu"><b>{{ hitung(panel, 'menunggu') }}</b><span>Menunggu</span></div>
+            <div class="pm__angka pm__angka--tolak"><b>{{ hitung(panel, 'ditolak') }}</b><span>Menolak</span></div>
+          </div>
+
+          <p class="pm__info">
+            Juri menerima notifikasi untuk setiap permintaan dan menyatakan <b>bersedia</b> atau <b>menolak</b> dari berandanya.
+            Hanya bidang yang disetujui yang bisa dinilai juri.
+          </p>
+
+          <div class="pm__daftar">
+            <p v-if="!panel.data.tugas.length" class="pm__kosong">Belum ada permintaan menilai untuk juri ini.</p>
+            <article v-for="t in urutTugas(panel)" :key="t.id" class="pm__item" :class="'pm__item--' + t.status">
+              <span class="pm__ikon"><ion-icon :icon="IKON_STATUS[t.status]" /></span>
+              <div class="pm__teks">
+                <b>{{ bidangDari(t.label) }}</b>
+                <small>{{ lombaDari(t.label) }}</small>
+                <span class="pm__status">{{ LABEL_PENUGASAN[t.status] }}</span>
+                <q v-if="t.status === 'ditolak' && t.alasan" class="pm__alasan">{{ t.alasan }}</q>
+              </div>
+              <div class="pm__aksi">
+                <button v-if="t.status === 'ditolak'" type="button" class="pm__btn" @click="kirimUlangTugas(panel, t)">Kirim ulang</button>
+                <button type="button" class="pm__btn pm__btn--hapus" @click="cabutSatu(panel, t)">
+                  {{ t.status === 'diterima' ? 'Cabut' : 'Batalkan' }}
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <div class="pm__kaki">
+            <button type="button" class="pm__tutup" @click="panelId = null">Tutup</button>
+            <button type="button" class="pm__kirim" @click="tambahTugas(panel)">
+              <ion-icon :icon="paperPlaneOutline" /> Kirim permintaan baru
+            </button>
+          </div>
+        </section>
+      </Transition>
+    </Teleport>
+
+    <!-- Panel ubah data / kategori juri -->
+    <Teleport to="body">
+      <Transition name="pm-fade">
+        <div v-if="edit" class="pm-latar" @click="tutupEdit"></div>
+      </Transition>
+      <Transition name="pm-naik">
+        <section v-if="edit" class="pm ej" role="dialog" aria-modal="true" :aria-label="edit.mode === 'data' ? 'Ubah data juri' : 'Ubah kategori juri'">
+          <i class="pm__pegangan" aria-hidden="true"></i>
+          <div class="pm__kepala">
+            <span class="pm__avatar">{{ edit.j.initial }}</span>
+            <div class="pm__who">
+              <b>{{ edit.mode === 'data' ? 'Ubah Data Juri' : 'Kategori Penilaian' }}</b>
+              <small>{{ edit.j.name }}</small>
+            </div>
+          </div>
+
+          <div class="ej__isi">
+            <template v-if="edit.mode === 'data'">
+              <label class="ej__field">
+                <span>Nama lengkap & gelar <i>*</i></span>
+                <div class="ej__input" :class="{ 'ej__input--galat': galatEdit }">
+                  <ion-icon :icon="personOutline" />
+                  <input v-model="edit.nama" type="text" placeholder="mis. Dr. Benny Pinontoan, M.Sn." @input="galatEdit = ''" />
+                </div>
+                <small v-if="galatEdit" class="ej__galat">{{ galatEdit }}</small>
+              </label>
+              <label class="ej__field">
+                <span>Peran dalam dewan juri</span>
+                <div class="ej__input">
+                  <ion-icon :icon="ribbonOutline" />
+                  <input v-model="edit.peran" type="text" placeholder="mis. Ketua Dewan Juri" />
+                </div>
+                <div class="ej__saran">
+                  <button v-for="s in SARAN_PERAN" :key="s" type="button" class="ej__saran-item" :class="{ 'ej__saran-item--on': edit.peran === s }" @click="edit.peran = s">{{ s }}</button>
+                </div>
+              </label>
+              <label class="ej__field">
+                <span>Instansi / asal</span>
+                <div class="ej__input">
+                  <ion-icon :icon="businessOutline" />
+                  <input v-model="edit.instansi" type="text" placeholder="mis. Universitas Negeri Manado" />
+                </div>
+              </label>
+              <label class="ej__field">
+                <span>Bidang keahlian</span>
+                <div class="ej__input">
+                  <ion-icon :icon="schoolOutline" />
+                  <input v-model="edit.bidang" type="text" placeholder="mis. Seni Rupa & Desain" />
+                </div>
+              </label>
+              <label class="ej__field">
+                <span>Nomor SK penugasan</span>
+                <div class="ej__input">
+                  <ion-icon :icon="documentTextOutline" />
+                  <input v-model="edit.sk" type="text" placeholder="mis. 800/DIKDA/SK/2026" />
+                </div>
+              </label>
+              <p class="ej__catatan">Email akun juri tidak dapat diubah dari sini.</p>
+            </template>
+
+            <template v-else>
+              <p class="ej__catatan ej__catatan--atas">Kategori dipakai untuk mengelompokkan juri dan memudahkan memilih juri saat membuat bidang lomba.</p>
+              <button
+                v-for="k in KATEGORI"
+                :key="k.key"
+                type="button"
+                class="ej__kat"
+                :class="{ 'ej__kat--on': edit.kategori === k.key }"
+                @click="edit.kategori = k.key"
+              >
+                <span class="ej__kat-ikon"><ion-icon :icon="k.icon" /></span>
+                <span class="ej__kat-teks">
+                  <b>{{ k.label }}</b>
+                  <small>{{ k.ket }}</small>
+                </span>
+                <span class="ej__kat-cek"><ion-icon v-if="edit.kategori === k.key" :icon="checkmarkOutline" /></span>
+              </button>
+            </template>
+          </div>
+
+          <div class="pm__kaki">
+            <button type="button" class="pm__tutup" @click="tutupEdit">Batal</button>
+            <button type="button" class="pm__kirim" :disabled="!adaPerubahan" @click="simpanEdit">
+              <ion-icon :icon="checkmarkOutline" /> Simpan
+            </button>
+          </div>
+        </section>
+      </Transition>
+    </Teleport>
   </ion-page>
 </template>
 
@@ -116,7 +263,7 @@ import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { computed, ref } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
-import { shieldCheckmarkOutline, notificationsOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, createOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline, hourglassOutline, closeCircleOutline, cloudUploadOutline } from 'ionicons/icons';
+import { shieldCheckmarkOutline, notificationsOutline, idCardOutline, hammerOutline, shieldOutline, checkmarkCircleOutline, personAddOutline, searchOutline, optionsOutline, checkmarkOutline, ellipsisVertical, timeOutline, fingerPrintOutline, ribbonOutline, documentTextOutline, removeCircleOutline, banOutline, hourglassOutline, closeCircleOutline, cloudUploadOutline, paperPlaneOutline, personOutline, businessOutline, schoolOutline, bodyOutline, musicalNotesOutline, colorPaletteOutline, flaskOutline, ellipsisHorizontalCircleOutline } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
@@ -128,7 +275,7 @@ import { PesanError } from '../../lib/supabase';
 import { statusDokumenResmi, unggahDokumenResmi, urlDokumenResmi } from '../../lib/dokumenResmi';
 
 const {
-  buka, bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info, toast, pilihBerkas,
+  buka, bukaNotifikasi, bukaMenuAkun, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, info, toast, pilihBerkas,
 } = useAdminAksi();
 
 const query = ref('');
@@ -177,12 +324,12 @@ async function unggahSk() {
   if (r) await muatStatusSk();
 }
 
-const KATEGORI: { key: KategoriJuri; label: string }[] = [
-  { key: 'tari', label: 'Seni Tari' },
-  { key: 'musik', label: 'Musik & Vokal' },
-  { key: 'kriya', label: 'Kriya & Vokasi' },
-  { key: 'kir', label: 'KIR' },
-  { key: 'lainnya', label: 'Lainnya' },
+const KATEGORI: { key: KategoriJuri; label: string; ket: string; icon: string }[] = [
+  { key: 'tari', label: 'Seni Tari', ket: 'Tari kreasi, tari tradisional, koreografi', icon: bodyOutline },
+  { key: 'musik', label: 'Musik & Vokal', ket: 'Menyanyi solo, paduan suara, instrumen', icon: musicalNotesOutline },
+  { key: 'kriya', label: 'Kriya & Vokasi', ket: 'Kriya, desain, poster, film, karya vokasi', icon: colorPaletteOutline },
+  { key: 'kir', label: 'KIR', ket: 'Karya ilmiah remaja & penelitian', icon: flaskOutline },
+  { key: 'lainnya', label: 'Lainnya', ket: 'Bidang di luar kategori di atas', icon: ellipsisHorizontalCircleOutline },
 ];
 const labelKategori = (k: KategoriJuri) => KATEGORI.find((x) => x.key === k)?.label ?? 'Lainnya';
 
@@ -291,19 +438,39 @@ async function kirimUlang(j: KartuJuri) {
   );
 }
 
-async function detailTugas(j: KartuJuri) {
-  const p = await pilihMenu(`Penugasan ${j.name}`, [
-    { text: 'Kirim permintaan menilai bidang lomba', value: 'tambah' },
-    ...(j.data.tugas.some((t) => t.status === 'ditolak') ? [{ text: 'Lihat alasan penolakan', value: 'alasan' }] : []),
-    ...(j.data.tugas.length ? [{ text: 'Batalkan permintaan / cabut penugasan', value: 'cabut', danger: true }] : []),
-  ]);
-  if (p === 'alasan') {
-    info(
-      'Alasan Penolakan',
-      j.data.tugas.filter((t) => t.status === 'ditolak').map((t) => `${t.label}: "${t.alasan || 'tanpa alasan'}"`).join(' • '),
-    );
-  } else if (p === 'tambah') tambahTugas(j);
-  else if (p === 'cabut') cabutTugas(j);
+/* ---------- Panel permintaan menilai ---------- */
+const panelId = ref<number | null>(null);
+const panel = computed(() => juri.value.find((j) => j.id === panelId.value) ?? null);
+type Tugas = KartuJuri['data']['tugas'][number];
+const IKON_STATUS = { diterima: checkmarkCircleOutline, menunggu: hourglassOutline, ditolak: closeCircleOutline } as const;
+const URUT_STATUS = { menunggu: 0, ditolak: 1, diterima: 2 } as const;
+
+function bukaPermintaan(j: KartuJuri) {
+  panelId.value = j.id;
+}
+const hitung = (j: KartuJuri, s: Tugas['status']) => j.data.tugas.filter((t) => t.status === s).length;
+const urutTugas = (j: KartuJuri) => [...j.data.tugas].sort((a, b) => URUT_STATUS[a.status] - URUT_STATUS[b.status]);
+/** Label tugas berbentuk "Nama Lomba — Nama Bidang". */
+const bidangDari = (label: string) => label.split(' — ').slice(1).join(' — ') || label;
+const lombaDari = (label: string) => (label.includes(' — ') ? label.split(' — ')[0] : '');
+
+async function kirimUlangTugas(j: KartuJuri, t: Tugas) {
+  const r = await jalankan('Mengirim ulang permintaan...', () => tugaskanJuri(j.id, t.idBidang), `Permintaan dikirim ulang ke ${j.name}.`);
+  if (r) await muat();
+}
+
+async function cabutSatu(j: KartuJuri, t: Tugas) {
+  const ok = await konfirmasi(
+    t.status === 'diterima' ? 'Cabut penugasan?' : 'Batalkan permintaan?',
+    t.status === 'diterima'
+      ? `${j.name} tidak lagi menilai ${bidangDari(t.label)}. Nilai yang sudah diberikan tetap tersimpan bila ada.`
+      : `Permintaan menilai ${bidangDari(t.label)} ke ${j.name} dibatalkan.`,
+    t.status === 'diterima' ? 'Cabut' : 'Batalkan',
+    true,
+  );
+  if (!ok) return;
+  const r = await jalankan('Memproses...', () => hapusPenugasan(t.id), t.status === 'diterima' ? 'Penugasan dicabut.' : 'Permintaan dibatalkan.');
+  if (r) await muat();
 }
 
 async function tambahTugas(j: KartuJuri) {
@@ -325,66 +492,63 @@ async function tambahTugas(j: KartuJuri) {
   if (r) await muat();
 }
 
-async function cabutTugas(j: KartuJuri) {
-  const id = await pilihRadio(
-    'Cabut Penugasan',
-    j.data.tugas.map((t) => ({ label: `${t.label} (${LABEL_PENUGASAN[t.status]})`, value: String(t.id) })),
-    'Cabut',
-  );
-  if (!id) return;
-  const r = await jalankan('Mencabut penugasan...', () => hapusPenugasan(Number(id)), 'Penugasan dicabut.');
-  if (r) await muat();
-}
+/* ---------- Panel ubah data / kategori ---------- */
+const SARAN_PERAN = ['Ketua Dewan Juri', 'Anggota Dewan Juri', 'Juri Tamu'];
+type FormEdit = { mode: 'data' | 'kategori'; j: KartuJuri; nama: string; peran: string; instansi: string; bidang: string; sk: string; kategori: KategoriJuri };
+const edit = ref<FormEdit | null>(null);
+const galatEdit = ref('');
 
-async function ubah(j: KartuJuri) {
-  const d = await formAlert(
-    'Ubah Data Juri',
-    [
-      { name: 'nama', type: 'text', placeholder: 'Nama lengkap & gelar', value: j.data.nama },
-      { name: 'peran', type: 'text', placeholder: 'Peran, mis. Ketua Dewan Juri', value: j.data.peran },
-      { name: 'instansi', type: 'text', placeholder: 'Instansi / asal', value: j.data.instansi },
-      { name: 'bidang', type: 'text', placeholder: 'Bidang keahlian', value: j.data.bidangKeahlian },
-      { name: 'sk', type: 'text', placeholder: 'Nomor SK penugasan', value: j.data.nomorSk },
-    ],
-    'Simpan',
-    (v) => ((v.nama ?? '').trim().length < 3 ? 'Nama juri wajib diisi.' : ''),
-  );
-  if (!d) return;
-  const data = {
-    nama: d.nama.trim(),
-    peran: (d.peran ?? '').trim(),
-    instansi: (d.instansi ?? '').trim(),
-    bidang: (d.bidang ?? '').trim(),
-    nomorSk: (d.sk ?? '').trim(),
+function ubah(j: KartuJuri, mode: FormEdit['mode'] = 'data') {
+  galatEdit.value = '';
+  edit.value = {
+    mode, j,
+    nama: j.data.nama, peran: j.data.peran ?? '', instansi: j.data.instansi ?? '',
+    bidang: j.data.bidangKeahlian ?? '', sk: j.data.nomorSk ?? '', kategori: j.kategori,
   };
-  const r = await jalankan('Menyimpan...', () => ubahJuri(j.data, data), 'Data juri diperbarui.');
-  if (r) await muat();
 }
+const ubahKategori = (j: KartuJuri) => ubah(j, 'kategori');
+const tutupEdit = () => { edit.value = null; };
 
-async function ubahKategori(j: KartuJuri) {
-  const k = await pilihRadio(
-    'Kategori Penilaian',
-    [...KATEGORI].sort((a, b) => (a.key === j.kategori ? -1 : b.key === j.kategori ? 1 : 0)).map((x) => ({ label: x.label, value: x.key })),
-    'Simpan',
-  );
-  if (!k || k === j.kategori) return;
-  const r = await jalankan('Menyimpan...', () => ubahJuri(j.data, { kategori: k as KategoriJuri }), 'Kategori juri diperbarui.');
-  if (r) await muat();
+const adaPerubahan = computed(() => {
+  const e = edit.value;
+  if (!e) return false;
+  const d = e.j.data;
+  if (e.mode === 'kategori') return e.kategori !== e.j.kategori;
+  return e.nama.trim() !== d.nama || e.peran.trim() !== (d.peran ?? '') || e.instansi.trim() !== (d.instansi ?? '')
+    || e.bidang.trim() !== (d.bidangKeahlian ?? '') || e.sk.trim() !== (d.nomorSk ?? '');
+});
+
+async function simpanEdit() {
+  const e = edit.value;
+  if (!e) return;
+  if (e.mode === 'data' && e.nama.trim().length < 3) {
+    galatEdit.value = 'Nama juri wajib diisi (min. 3 huruf).';
+    return;
+  }
+  const data = e.mode === 'kategori'
+    ? { kategori: e.kategori }
+    : { nama: e.nama.trim(), peran: e.peran.trim(), instansi: e.instansi.trim(), bidang: e.bidang.trim(), nomorSk: e.sk.trim() };
+  const r = await jalankan('Menyimpan...', () => ubahJuri(e.j.data, data),
+    e.mode === 'kategori' ? `Kategori ${e.j.name} menjadi ${labelKategori(e.kategori)}.` : 'Data juri diperbarui.');
+  if (!r) return;
+  edit.value = null;
+  await muat();
 }
 
 async function menuJuri(j: KartuJuri) {
   const aktif = j.data.status === 'aktif';
   const p = await pilihMenu(j.name, [
-    { text: 'Detail & Penugasan', value: 'tugas' },
+    { text: 'Permintaan menilai bidang lomba', value: 'tugas' },
     { text: 'Ubah Data', value: 'ubah' },
     { text: 'Ubah Kategori', value: 'kategori' },
     { text: 'Status Pakta Integritas', value: 'pakta' },
-    ...(aktif ? [{ text: j.data.paktaDisetujui ? 'Kirim Tautan Atur Sandi' : 'Kirim Ulang Undangan', value: 'kirim' }] : []),
+    // Juri yang sudah aktif mengubah sandinya sendiri (Profil / Lupa Sandi); undangan hanya untuk yang belum aktivasi.
+    ...(aktif && !j.data.paktaDisetujui ? [{ text: 'Kirim Ulang Undangan', value: 'kirim' }] : []),
     aktif
       ? { text: 'Nonaktifkan Juri', value: 'nonaktif', danger: true }
       : { text: 'Aktifkan Kembali', value: 'aktifkan' },
   ]);
-  if (p === 'tugas') detailTugas(j);
+  if (p === 'tugas') bukaPermintaan(j);
   else if (p === 'ubah') ubah(j);
   else if (p === 'kategori') ubahKategori(j);
   else if (p === 'kirim') kirimUlang(j);
@@ -944,18 +1108,15 @@ async function menuJuri(j: KartuJuri) {
 }
 
 .card__detail {
-  padding: 10px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
   border-radius: 10px;
   background: #e6e8ea !important;
   font-size: 12px;
   font-weight: 700;
   color: #191c1e;
-}
-
-.card__edit {
-  display: flex;
-  font-size: 18px;
-  color: #434652;
 }
 
 /* ---------- Tambahan ---------- */
@@ -978,7 +1139,6 @@ async function menuJuri(j: KartuJuri) {
 }
 
 .card__menu:active,
-.card__edit:active,
 .card__detail:active {
   transform: scale(0.95);
 }
@@ -987,4 +1147,82 @@ async function menuJuri(j: KartuJuri) {
 /* === Perbaikan ukuran tombol (otomatis) === */
 .card__detail { flex: none; white-space: nowrap; }
 .chip--red { border-color: #f1b4b4; background: #fdecec; color: #b42318; }
+
+/* Panel permintaan menilai */
+.pm-latar { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 23, 42, 0.45); }
+.pm {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001; display: flex; flex-direction: column; gap: 12px;
+  max-height: 88vh; margin: 0 auto; max-width: 560px; padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  border-radius: 22px 22px 0 0; background: #f7f9fb; box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.2);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #191c1e;
+}
+.pm__pegangan { align-self: center; width: 40px; height: 4px; border-radius: 4px; background: #cbd2dc; }
+.pm__kepala { display: flex; align-items: center; gap: 12px; }
+.pm__avatar { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: #e8eefc; font-size: 15px; font-weight: 800; color: #003178; }
+.pm__who { display: flex; flex-direction: column; min-width: 0; }
+.pm__who b { font-size: 16px; }
+.pm__who small { font-size: 12px; color: #64748b; }
+.pm__ringkas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pm__angka { display: flex; flex-direction: column; align-items: center; padding: 10px 6px; border-radius: 14px; background: #fff; border: 1px solid #e3e7ee; }
+.pm__angka b { font-size: 20px; line-height: 1.1; }
+.pm__angka span { font-size: 11px; font-weight: 700; color: #64748b; }
+.pm__angka--ok b { color: #047857; }
+.pm__angka--tunggu b { color: #b45309; }
+.pm__angka--tolak b { color: #b91c1c; }
+.pm__info { margin: 0; padding: 10px 12px; border-radius: 12px; background: #eef3ff; font-size: 12px; line-height: 1.5; color: #334155; }
+.pm__daftar { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+.pm__kosong { margin: 0; padding: 16px; border: 1px dashed #cbd2dc; border-radius: 14px; font-size: 13px; color: #64748b; text-align: center; }
+.pm__item { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid #e3e7ee; border-left-width: 4px; border-radius: 14px; background: #fff; }
+.pm__item--diterima { border-left-color: #10b981; }
+.pm__item--menunggu { border-left-color: #f59e0b; }
+.pm__item--ditolak { border-left-color: #ef4444; }
+.pm__ikon { flex: none; font-size: 20px; }
+.pm__item--diterima .pm__ikon { color: #10b981; }
+.pm__item--menunggu .pm__ikon { color: #f59e0b; }
+.pm__item--ditolak .pm__ikon { color: #ef4444; }
+.pm__teks { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.pm__teks b { font-size: 13.5px; }
+.pm__teks small { font-size: 11.5px; color: #64748b; }
+.pm__status { margin-top: 2px; font-size: 11px; font-weight: 800; }
+.pm__item--diterima .pm__status { color: #047857; }
+.pm__item--menunggu .pm__status { color: #b45309; }
+.pm__item--ditolak .pm__status { color: #b91c1c; }
+.pm__alasan { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: #fef2f2; font-size: 11.5px; font-style: italic; color: #7f1d1d; }
+.pm__aksi { display: flex; flex: none; flex-direction: column; gap: 6px; }
+.pm__btn { padding: 6px 10px; border: 1px solid #0d47a1 !important; border-radius: 8px; background: #fff !important; font: inherit; font-size: 11.5px; font-weight: 700; color: #0d47a1 !important; cursor: pointer; }
+.pm__btn--hapus { border-color: #fca5a5 !important; color: #b91c1c !important; }
+.pm__kaki { display: flex; gap: 8px; }
+.pm__tutup, .pm__kirim { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border-radius: 12px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.pm__tutup { flex: 1; border: 1px solid #cbd2dc !important; background: #fff !important; color: #334155 !important; }
+.pm__kirim { flex: 2; border: 0; background: #0d47a1 !important; color: #fff !important; }
+/* Panel ubah data / kategori */
+.ej__isi { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 2px; }
+.ej__field { display: flex; flex-direction: column; gap: 6px; }
+.ej__field > span { font-size: 12px; font-weight: 700; color: #334155; }
+.ej__field > span i { font-style: normal; color: #dc2626; }
+.ej__input { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #d5dbe5; border-radius: 12px; background: #fff; }
+.ej__input:focus-within { border-color: #0d47a1; box-shadow: 0 0 0 3px rgba(13, 71, 161, 0.12); }
+.ej__input--galat { border-color: #dc2626; }
+.ej__input ion-icon { flex: none; font-size: 17px; color: #64748b; }
+.ej__input input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: #0f172a; }
+.ej__galat { font-size: 11.5px; font-weight: 600; color: #dc2626; }
+.ej__saran { display: flex; flex-wrap: wrap; gap: 6px; }
+.ej__saran-item { padding: 5px 10px; border: 1px solid #d5dbe5 !important; border-radius: 999px; background: #fff !important; font: inherit; font-size: 11.5px; font-weight: 600; color: #475569 !important; cursor: pointer; }
+.ej__saran-item--on { border-color: #0d47a1 !important; background: #e8eefc !important; color: #0d47a1 !important; }
+.ej__catatan { margin: 0; font-size: 11.5px; color: #64748b; }
+.ej__catatan--atas { padding: 10px 12px; border-radius: 12px; background: #eef3ff; color: #334155; line-height: 1.5; }
+.ej__kat { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1.5px solid #e3e7ee !important; border-radius: 14px; background: #fff !important; font: inherit; text-align: left; color: #191c1e !important; cursor: pointer; }
+.ej__kat--on { border-color: #0d47a1 !important; background: #f3f7ff !important; }
+.ej__kat-ikon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #eef2f7; font-size: 20px; color: #475569; }
+.ej__kat--on .ej__kat-ikon { background: #0d47a1; color: #fff; }
+.ej__kat-teks { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.ej__kat-teks b { font-size: 14px; }
+.ej__kat-teks small { font-size: 11.5px; color: #64748b; }
+.ej__kat-cek { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border: 1.5px solid #cbd2dc; border-radius: 50%; font-size: 15px; color: #fff; }
+.ej__kat--on .ej__kat-cek { border-color: #0d47a1; background: #0d47a1; }
+.pm__kirim:disabled { opacity: 0.45; cursor: not-allowed; }
+.pm-fade-enter-active, .pm-fade-leave-active { transition: opacity 0.2s ease; }
+.pm-fade-enter-from, .pm-fade-leave-to { opacity: 0; }
+.pm-naik-enter-active, .pm-naik-leave-active { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.pm-naik-enter-from, .pm-naik-leave-to { transform: translateY(100%); }
 </style>

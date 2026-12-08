@@ -2,7 +2,9 @@
   <ion-page>
     <ion-content :fullscreen="true" class="verif-content">
       <div class="verif">
-        <AppTopbar judul="Verifikasi Data" subjudul="Akun guru, karya &amp; sekolah" kembali @kembali="kembali()" />
+        <AppTopbar peran="admin" judul="Verifikasi Data" subjudul="Akun guru, karya &amp; sekolah">
+          <template #akhir><AvatarAkun peran="admin" /></template>
+        </AppTopbar>
 
         <nav class="tabs" role="tablist">
           <button
@@ -62,6 +64,44 @@
           </template>
 
           <!-- ===== Berkas karya ===== -->
+          <!-- ===== Pengajuan perubahan data karya ===== -->
+          <template v-else-if="tab === 'edit'">
+            <p class="hint">
+              <ion-icon :icon="informationCircleOutline" />
+              Siswa mengajukan koreksi data karya yang sudah dikirim. Setujui untuk langsung memperbarui data karya, atau tolak dengan alasan.
+            </p>
+            <p v-if="memuat && !pengajuan.length" class="empty">Memuat pengajuan...</p>
+            <p v-else-if="!pengajuan.length" class="empty">Tidak ada pengajuan perubahan data karya.</p>
+
+            <article v-for="p in pengajuan" :key="p.id" class="card">
+              <div class="card__top">
+                <div class="avatar">{{ inisial(p.nama) }}</div>
+                <div class="card__who">
+                  <h2>{{ p.nama }}</h2>
+                  <p>{{ p.sekolah }}<template v-if="p.nisn"> • NISN {{ p.nisn }}</template></p>
+                </div>
+                <span class="pill pill--amber">Menunggu</span>
+              </div>
+              <dl class="info">
+                <div><dt>Karya</dt><dd>{{ p.judulKarya }}</dd></div>
+                <div><dt>Lomba</dt><dd>{{ [p.lomba, p.bidang].filter(Boolean).join(' • ') || '-' }}</dd></div>
+                <div><dt>Diajukan</dt><dd>{{ fmtWaktu(p.dibuat) }}</dd></div>
+              </dl>
+              <ul class="ubah">
+                <li v-for="u in daftarUbah(p)" :key="u.kunci">
+                  <span class="ubah__label">{{ u.label }}</span>
+                  <span class="ubah__lama"><small>Sebelum</small>{{ u.lama || '(kosong)' }}</span>
+                  <span class="ubah__baru"><small>Menjadi</small>{{ u.baru || '(kosong)' }}</span>
+                </li>
+              </ul>
+              <p class="note"><b>Alasan siswa:</b> {{ p.alasan }}</p>
+              <div class="acts">
+                <button type="button" class="act act--ok" @click="putuskanEdit(p, true)"><ion-icon :icon="checkmarkOutline" /> Setujui</button>
+                <button type="button" class="act act--bad" @click="putuskanEdit(p, false)"><ion-icon :icon="closeOutline" /> Tolak</button>
+              </div>
+            </article>
+          </template>
+
           <template v-else-if="tab === 'karya'">
             <p class="hint">
               <ion-icon :icon="informationCircleOutline" />
@@ -184,6 +224,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import AppTopbar from '../../components/AppTopbar.vue';
+import AvatarAkun from '../../components/AvatarAkun.vue';
 import {
   refreshOutline, personOutline, layersOutline, schoolOutline, informationCircleOutline,
   documentTextOutline, checkmarkOutline, createOutline, closeOutline, videocamOutline, searchOutline,
@@ -194,18 +235,19 @@ import { useAdminAksi } from '../../composables/useAdminAksi';
 import {
   ambilGuruMenunggu, verifikasiAkunGuru, ambilKaryaMenunggu, validasiKarya, ambilUrlBerkasAdmin,
   ambilSekolahAdmin, simpanSekolah, hapusSekolah, simpanEmailSekolah, ambilStatusEmail, kirimEmailSekarang,
-  ulangiEmailGagal, ujiEmailSekolah, POLA_EMAIL, type StatusEmail,
+  ulangiEmailGagal, ujiEmailSekolah, POLA_EMAIL, ambilPengajuanEdit, putuskanEditKarya, type StatusEmail, type PengajuanEditAdmin,
   type GuruMenunggu, type KaryaMenunggu, type SekolahAdmin, type KeputusanGuru, type KeputusanKarya,
 } from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
 
 const route = useRoute();
-const { kembali, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast, info } = useAdminAksi();
+const { formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast, info } = useAdminAksi();
 
-type Tab = 'guru' | 'karya' | 'sekolah';
+type Tab = 'guru' | 'karya' | 'edit' | 'sekolah';
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'guru', label: 'Akun Guru', icon: personOutline },
   { key: 'karya', label: 'Berkas Karya', icon: layersOutline },
+  { key: 'edit', label: 'Edit Karya', icon: createOutline },
   { key: 'sekolah', label: 'Sekolah', icon: schoolOutline },
 ];
 const JENJANG = ['SMA', 'SMK', 'SLB'];
@@ -214,6 +256,7 @@ const tab = ref<Tab>('guru');
 const memuat = ref(false);
 const guru = ref<GuruMenunggu[]>([]);
 const karya = ref<KaryaMenunggu[]>([]);
+const pengajuan = ref<PengajuanEditAdmin[]>([]);
 const sekolah = ref<SekolahAdmin[]>([]);
 const cari = ref('');
 const filterJenjang = ref('Semua');
@@ -223,6 +266,7 @@ const jumlahBerEmail = computed(() => sekolah.value.filter((s) => s.email).lengt
 const jumlah = computed<Record<Tab, number>>(() => ({
   guru: guru.value.length,
   karya: karya.value.length,
+  edit: pengajuan.value.length,
   sekolah: sekolah.value.length,
 }));
 
@@ -237,9 +281,12 @@ async function muat() {
   if (memuat.value) return;
   memuat.value = true;
   try {
-    const [g, k, s, e] = await Promise.all([ambilGuruMenunggu(), ambilKaryaMenunggu(), ambilSekolahAdmin(), ambilStatusEmail()]);
+    const [g, k, s, e, pe] = await Promise.all([
+      ambilGuruMenunggu(), ambilKaryaMenunggu(), ambilSekolahAdmin(), ambilStatusEmail(), ambilPengajuanEdit(),
+    ]);
     guru.value = g;
     karya.value = k;
+    pengajuan.value = pe;
     sekolah.value = s;
     statusEmail.value = e;
   } catch (e) {
@@ -344,6 +391,40 @@ async function putuskanKarya(k: KaryaMenunggu, keputusan: KeputusanKarya) {
   const sukses = { valid: 'Berkas karya dinyatakan valid.', revisi: 'Permintaan revisi dikirim.', ditolak: 'Karya ditolak.' }[keputusan];
   const r = await jalankan('Menyimpan hasil validasi...', () => validasiKarya(k.id, keputusan, catatan, hari), sukses);
   if (r) karya.value = karya.value.filter((x) => x.id !== k.id);
+}
+
+/* ---------- Pengajuan perubahan data karya ---------- */
+
+const LABEL_KOLOM: Record<string, string> = {
+  judul: 'Judul karya', deskripsi: 'Deskripsi', tautan_video: 'Tautan', nama_tim: 'Nama tim', anggota_tim: 'Anggota tim', nama_guru: 'Guru pembimbing',
+};
+const teksNilai = (v: unknown) => (Array.isArray(v) ? v.join(', ') : String(v ?? ''));
+const daftarUbah = (p: PengajuanEditAdmin) =>
+  Object.keys(p.dataBaru)
+    .filter((k) => LABEL_KOLOM[k])
+    .map((k) => ({ kunci: k, label: LABEL_KOLOM[k], lama: teksNilai(p.dataLama[k]), baru: teksNilai(p.dataBaru[k]) }));
+
+async function putuskanEdit(p: PengajuanEditAdmin, setuju: boolean) {
+  let catatan = '';
+  if (setuju) {
+    const ok = await konfirmasi('Setujui perubahan?', `Data karya "${p.judulKarya}" milik ${p.nama} akan langsung diperbarui.`, 'Setujui');
+    if (!ok) return;
+  } else {
+    const d = await formAlert(
+      'Tolak Pengajuan',
+      [{ name: 'catatan', type: 'textarea', placeholder: 'Alasan penolakan (dikirim ke siswa)' }],
+      'Tolak',
+      (v) => ((v.catatan ?? '').trim().length < 3 ? 'Tuliskan alasan penolakan.' : ''),
+    );
+    if (!d) return;
+    catatan = d.catatan.trim();
+  }
+  const r = await jalankan(
+    'Menyimpan keputusan...',
+    () => putuskanEditKarya(p.id, setuju, catatan),
+    setuju ? 'Perubahan disetujui; data karya diperbarui.' : 'Pengajuan ditolak.',
+  );
+  if (r) pengajuan.value = pengajuan.value.filter((x) => x.id !== p.id);
 }
 
 /* ---------- Sekolah ---------- */
@@ -530,13 +611,26 @@ function lihatRiwayatEmail() {
   z-index: 4;
   display: flex;
   gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 10px 16px;
   background: #f7f9fb;
   border-bottom: 1px solid #e2e8f0;
 }
 
+.tabs::-webkit-scrollbar { display: none; }
+
+/* Daftar perubahan yang diajukan */
+.ubah { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.ubah li { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid #e3e7ee; border-radius: 12px; background: #f8fafc; }
+.ubah__label { font-size: 11px; font-weight: 800; letter-spacing: 0.3px; text-transform: uppercase; color: #003178; }
+.ubah__lama, .ubah__baru { display: flex; flex-direction: column; font-size: 13px; line-height: 1.45; word-break: break-word; white-space: pre-line; }
+.ubah__lama { color: #94a3b8; text-decoration: line-through; }
+.ubah__baru { font-weight: 600; color: #0f172a; }
+.ubah small { font-size: 10px; font-weight: 700; text-decoration: none; text-transform: uppercase; color: #64748b; }
+
 .tabs__item {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: 0;
   display: flex;
   align-items: center;

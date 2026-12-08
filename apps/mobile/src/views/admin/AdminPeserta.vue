@@ -14,7 +14,7 @@
             <div class="hero__top">
               <div>
                 <div class="hero__tag">
-                  Sistem Kurasi Talenta Kota Manado
+                  Validasi Prestasi Siswa Kota Manado
                 </div>
 
                 <span class="hero__year">
@@ -65,69 +65,16 @@
           <section class="content-tabs">
             <button
               type="button"
-              :class="{ active: activeTab === 'validasi' }"
-              @click="activeTab = 'validasi'"
+              class="active"
             >
               <ion-icon :icon="checkmarkCircleOutline" />
               Validasi Prestasi
               <span>{{ menunggu }}</span>
             </button>
-            <button
-              type="button"
-              :class="{ active: activeTab === 'kurasi' }"
-              @click="activeTab = 'kurasi'"
-            >
-              <ion-icon :icon="ribbonOutline" />
-              Kurasi Talenta
-            </button>
             <button type="button" class="small-tab" aria-label="Urutkan" @click="urutkan">
               <ion-icon :icon="optionsOutline" />
             </button>
           </section>
-
-          <template v-if="activeTab === 'validasi'">
-            <section class="top-talenta">
-              <div class="talenta-head">
-                <div>
-                  <span class="medal">
-                    <ion-icon :icon="trophyOutline" />
-                  </span>
-
-                  <div>
-                    <strong>
-                      Top 10 Talenta Seni & Sains Kota Manado
-                    </strong>
-
-                    <small>
-                      Berdasarkan nilai lomba &amp; sertifikat valid
-                    </small>
-                  </div>
-                </div>
-
-                <span class="national">
-                  Seleksi<br />
-                  Nasional
-                </span>
-              </div>
-
-
-              <div v-if="topTalenta" class="talenta-item" role="button" tabindex="0" @click="buka(ADMIN_ROUTES.talenta, 'Halaman Kurasi Talenta')">
-                <div class="rank">
-                  #1
-                </div>
-                <div class="talenta-person">
-                  <strong>{{ topTalenta.nama }}</strong>
-                  <span>
-                    {{ topTalenta.sekolah }}<template v-if="topTalenta.bidang || topTalenta.lomba"> • {{ topTalenta.bidang || topTalenta.lomba }}</template>
-                  </span>
-                </div>
-                <div class="score">
-                  <strong>{{ topTalenta.skor ?? topTalenta.sertifikatValid }}</strong>
-                  <small>{{ topTalenta.skor !== null ? '/100' : 'sertifikat' }}</small>
-                </div>
-              </div>
-              <p v-else class="filter-info">Belum ada nilai lomba atau sertifikat valid untuk kurasi talenta.</p>
-            </section>
 
             <section class="queue-section">
               <div class="section-head">
@@ -359,30 +306,6 @@
               <ion-icon :icon="checkmarkCircleOutline" />
               Validasi Massal
             </button>
-          </template>
-
-          <template v-else>
-            <section class="kurasi-empty">
-              <div class="kurasi-icon">
-                <ion-icon :icon="ribbonOutline" />
-              </div>
-
-              <h2>
-                Kurasi Talenta Daerah
-              </h2>
-
-              <p>
-                Kelola dan pilih peserta berprestasi
-                untuk masuk dalam daftar talenta
-                unggulan Kota Manado.
-              </p>
-
-              <button type="button" @click="buka(ADMIN_ROUTES.talenta, 'Halaman Kurasi Talenta')">
-                Mulai Kurasi Talenta
-                <ion-icon :icon="arrowForwardOutline" />
-              </button>
-            </section>
-          </template>
         </main>
       </div>
     </ion-content>
@@ -404,14 +327,14 @@ import {
   onIonViewWillEnter
 } from '@ionic/vue';
 
-import { shieldCheckmarkOutline, notificationsOutline, searchOutline, optionsOutline, checkmarkCircleOutline, ribbonOutline, trophyOutline, documentTextOutline, closeCircleOutline, downloadOutline, serverOutline, arrowForwardOutline, fileTrayFullOutline
+import { shieldCheckmarkOutline, notificationsOutline, searchOutline, optionsOutline, checkmarkCircleOutline, documentTextOutline, closeCircleOutline, downloadOutline, serverOutline, fileTrayFullOutline
 } from 'ionicons/icons';
 
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
-  validasiPrestasi, tolakPrestasi, validasiMassal, ambilSertifikatAdmin, ambilTalenta, ambilUrlBerkasAdmin,
-  type SertifikatAdmin, type Talenta,
+  validasiPrestasi, tolakPrestasi, validasiMassal, ambilSertifikatAdmin, ambilUrlBerkasAdmin,
+  type SertifikatAdmin,
 } from '../../services/adminService';
 import { namaBerkas, PesanError } from '../../lib/supabase';
 
@@ -420,7 +343,6 @@ const {
 } = useAdminAksi();
 
 const query = ref('');
-const activeTab = ref<'validasi' | 'kurasi'>('validasi');
 const filterSekolah = ref('');
 const urutan = ref<'terbaru' | 'nama'>('terbaru');
 const tampilSemua = ref(false);
@@ -439,7 +361,6 @@ const validList = ref<Tervalidasi[]>([]);
 const menunggu = ref(0);
 const tervalidasi = ref(0);
 const sertifikat = ref(0);
-const topTalenta = ref<Talenta | null>(null);
 const memuat = ref(true);
 
 const AVATAR = ['avatar-purple', 'avatar-blue'];
@@ -467,7 +388,7 @@ const keteranganJudul = (s: SertifikatAdmin) =>
 async function muat() {
   memuat.value = true;
   try {
-    const [d, t] = await Promise.all([ambilSertifikatAdmin(), ambilTalenta().catch(() => [] as Talenta[])]);
+    const d = await ambilSertifikatAdmin();
     pesertaList.value = d.menunggu.map((s, i) => ({
       id: s.id,
       initial: inisial(s.nama),
@@ -489,7 +410,6 @@ async function muat() {
     menunggu.value = d.menunggu.length;
     tervalidasi.value = d.jumlahValid;
     sertifikat.value = d.jumlahSertifikatPemenang;
-    topTalenta.value = t[0] ?? null;
   } catch (e) {
     console.error(e);
     toast(e instanceof PesanError ? e.message : 'Gagal memuat data peserta.', 'danger');

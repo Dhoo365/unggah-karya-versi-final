@@ -276,27 +276,29 @@
                   Belum ada akun juri aktif.
                   <button type="button" class="link-btn" @click="buka(ADMIN_ROUTES.juriBaru, 'Tambah juri baru')">Tambah juri baru</button>
                 </p>
-                <div v-else class="chips">
-                  <button
-                    v-for="j in juriAktif"
-                    :key="j.id"
-                    type="button"
-                    class="chip chip--sm"
-                    :class="{ 'chip--on': b.juri.includes(j.id) }"
-                    :title="j.bidangKeahlian || j.instansi"
-                    :disabled="kunciSelesai"
-                    @click="toggle(b.juri, j.id)"
-                  >
-                    <ion-icon v-if="b.juri.includes(j.id)" :icon="checkmarkOutline" /> {{ j.nama }}
+                <template v-else>
+                  <div v-for="j in juriTerpilih(b)" :key="j.id" class="juri-baris">
+                    <span class="juri-baris__av">{{ inisialJuri(j.nama) }}</span>
+                    <div class="juri-baris__teks">
+                      <b>{{ j.nama }}</b>
+                      <small>{{ j.bidangKeahlian || j.instansi || 'Dewan juri' }}</small>
+                    </div>
                     <i v-if="statusJuri(b, j.id)" class="juri-status" :class="'juri-status--' + statusJuri(b, j.id)">
                       {{ LABEL_PENUGASAN[statusJuri(b, j.id)!] }}
                     </i>
+                    <i v-else class="juri-status juri-status--baru">Baru</i>
+                    <button type="button" class="ikon ikon--hapus ikon--kecil" :aria-label="`Hapus juri ${j.nama}`" :disabled="kunciSelesai" @click="toggle(b.juri, j.id)">
+                      <ion-icon :icon="closeOutline" />
+                    </button>
+                  </div>
+                  <button type="button" class="btn btn--soft btn--sm" :disabled="kunciSelesai || b.juri.length >= juriAktif.length" @click="pilihJuri(b)">
+                    <ion-icon :icon="personAddOutline" /> {{ b.juri.length ? 'Tambah juri lain' : 'Pilih juri' }}
                   </button>
-                </div>
-                <small class="juri-bidang__ket">
-                  {{ b.juri.length ? `${b.juri.length} juri dipilih.` : 'Pilih satu juri atau lebih.' }}
-                  Permintaan menilai dikirim ke juri saat lomba disimpan.
-                </small>
+                  <small class="juri-bidang__ket">
+                    {{ b.juri.length ? `${b.juri.length} juri dipilih.` : 'Belum ada juri.' }}
+                    Permintaan menilai dikirim ke juri saat lomba disimpan.
+                  </small>
+                </template>
               </div>
             </article>
 
@@ -392,7 +394,7 @@ import {
   lockClosedOutline, informationCircleOutline, checkmarkOutline, imageOutline, cloudUploadOutline, flashOutline,
   alertCircleOutline, trashOutline, peopleOutline, personOutline, hammerOutline, addCircleOutline, documentTextOutline,
   saveOutline, megaphoneOutline, trophyOutline, checkmarkCircle, ellipseOutline,
-  ribbonOutline, clipboardOutline, closeOutline,
+  ribbonOutline, clipboardOutline, closeOutline, personAddOutline,
 } from 'ionicons/icons';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
@@ -407,7 +409,7 @@ import {
   TAHAPAN, JADWAL_KOSONG, daftarTahap, cekUrutanJadwal, hariIniWita, type JadwalLomba, type KodeTahap, type KeadaanTahap,
 } from '../../lib/tahapanLomba';
 
-const { kembali, jalankan, konfirmasi, pilihBerkas, toast, buka } = useAdminAksi();
+const { kembali, jalankan, konfirmasi, pilihBerkas, pilihCentang, toast, buka } = useAdminAksi();
 const route = useRoute();
 const ionRouter = useIonRouter();
 
@@ -657,6 +659,21 @@ async function hapusBidang(i: number) {
 }
 
 const juriAktif = computed(() => juriDb.value.filter((j) => j.status === 'aktif'));
+const juriTerpilih = (b: BidangForm) => b.juri.map((id) => juriAktif.value.find((j) => j.id === id)).filter((j): j is JuriAdmin => !!j);
+const inisialJuri = (nama: string) =>
+  nama.replace(/^(Dr|Dra|Drs|Ir|Prof)\.?\s+/i, '').split(/[\s,]+/).filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
+
+/** Pilih juri tambahan dari daftar (centang beberapa sekaligus). */
+async function pilihJuri(b: BidangForm) {
+  const sisa = juriAktif.value.filter((j) => !b.juri.includes(j.id));
+  if (!sisa.length) return toast('Semua juri aktif sudah dipilih untuk bidang ini.', 'warning');
+  const hasil = await pilihCentang(
+    `Pilih juri — ${b.nama || 'bidang ini'}`,
+    sisa.map((j) => ({ label: j.bidangKeahlian ? `${j.nama} (${j.bidangKeahlian})` : j.nama, value: String(j.id) })),
+    'Tambahkan',
+  );
+  if (hasil?.length) b.juri.push(...hasil.map(Number));
+}
 
 /** Status permintaan menilai yang sudah tersimpan untuk juri di bidang ini (undefined = belum pernah diminta). */
 function statusJuri(b: BidangForm, idJuri: number): StatusPenugasan | undefined {
@@ -980,6 +997,13 @@ function tutup() {
 .juri-status { padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-style: normal; font-weight: 800; }
 .juri-status--menunggu { background: #fef3c7; color: #92400e; }
 .juri-status--diterima { background: #d1fae5; color: #047857; }
+.juri-status--baru { background: #e0e7ff; color: #3730a3; }
+.juri-baris { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e3e7ee; border-radius: 12px; background: #fff; }
+.juri-baris__av { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #e8eefc; font-size: 11px; font-weight: 800; color: #003178; }
+.juri-baris__teks { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.juri-baris__teks b { overflow: hidden; font-size: 13px; color: #191c1e; white-space: nowrap; text-overflow: ellipsis; }
+.juri-baris__teks small { overflow: hidden; font-size: 11px; color: #64748b; white-space: nowrap; text-overflow: ellipsis; }
+.juri-bidang > .btn { align-self: flex-start; }
 .juri-status--ditolak { background: #fee2e2; color: #b91c1c; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border: 1px solid #c9ced8 !important; border-radius: 999px; background: #fff !important; font-size: 13px; font-weight: 600; color: #334155; }
 .chip--sm { padding: 7px 12px; font-size: 12px; }

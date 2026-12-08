@@ -211,12 +211,12 @@
                 <div class="anggota__baris">
                   <label>
                     <span>Minimal</span>
-                    <input v-model.number="b.minAnggota" class="input" type="number" inputmode="numeric" min="2" max="50" placeholder="2" :disabled="b.peserta > 0" />
+                    <input v-model.number="b.minAnggota" class="input" type="number" inputmode="numeric" min="1" max="10" placeholder="1" :disabled="b.peserta > 0" />
                   </label>
                   <span class="anggota__sd">s.d.</span>
                   <label>
                     <span>Maksimal</span>
-                    <input v-model.number="b.maksAnggota" class="input" type="number" inputmode="numeric" min="2" max="50" placeholder="5" :disabled="b.peserta > 0" />
+                    <input v-model.number="b.maksAnggota" class="input" type="number" inputmode="numeric" min="1" max="10" placeholder="5" :disabled="b.peserta > 0" />
                   </label>
                   <span class="anggota__sd">orang</span>
                 </div>
@@ -305,9 +305,10 @@
                   </button>
 
                   <div v-if="b.bukaJuri" class="juri-panel">
-                    <label v-if="juriAktif.length > 5" class="juri-cari">
+                    <label class="juri-cari">
                       <ion-icon :icon="searchOutline" />
-                      <input v-model="b.cariJuri" type="search" placeholder="Cari nama / keahlian juri" />
+                      <input v-model="b.cariJuri" type="text" inputmode="search" placeholder="Cari nama / keahlian juri" autocomplete="off" />
+                      <button v-if="b.cariJuri" type="button" class="juri-cari__hapus" aria-label="Hapus pencarian" @click="b.cariJuri = ''"><ion-icon :icon="closeOutline" /></button>
                     </label>
                     <div class="juri-list" role="group" :aria-label="`Juri bidang ${b.nama}`">
                       <button
@@ -370,25 +371,9 @@
             </div>
           </section>
 
-          <!-- 6. Dewan juri -->
-          <section id="bagian-juri" class="kartu kartu--juri">
-            <h2 class="kartu__judul"><span class="no">6</span> Dewan Juri<ion-icon v-if="ok('juri')" class="kartu__ok" :icon="checkmarkCircle" /></h2>
-            <p class="kartu__sub">
-              Juri dipilih langsung di setiap bidang (bagian 4), boleh lebih dari satu juri per bidang.
-              <template v-if="bidangTanpaJuri"> <b>{{ bidangTanpaJuri }} dari {{ f.bidang.filter((b) => b.nama).length }} bidang belum memiliki juri.</b></template>
-              <template v-else-if="f.bidang.some((b) => b.nama)"> Semua bidang sudah memiliki juri.</template>
-            </p>
-            <button type="button" class="btn btn--line" @click="keBagian('bidang')">
-              <ion-icon :icon="hammerOutline" /> Atur juri di bagian Bidang
-            </button>
-            <button type="button" class="btn btn--soft btn--sm" @click="keJuri">
-              <ion-icon :icon="peopleOutline" /> Kelola akun juri
-            </button>
-          </section>
-
-          <!-- 7. Sertifikat -->
+          <!-- 6. Sertifikat -->
           <section id="bagian-sertifikat" class="kartu">
-            <h2 class="kartu__judul"><span class="no">7</span> Sertifikat <small class="opsional">opsional</small></h2>
+            <h2 class="kartu__judul"><span class="no">6</span> Sertifikat <small class="opsional">opsional</small></h2>
             <p class="kartu__sub">
               Unggah desain sertifikat juara &amp; partisipasi buatan dinas. Nama siswa ditempel otomatis saat diunduh.
               Tanpa template, siswa mendapat sertifikat bawaan SIKARYA.
@@ -544,11 +529,11 @@ async function muatRubrikBidang() {
   );
 }
 
-/** Pilih perorangan / tim; tim baru langsung diberi jumlah anggota wajar (2–5 orang). */
+/** Pilih perorangan / tim; tim baru langsung diberi jumlah anggota wajar (1–5 orang). */
 function pilihJenisPeserta(b: BidangForm, k: JenisPeserta) {
   b.jenisPeserta = k;
   if (k === 'tim' && !b.minAnggota && !b.maksAnggota) {
-    b.minAnggota = 2;
+    b.minAnggota = 1;
     b.maksAnggota = 5;
   }
 }
@@ -712,7 +697,6 @@ function statusJuri(b: BidangForm, idJuri: number): StatusPenugasan | undefined 
   return juriDb.value.find((j) => j.id === idJuri)?.tugas.find((t) => t.idBidang === b.id)?.status;
 }
 
-const bidangTanpaJuri = computed(() => f.bidang.filter((b) => b.nama && !b.juri.length).length);
 
 /** Kirim permintaan ke juri yang baru dipilih; cabut penugasan juri yang tidak dipilih lagi. */
 async function simpanJuriBidang(b: BidangForm) {
@@ -727,10 +711,6 @@ async function simpanJuriBidang(b: BidangForm) {
   for (const t of tersimpan) {
     if (t.status !== 'ditolak' && !b.juri.includes(t.idJuri)) await hapusPenugasan(t.idTugas);
   }
-}
-
-function keJuri() {
-  buka(ADMIN_ROUTES.juri, 'Halaman Kelola Dewan Juri');
 }
 
 /* ---------- Poster & juknis ---------- */
@@ -780,7 +760,7 @@ function isiOtomatis() {
 
 /* ---------- Kelengkapan per bagian ---------- */
 
-type IdBagian = 'info' | 'jadwal' | 'kuota' | 'bidang' | 'juknis' | 'juri';
+type IdBagian = 'info' | 'jadwal' | 'kuota' | 'bidang' | 'juknis';
 const BAGIAN_WAJIB = 4; // info, jadwal, bidang, juknis
 
 function cekBidang() {
@@ -794,7 +774,6 @@ const lengkap = computed<Record<IdBagian, boolean>>(() => ({
   kuota: true,
   bidang: cekBidang(),
   juknis: !!juknisFile.value || !!lama.value?.juknis,
-  juri: f.bidang.some((b) => b.nama) && bidangTanpaJuri.value === 0,
 }));
 const ok = (id: IdBagian) => lengkap.value[id];
 
@@ -805,7 +784,6 @@ const bagian = computed(() =>
     { id: 'kuota', no: 3, label: 'Kuota', wajib: false },
     { id: 'bidang', no: 4, label: 'Bidang', wajib: true },
     { id: 'juknis', no: 5, label: 'Juknis', wajib: true },
-    { id: 'juri', no: 6, label: 'Juri', wajib: false },
   ] as { id: IdBagian; no: number; label: string; wajib: boolean }[]).map((b) => ({
     ...b,
     keadaan: lengkap.value[b.id] && (b.wajib || b.id !== 'kuota') ? 'ok' : b.wajib ? 'kurang' : 'opsional',
@@ -830,10 +808,10 @@ function durasi(t: (typeof TAHAPAN)[number]): string {
 
 const angka = (v: number | null | '') => (v === '' || v === null || !(Number(v) > 0) ? null : Math.floor(Number(v)));
 
-/** Jumlah anggota 2–50, selain itu null (bebas / tidak sah). */
+/** Jumlah anggota 1–10, selain itu null (bebas / tidak sah). */
 const angkaAnggota = (v: number | null | ''): number | null => {
   const n = Number(v);
-  return v === '' || v === null || !Number.isInteger(n) || n < 2 || n > 50 ? null : n;
+  return v === '' || v === null || !Number.isInteger(n) || n < 1 || n > 10 ? null : n;
 };
 
 function validasi(publikasi: boolean): string {
@@ -858,7 +836,7 @@ function validasi(publikasi: boolean): string {
     const min = angkaAnggota(b.minAnggota);
     const maks = angkaAnggota(b.maksAnggota);
     const salah = (v: number | null | '', n: number | null) => v !== '' && v !== null && n === null;
-    if (salah(b.minAnggota, min) || salah(b.maksAnggota, maks)) return `Jumlah anggota tim bidang ${b.nama} harus 2–50 orang.`;
+    if (salah(b.minAnggota, min) || salah(b.maksAnggota, maks)) return `Jumlah anggota tim bidang ${b.nama} harus 1–10 orang.`;
     if (min && maks && min > maks) return `Jumlah anggota minimal bidang ${b.nama} tidak boleh lebih dari maksimalnya.`;
   }
   if ((f.kuota !== '' && f.kuota !== null && !(Number(f.kuota) > 0)) || (f.kuotaTotal !== '' && f.kuotaTotal !== null && !(Number(f.kuotaTotal) > 0))) {
@@ -1042,6 +1020,8 @@ function tutup() {
 .juri-panel__selesai { align-self: flex-end; padding: 7px 16px; border: 0; border-radius: 10px; background: #003178; font: inherit; font-size: 12px; font-weight: 700; color: #fff; cursor: pointer; }
 .juri-cari { display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #d5dbe5; border-radius: 10px; background: #fff; color: #64748b; }
 .juri-cari input { flex: 1; min-width: 0; height: 36px; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; }
+.juri-cari:focus-within { border-color: #003178; }
+.juri-cari__hapus { display: grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: #e2e8f0; font-size: 13px; color: #475569; cursor: pointer; }
 .juri-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1px solid #e3e7ee; border-radius: 12px; background: #fff; }
 .juri-list__kosong { margin: 0; padding: 12px; font-size: 12px; color: #64748b; text-align: center; }
 .juri-baris { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; border-bottom: 1px solid #eef1f5; background: #fff; font: inherit; text-align: left; cursor: pointer; }

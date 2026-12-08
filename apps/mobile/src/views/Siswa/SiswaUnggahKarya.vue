@@ -266,9 +266,9 @@ const lomba = reactive({
   maksAnggota: null as number | null,
 });
 const namaSaya = ref('');
-/** Batas jumlah orang per tim (termasuk ketua); bila admin tidak mengatur: 2–50. */
-const minTim = computed(() => lomba.minAnggota ?? 2);
-const maksTim = computed(() => lomba.maksAnggota ?? 50);
+/** Batas jumlah orang per tim (termasuk ketua); bila admin tidak mengatur: 1–10. */
+const minTim = computed(() => lomba.minAnggota ?? 1);
+const maksTim = computed(() => lomba.maksAnggota ?? 10);
 
 /** Sesuaikan jumlah kolom anggota dengan ketentuan bidang (tanpa menghapus nama yang sudah diisi). */
 function rapikanAnggota() {

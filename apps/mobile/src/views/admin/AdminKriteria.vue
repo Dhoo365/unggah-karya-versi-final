@@ -12,11 +12,11 @@
             <div class="reg__icon"><ion-icon :icon="clipboardOutline" /></div>
             <div class="reg__content">
               <div class="reg__meta">
-                <span class="reg__tag">Regulasi 2026</span>
-                <small class="reg__sk">SK Disdik Sulut No. 44/Dikda-03</small>
+                <span class="reg__tag">Regulasi {{ tahunIni }}</span>
+                <small class="reg__sk">Berdasarkan SK Dikda Sulut</small>
                 <button class="reg__atur" type="button" @click="pengaturan"><ion-icon :icon="settingsOutline" /> Atur rubrik</button>
               </div>
-              <h2 class="reg__title">Format Standar Penilaian Resmi TA 2026/2027</h2>
+              <h2 class="reg__title">Format Standar Penilaian Resmi TA {{ tahunIni }}/{{ tahunIni + 1 }}</h2>
               <p class="reg__text">
                 Metode kurasi menggunakan skala baku <b>10 - 100 poin</b> rujukan Puspresnas Kemendikbudristek untuk
                 sinkronisasi otomatis ke Pangkalan Talenta Daerah.
@@ -151,6 +151,8 @@ import {
   type BidangRubrik,
 } from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
+
+const tahunIni = new Date().getFullYear();
 
 const {
   bukaNotifikasi, bukaMenuAkun, formAlert, pilihRadio, pilihMenu, konfirmasi, jalankan, bukaUrl, toast,

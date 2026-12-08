@@ -99,10 +99,7 @@
             <h2 class="exec__title"><ion-icon :icon="shieldCheckmarkOutline" /> Aksi Eksekutif Dikda Sulut</h2>
             <p class="exec__text">Keputusan final tersimpan di SIKARYA dan dapat diekspor untuk laporan Dikda Sulut.</p>
             <button class="exec__btn exec__btn--primary" type="button" @click="ekspor">
-              <ion-icon :icon="shareOutline" /> Ekspor Kurasi Talenta ke Dinas Provinsi (PDF/Excel)
-            </button>
-            <button class="exec__btn exec__btn--gold" type="button" @click="piagam">
-              <ion-icon :icon="personOutline" /> Terbitkan Piagam Apresiasi Kadis
+              <ion-icon :icon="shareOutline" /> Ekspor Kurasi Talenta ke Dinas Provinsi (Excel)
             </button>
           </section>
         </div>
@@ -180,7 +177,6 @@ import { ribbonOutline, downloadOutline, notificationsOutline, trophy, trophyOut
   documentTextOutline,
   shieldCheckmarkOutline,
   shareOutline,
-  personOutline,
   lockClosedOutline,
   closeCircleOutline,
 } from 'ionicons/icons';
@@ -188,7 +184,7 @@ import { ribbonOutline, downloadOutline, notificationsOutline, trophy, trophyOut
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi } from '../../composables/useAdminAksi';
 import {
-  eksporTalenta, terbitkanPiagam, finalisasiKurasi, ambilTalenta, putuskanKurasi,
+  eksporTalenta, finalisasiKurasi, ambilTalenta, putuskanKurasi,
   type Talenta, type StatusKurasi,
 } from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
@@ -349,26 +345,10 @@ async function putuskan(t: KartuTalenta) {
 
 async function ekspor() {
   if (!data.value.length) return toast('Belum ada data talenta untuk diekspor.', 'warning');
-  const f = await pilihMenu('Ekspor Kurasi Talenta ke Dinas Provinsi', [
-    { text: 'Excel (CSV, data lengkap)', value: 'excel' },
-    { text: 'PDF (Laporan Resmi)', value: 'pdf' },
-  ]);
-  if (!f) return;
-  const url = await jalankan('Menyiapkan berkas ekspor...', () => eksporTalenta(f as 'pdf' | 'excel', data.value), 'Berkas ekspor siap.');
+  const url = await jalankan('Menyiapkan berkas ekspor...', () => eksporTalenta('excel', data.value), 'Berkas ekspor siap.');
   if (!url) return;
   unduhUrl(url, `Kurasi-Talenta-${tahun}.csv`);
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-async function piagam() {
-  if (!tampil.value.length) return toast('Belum ada talenta.', 'warning');
-  const nama = await pilihRadio(
-    'Terbitkan Piagam Apresiasi Kadis',
-    tampil.value.map((t) => ({ label: `#${t.rank} ${t.name} (${t.score})`, value: t.name })),
-    'Lanjut',
-  );
-  if (!nama) return;
-  await jalankan('Menerbitkan piagam...', () => terbitkanPiagam(nama), `Piagam untuk ${nama} diterbitkan.`);
 }
 
 async function finalisasi() {

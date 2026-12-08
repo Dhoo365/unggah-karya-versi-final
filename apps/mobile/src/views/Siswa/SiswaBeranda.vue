@@ -316,7 +316,7 @@ import { ambilUrlJuknis, ambilDaftarLomba, ambilRingkasanBeranda, ambilAkunSiswa
 import type { LombaSiswa, RingkasanBeranda, AkunSiswa, KaryaSaya } from '../../services/siswaService';
 import SiswaTabbar from './SiswaTabbar.vue';
 import { fmtTanggal, periodePendaftaran, belumDibuka } from '../../lib/tanggal';
-import { daftarTahap, hariIniWita } from '../../lib/tahapanLomba';
+import { daftarTahap, hariIniWita, teksJamBatas } from '../../lib/tahapanLomba';
 
 const ionRouter = useIonRouter();
 const { bukaMenu, bukaBantuan, bukaUrl, jalankan, pilihMenu, info } = useSiswaAksi();
@@ -501,7 +501,7 @@ function bukaDetail(l: Lomba) {
 function jadwalLomba(l: Lomba) {
   return daftarTahap(l.data.jadwal).map((t) => ({
     label: t.label,
-    tanggal: t.kode === 'unggah' && t.selesai ? `${t.rentang}, batas 23.59 WITA` : t.rentang,
+    tanggal: t.kode === 'unggah' && t.selesai ? `${t.rentang}, batas ${teksJamBatas(l.data.jadwal)}` : t.rentang,
     keadaan: t.keadaan === 'kosong' ? 'nanti' : t.keadaan,
   }));
 }
@@ -517,7 +517,7 @@ function syaratLomba(l: Lomba): string[] {
     ...d.bidang.map((b) => `Bidang ${b.nama}: karya berupa ${ringkasJenis(b.jenisKarya).toLowerCase()}, ${LABEL_JENIS_PESERTA[b.jenisPeserta].toLowerCase()}.`),
     ...(d.kuotaTotal ? [`Kuota total lomba ${d.kuotaTotal} peserta (siapa cepat dia dapat).`] : []),
     ...d.syarat,
-    `Pendaftaran paling lambat ${fmtTanggal(d.jadwal.batasDaftar) || l.deadline}; unggah karya paling lambat ${l.deadline} pukul 23.59 WITA.`,
+    `Pendaftaran paling lambat ${fmtTanggal(d.jadwal.batasDaftar) || l.deadline}; unggah karya paling lambat ${l.deadline} pukul ${teksJamBatas(d.jadwal)}.`,
   ];
 }
 

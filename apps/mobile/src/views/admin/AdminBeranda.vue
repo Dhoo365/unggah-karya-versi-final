@@ -197,7 +197,7 @@
           </section>
 
           <section class="card stack12">
-            <div class="between"><h2 class="lg">Status Pengumuman Hasil</h2><span class="outline">Publikasi Portal</span></div>
+            <div class="between"><h2 class="lg">Pengumuman Portal</h2><span class="outline">Untuk siswa &amp; guru</span></div>
             <div class="stack8">
               <p v-if="!pengumuman.length" class="muted">Belum ada pengumuman.</p>
               <div v-for="p in pengumuman" :key="p.id" class="ann" :class="p.box" @click="aksiPengumuman(p)">
@@ -208,7 +208,7 @@
                 <span class="pill pill--bold" :class="p.tone">{{ p.badge }}</span>
               </div>
             </div>
-            <button class="release" type="button" @click="rilis"><ion-icon :icon="cloudUploadOutline" /> Rilis Pengumuman Resmi Baru</button>
+            <button class="release" type="button" @click="rilis"><ion-icon :icon="cloudUploadOutline" /> Buat Pengumuman Baru</button>
           </section>
         </main>
       </div>

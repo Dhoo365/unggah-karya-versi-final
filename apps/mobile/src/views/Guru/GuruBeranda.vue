@@ -216,9 +216,6 @@ const guru = computed(() => ({
   role: akun.value?.mapel ? `Guru Pembimbing ${akun.value.mapel}` : 'Guru Pembimbing',
 }));
 
-// TODO: jumlah notifikasi belum dibaca (belum ada tabel notifikasi)
-const jumlahNotifikasi = ref(0);
-
 const stat = ref<StatistikGuru | null>(null);
 
 const metrics = computed(() => [

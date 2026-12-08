@@ -3,7 +3,7 @@
  * agar semua role membaca jadwal yang sama.
  *
  *   Pendaftaran       : tanggal_mulai     → batas_pendaftaran
- *   Unggah karya      : mulai_unggah      → batas_pengumpulan (23.59 WITA)
+ *   Unggah karya      : mulai_unggah      → batas_pengumpulan (tanggal + jam WITA dari admin)
  *   Verifikasi berkas : mulai_verifikasi  → selesai_verifikasi
  *   Penjurian         : mulai_penjurian   → selesai_penjurian
  *   Pengumuman        : tanggal_pengumuman
@@ -19,6 +19,8 @@ export interface JadwalLomba {
   batasDaftar: string;
   mulaiUnggah: string;
   batasUnggah: string;
+  /** Jam batas unggah karya, HH:MM (WITA). Default 23:59. */
+  jamBatasUnggah: string;
   mulaiVerifikasi: string;
   selesaiVerifikasi: string;
   mulaiPenjurian: string;
@@ -27,13 +29,13 @@ export interface JadwalLomba {
 }
 
 export const JADWAL_KOSONG: JadwalLomba = {
-  mulaiDaftar: '', batasDaftar: '', mulaiUnggah: '', batasUnggah: '',
+  mulaiDaftar: '', batasDaftar: '', mulaiUnggah: '', batasUnggah: '', jamBatasUnggah: '23:59',
   mulaiVerifikasi: '', selesaiVerifikasi: '', mulaiPenjurian: '', selesaiPenjurian: '', pengumuman: '',
 };
 
 export const TAHAPAN: { kode: KodeTahap; label: string; mulai: keyof JadwalLomba; selesai: keyof JadwalLomba; wajib: boolean; ket: string }[] = [
   { kode: 'pendaftaran', label: 'Pendaftaran', mulai: 'mulaiDaftar', selesai: 'batasDaftar', wajib: true, ket: 'Sekolah & siswa mendaftar ke bidang lomba' },
-  { kode: 'unggah', label: 'Unggah Karya', mulai: 'mulaiUnggah', selesai: 'batasUnggah', wajib: true, ket: 'Batas unggah pukul 23.59 WITA' },
+  { kode: 'unggah', label: 'Unggah Karya', mulai: 'mulaiUnggah', selesai: 'batasUnggah', wajib: true, ket: 'Siswa mengunggah karya sampai jam batas yang ditentukan' },
   { kode: 'verifikasi', label: 'Verifikasi Berkas', mulai: 'mulaiVerifikasi', selesai: 'selesaiVerifikasi', wajib: false, ket: 'Admin memeriksa kelengkapan karya' },
   { kode: 'penjurian', label: 'Penjurian', mulai: 'mulaiPenjurian', selesai: 'selesaiPenjurian', wajib: false, ket: 'Juri menilai karya (hari H)' },
   { kode: 'pengumuman', label: 'Pengumuman Hasil', mulai: 'pengumuman', selesai: 'pengumuman', wajib: true, ket: 'Hasil & e-sertifikat terbit' },
@@ -44,6 +46,15 @@ export const hariIniWita = () => new Date().toLocaleDateString('sv-SE', { timeZo
 /** ISO / timestamptz → YYYY-MM-DD (WITA). */
 export const keTanggalWita = (iso: string | null | undefined) =>
   !iso ? '' : /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : new Date(iso).toLocaleDateString('sv-SE', { timeZone: ZONA });
+
+/** timestamptz → HH:MM (WITA); default 23:59. */
+export const keJamWita = (iso: string | null | undefined) =>
+  !iso || /^\d{4}-\d{2}-\d{2}$/.test(iso)
+    ? '23:59'
+    : new Date(iso).toLocaleTimeString('en-GB', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** Teks jam batas unggah, mis. "23.59 WITA". */
+export const teksJamBatas = (j: Pick<JadwalLomba, 'jamBatasUnggah'>) => `${(j.jamBatasUnggah || '23:59').replace(':', '.')} WITA`;
 
 /** Baris database Lomba → JadwalLomba. */
 export function jadwalDariBaris(l: {
@@ -56,6 +67,7 @@ export function jadwalDariBaris(l: {
     batasDaftar: keTanggalWita(l.batas_pendaftaran ?? l.batas_pengumpulan),
     mulaiUnggah: keTanggalWita(l.mulai_unggah ?? l.tanggal_mulai),
     batasUnggah: keTanggalWita(l.batas_pengumpulan),
+    jamBatasUnggah: keJamWita(l.batas_pengumpulan),
     mulaiVerifikasi: keTanggalWita(l.mulai_verifikasi),
     selesaiVerifikasi: keTanggalWita(l.selesai_verifikasi),
     mulaiPenjurian: keTanggalWita(l.mulai_penjurian),
@@ -143,7 +155,12 @@ export function cekUrutanJadwal(j: JadwalLomba, wajibLengkap: boolean): string {
 /** Periode unggah karya sedang berjalan hari ini? */
 export function sedangUnggah(j: JadwalLomba, hariIni = hariIniWita()): boolean {
   const mulai = j.mulaiUnggah || j.mulaiDaftar;
-  return (!mulai || mulai <= hariIni) && (!j.batasUnggah || j.batasUnggah >= hariIni);
+  if (mulai && mulai > hariIni) return false;
+  if (!j.batasUnggah || j.batasUnggah > hariIni) return true;
+  if (j.batasUnggah < hariIni) return false;
+  // Hari terakhir: bandingkan dengan jam batas (WITA).
+  const jamKini = new Date().toLocaleTimeString('en-GB', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hour12: false });
+  return jamKini <= (j.jamBatasUnggah || '23:59');
 }
 
 /** Periode pendaftaran sedang berjalan hari ini? */

@@ -122,37 +122,6 @@
             </button>
           </section>
 
-          <!-- E-Sertifikat -->
-          <section class="panel">
-            <div class="panel__head">
-              <h2><ion-icon :icon="ribbonOutline" /> E-Sertifikat Pembimbing Resmi Dispen</h2>
-              <span class="verified-text">Tervalidasi</span>
-            </div>
-
-            <div class="cert-list">
-              <p v-if="!sertifikat.length" class="cert__kosong">Belum ada e-sertifikat pembimbing yang diterbitkan.</p>
-              <div v-for="c in sertifikat" :key="c.judul" class="cert">
-                <span class="cert__icon" :class="'tone-' + c.tone">
-                  <ion-icon :icon="c.icon" />
-                </span>
-
-                <div class="cert__text">
-                  <strong>{{ c.judul }}</strong>
-                  <small>{{ c.penerbit }}</small>
-                </div>
-
-                <button type="button" class="cert__dl" aria-label="Unduh sertifikat" @click="unduhSertifikat(c)">
-                  <ion-icon :icon="downloadOutline" />
-                </button>
-              </div>
-            </div>
-
-            <button v-if="sertifikat.length" type="button" class="link link--center" @click="semuaSertifikat">
-              Lihat Semua Sertifikat ({{ sertifikat.length }})
-              <ion-icon :icon="arrowForwardOutline" />
-            </button>
-          </section>
-
           <!-- Manajemen akun -->
           <section class="panel">
             <div class="panel__head">
@@ -287,8 +256,6 @@ import {
   downloadOutline,
   clipboardOutline,
   cloudUploadOutline,
-  ribbonOutline,
-  arrowForwardOutline,
   personCircleOutline,
   idCardOutline,
   lockClosedOutline,
@@ -303,7 +270,7 @@ import {
 import GuruTabbar from './GuruTabbar.vue';
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
 import {
-  ambilUrlSK, unggahSK, ambilUrlSertifikat, ambilUrlPanduan,
+  ambilUrlSK, unggahSK, ambilUrlPanduan,
   simpanKontak, aturNotifikasi, gantiKataSandi, ambilStatistikGuru, ambilPreferensiNotifikasi,
 } from '../../services/guruService';
 import { useAkunGuru, muatAkunGuru } from '../../composables/useAkunGuru';
@@ -335,20 +302,17 @@ const inisial = computed(() =>
     .toUpperCase()
 );
 
-const stat = reactive({ siswa: 0, karya: 0, juara: 0 });
+const stat = reactive({ siswa: 0, karya: 0, juara: 0, valid: 0 });
 const statistik = computed(() => [
   { label: 'Total Bimbingan', nilai: stat.siswa, satuan: 'Siswa', icon: peopleOutline, tone: 'blue', to: GURU_ROUTES.siswa },
   { label: 'Karya Dikurasi', nilai: stat.karya, satuan: 'Karya', icon: layersOutline, tone: 'blue', to: GURU_ROUTES.karya },
   { label: 'Siswa Juara', nilai: stat.juara, satuan: 'Prestasi', icon: trophyOutline, tone: 'amber', to: `${GURU_ROUTES.karya}?status=diterima` },
-  { label: 'Sertifikat Resmi', nilai: sertifikat.length, satuan: 'Berkas', icon: medalOutline, tone: 'blue', to: GURU_ROUTES.sertifikat }
+  { label: 'Karya Valid', nilai: stat.valid, satuan: 'Karya', icon: medalOutline, tone: 'blue', to: `${GURU_ROUTES.karya}?status=diterima` }
 ]);
 const sk = reactive({
   judul: `SK Kepala Sekolah Penetapan Pembimbing Lomba ${new Date().getFullYear()}`,
   info: 'Memuat...'
 });
-// TODO: e-sertifikat pembimbing belum disimpan di database
-const sertifikat: { judul: string; penerbit: string; icon: string; tone: string }[] = [];
-
 // Isi profil dari akun guru yang login (dideklarasikan setelah `sk` agar aman dipakai).
 watch(
   akun,
@@ -372,7 +336,7 @@ onIonViewWillEnter(async () => {
   notifikasi.value = ambilPreferensiNotifikasi();
   try {
     const s = await ambilStatistikGuru();
-    Object.assign(stat, { siswa: s.totalSiswa, karya: s.karyaTotal, juara: s.siswaJuara });
+    Object.assign(stat, { siswa: s.totalSiswa, karya: s.karyaTotal, juara: s.siswaJuara, valid: s.karyaValid });
   } catch (e) {
     console.error(e);
   }
@@ -428,15 +392,6 @@ async function perbaruiSK() {
     sk.info = `${file.name} • PDF ${(file.size / 1024 / 1024).toFixed(1)} MB`;
     muatAkunGuru(true);
   }
-}
-
-async function unduhSertifikat(c: { judul: string }) {
-  const url = await jalankan('Menyiapkan sertifikat...', () => ambilUrlSertifikat(c.judul));
-  if (url) bukaUrl(url);
-}
-
-function semuaSertifikat() {
-  buka(GURU_ROUTES.sertifikat, 'Halaman semua sertifikat');
 }
 
 /* ---------- Akun ---------- */

@@ -9,7 +9,7 @@
         <div class="body">
           <!-- Kartu profil -->
           <section class="card profile">
-            <div class="profile__photo" role="button" aria-label="Ganti foto profil" @click="gantiFoto">
+            <div class="profile__photo">
               <img v-if="juri.photo" class="profile__img" :src="juri.photo" :alt="juri.name" />
               <span v-else class="profile__initial">{{ juri.initial }}</span>
               <span class="profile__role">{{ juri.role }}</span>
@@ -84,7 +84,7 @@ import { useJuriAksi, JURI_ROUTES } from '../../composables/useJuriAksi';
 import { ambilAkunJuri, ambilAntrean, inisialJuri, setujuiPakta, type AkunJuri } from '../../services/juriService';
 import { gantiSandiAkun, PesanError } from '../../lib/supabase';
 
-const { bukaBantuan, bukaNotifikasi, buka, keluar, info, toast, pilihMenu, jalankan, konfirmasi, formAlert, TEKS_PAKTA } =
+const { bukaBantuan, bukaNotifikasi, buka, keluar, info, toast, jalankan, konfirmasi, formAlert, TEKS_PAKTA } =
   useJuriAksi();
 
 const juri = reactive({
@@ -191,11 +191,6 @@ function bukaDok(jenis: Dok['jenis']) {
       ? `Anda ditetapkan sebagai dewan juri berdasarkan SK No. ${akun.value.nomorSk}. Salinan SK dapat diminta ke admin SIKARYA.`
       : 'Nomor SK penugasan Anda belum dicatat admin.',
   );
-}
-
-async function gantiFoto() {
-  const p = await pilihMenu('Foto Profil', [{ text: 'Ganti foto dari galeri', value: 'ganti' }]);
-  if (p === 'ganti') toast('Penggantian foto profil belum tersedia.', 'warning');
 }
 
 async function salinNip() {

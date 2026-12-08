@@ -49,7 +49,7 @@
             </div>
             <label v-if="f.sampai" class="field">
               <span class="field__label">Tampil sampai</span>
-              <input v-model="f.sampai" class="input" :class="{ 'input--galat': galat.sampai }" type="date" :min="hariIni" @input="galat.sampai = ''" />
+              <InputTanggal v-model="f.sampai" judul="Tampil sampai" :galat="!!galat.sampai" :min="hariIni" :boleh-kosong="false" @update:model-value="galat.sampai = ''" />
               <small v-if="galat.sampai" class="galat">{{ galat.sampai }}</small>
               <small v-else class="field__bantu">Tampil hingga {{ fmtTanggal(f.sampai) }} ({{ sisaHari }} hari lagi).</small>
             </label>
@@ -115,6 +115,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import InputTanggal from '../../components/InputTanggal.vue';
 import {
   megaphoneOutline, checkmarkOutline, videocamOutline, documentTextOutline, closeCircle, cloudUploadOutline,
   eyeOutline, saveOutline, sendOutline,

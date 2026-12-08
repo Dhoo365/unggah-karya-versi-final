@@ -111,17 +111,38 @@
               <div v-if="t.kode === 'pengumuman'" class="tahap__tgl">
                 <label>
                   <span>Tanggal</span>
-                  <input v-model="f.jadwal.pengumuman" class="input" type="date" :min="minTanggal('pengumuman')" :disabled="kunciSelesai" />
+                  <InputTanggal v-model="f.jadwal.pengumuman" judul="Tanggal pengumuman hasil" :min="minTanggal('pengumuman')" :disabled="kunciSelesai" />
                 </label>
               </div>
+              <template v-else-if="t.kode === 'penjurian'">
+                <div class="pilih-hari" role="radiogroup" aria-label="Lama penjurian">
+                  <button type="button" role="radio" :aria-checked="juriSehari" :class="{ aktif: juriSehari }" :disabled="kunciSelesai" @click="aturJuriSehari(true)">1 hari</button>
+                  <button type="button" role="radio" :aria-checked="!juriSehari" :class="{ aktif: !juriSehari }" :disabled="kunciSelesai" @click="aturJuriSehari(false)">Lebih dari 1 hari</button>
+                </div>
+                <div class="tahap__tgl" :class="{ 'tahap__tgl--satu': juriSehari }">
+                  <label>
+                    <span>{{ juriSehari ? 'Tanggal penjurian' : 'Mulai' }}</span>
+                    <InputTanggal v-model="f.jadwal.mulaiPenjurian" judul="Tanggal penjurian" :min="minTanggal('mulaiPenjurian')" :disabled="kunciSelesai" />
+                  </label>
+                  <label v-if="!juriSehari">
+                    <span>Selesai</span>
+                    <InputTanggal v-model="f.jadwal.selesaiPenjurian" judul="Selesai penjurian" :min="f.jadwal.mulaiPenjurian || minTanggal('selesaiPenjurian')" :disabled="kunciSelesai" />
+                  </label>
+                </div>
+              </template>
               <div v-else class="tahap__tgl">
                 <label>
                   <span>Mulai</span>
-                  <input v-model="f.jadwal[t.mulai]" class="input" type="date" :min="minTanggal(t.mulai)" :disabled="kunciSelesai" />
+                  <InputTanggal v-model="f.jadwal[t.mulai]" :judul="`Mulai ${t.label.toLowerCase()}`" :min="minTanggal(t.mulai)" :disabled="kunciSelesai" />
                 </label>
                 <label>
-                  <span>{{ t.kode === 'unggah' ? 'Batas (23.59 WITA)' : 'Selesai' }}</span>
-                  <input v-model="f.jadwal[t.selesai]" class="input" type="date" :min="minTanggal(t.selesai)" :disabled="kunciSelesai" />
+                  <span>{{ t.kode === 'unggah' ? 'Batas tanggal' : 'Selesai' }}</span>
+                  <InputTanggal v-model="f.jadwal[t.selesai]" :judul="t.kode === 'unggah' ? 'Batas unggah karya' : `Selesai ${t.label.toLowerCase()}`" :min="minTanggal(t.selesai)" :disabled="kunciSelesai" />
+                </label>
+                <label v-if="t.kode === 'unggah'" class="tahap__jam">
+                  <span>Jam batas unggah (WITA)</span>
+                  <InputTanggal v-model="f.jadwal.jamBatasUnggah" jenis="jam" judul="Jam batas unggah karya" :boleh-kosong="false" :disabled="kunciSelesai" />
+                  <small>Ditentukan Dikda. Lewat jam ini siswa tidak bisa lagi mengunggah.</small>
                 </label>
               </div>
             </div>
@@ -286,9 +307,10 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
-import { computed, reactive, ref, onBeforeUnmount } from 'vue';
+import { computed, reactive, ref, watch, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
+import InputTanggal from '../../components/InputTanggal.vue';
 import {
   lockClosedOutline, informationCircleOutline, checkmarkOutline, imageOutline, cloudUploadOutline, flashOutline,
   alertCircleOutline, trashOutline, peopleOutline, personOutline, hammerOutline, addCircleOutline, documentTextOutline,
@@ -359,6 +381,20 @@ const bidangBaru = (): BidangForm => ({
   kunci: `b${++kunciUrut}`, nama: '', deskripsi: '', jenisPeserta: 'perorangan', jenisKarya: ['dokumen'], peserta: 0,
 });
 
+/** Penjurian 1 hari: tanggal selesai = tanggal mulai. */
+const juriSehari = ref(true);
+function aturJuriSehari(v: boolean) {
+  juriSehari.value = v;
+  if (v) f.jadwal.selesaiPenjurian = f.jadwal.mulaiPenjurian;
+  else if (f.jadwal.mulaiPenjurian && f.jadwal.selesaiPenjurian <= f.jadwal.mulaiPenjurian) f.jadwal.selesaiPenjurian = '';
+}
+watch(
+  () => f.jadwal.mulaiPenjurian,
+  (v) => {
+    if (juriSehari.value) f.jadwal.selesaiPenjurian = v;
+  },
+);
+
 function isiDari(l: LombaAdmin) {
   Object.assign(f, {
     judul: l.judul,
@@ -385,6 +421,7 @@ async function muat() {
   if (!idLomba.value) {
     lama.value = null;
     Object.assign(f, kosong());
+    juriSehari.value = true;
     f.bidang.push(bidangBaru());
     return;
   }
@@ -398,6 +435,7 @@ async function muat() {
     lama.value = l;
     juriDb.value = j;
     isiDari(l);
+    juriSehari.value = !l.jadwal.selesaiPenjurian || l.jadwal.selesaiPenjurian === l.jadwal.mulaiPenjurian;
   } catch (e) {
     console.error(e);
     toast(e instanceof PesanError ? e.message : 'Gagal memuat data lomba.', 'danger');
@@ -465,6 +503,10 @@ function tambahBidang() {
 async function hapusBidang(i: number) {
   const b = f.bidang[i];
   if (!b) return;
+  if (f.bidang.length <= 1) {
+    toast('Gagal menghapus: lomba minimal memiliki 1 bidang. Tambahkan bidang lain terlebih dahulu bila ingin mengganti bidang ini.', 'danger');
+    return;
+  }
   if (b.id) {
     const ok = await konfirmasi('Hapus bidang?', `Bidang "${b.nama}" beserta rubrik dan penugasan jurinya akan dihapus saat disimpan.`, 'Hapus', true);
     if (!ok) return;
@@ -527,7 +569,7 @@ function isiOtomatis() {
   j.mulaiVerifikasi ||= j.mulaiUnggah;
   j.selesaiVerifikasi ||= geser(j.batasUnggah, 3);
   j.mulaiPenjurian ||= geser(j.batasUnggah, 4);
-  j.selesaiPenjurian ||= geser(j.mulaiPenjurian, 5);
+  j.selesaiPenjurian ||= juriSehari.value ? j.mulaiPenjurian : geser(j.mulaiPenjurian, 5);
   j.pengumuman ||= geser(j.selesaiPenjurian, 2);
 }
 
@@ -761,6 +803,16 @@ function tutup() {
 .tahap__tgl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border: 1px solid #e3e7ee; border-radius: 12px; background: #fbfcfe; }
 .tahap__tgl label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: #475569; }
 .tahap__tgl .input { min-height: 40px; padding: 8px 10px; font-size: 13px; }
+.tahap__tgl--satu { grid-template-columns: 1fr; }
+.tahap__jam { grid-column: 1 / -1; }
+.tahap__jam small { font-size: 10.5px; font-weight: 500; color: #64748b; }
+.pilih-hari { display: flex; gap: 6px; margin: 0 0 8px; }
+.pilih-hari button {
+  flex: 1; padding: 8px 10px; border: 1px solid #d5dbe5; border-radius: 999px; background: #fff;
+  font: inherit; font-size: 12px; font-weight: 700; color: #475569; cursor: pointer;
+}
+.pilih-hari button.aktif { border-color: #003178; background: #003178; color: #fff; }
+.pilih-hari button:disabled { opacity: 0.6; cursor: not-allowed; }
 /* Bidang */
 .bidang { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #dfe5ef; border-radius: 14px; background: #fbfcfe; }
 .bidang__head { display: flex; align-items: center; gap: 8px; }

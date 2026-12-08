@@ -6,7 +6,7 @@
           <button class="nav__back" type="button" aria-label="Kembali" @click="kembali(JURI_ROUTES.portal)">
             <ion-icon :icon="arrowBackOutline" />
           </button>
-          <span class="nav__badge"><i class="nav__dot"></i> Portal Resmi V2.4</span>
+          <span class="nav__badge"><i class="nav__dot"></i> Portal Juri</span>
           <span class="nav__space"></span>
         </div>
 
@@ -27,7 +27,7 @@
           <div class="field">
             <div class="field__head">
               <label class="field__label" for="nip">NIP / NIDN / ID Juri</label>
-              <a class="field__link field__link--small" href="#" @click.prevent="bukaDokumen('sk-disdikbud')">SK Dikda Sulut 2026</a>
+              <a class="field__link field__link--small" href="#" @click.prevent="bukaDokumen('sk-disdikbud')">SK Penugasan Juri</a>
             </div>
             <div class="input">
               <ion-icon class="input__icon" :icon="idCardOutline" />

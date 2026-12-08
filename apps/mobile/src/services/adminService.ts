@@ -274,7 +274,7 @@ export interface DataLomba {
   syarat: string;             // satu baris = satu syarat
 }
 
-const akhirHariWita = (tgl: string) => `${tgl}T23:59:00+08:00`;
+const batasWita = (tgl: string, jam: string) => `${tgl}T${/^\d{2}:\d{2}$/.test(jam) ? jam : '23:59'}:00+08:00`;
 const pagiWita = (tgl: string) => `${tgl}T08:00:00+08:00`;
 
 function kolomLomba(d: DataLomba): Record<string, unknown> {
@@ -290,7 +290,7 @@ function kolomLomba(d: DataLomba): Record<string, unknown> {
     tanggal_mulai: j.mulaiDaftar || null,
     batas_pendaftaran: j.batasDaftar || null,
     mulai_unggah: j.mulaiUnggah || null,
-    batas_pengumpulan: j.batasUnggah ? akhirHariWita(j.batasUnggah) : null,
+    batas_pengumpulan: j.batasUnggah ? batasWita(j.batasUnggah, j.jamBatasUnggah) : null,
     tanggal_selesai: j.batasUnggah || null,
     mulai_verifikasi: j.mulaiVerifikasi || null,
     selesai_verifikasi: j.selesaiVerifikasi || null,

@@ -1,1686 +1,1362 @@
 <template>
   <ion-page>
-    <ion-content :fullscreen="true" class="peserta-content">
-      <div class="page">
-
+    <ion-content :fullscreen="true" class="unggah-content">
+      <div class="unggah">
         <AppTopbar judul="Unggah Karya Siswa" :subjudul="akun?.sekolah || 'Portal Guru Pembimbing'" kembali @kembali="tutup" />
 
-        <main class="main">
+        <div class="body">
+          <!-- Tidak ada lomba yang sedang menerima karya -->
+          <section v-if="tutupPesan" class="tutup">
+            <ion-icon :icon="calendarOutline" />
+            <h2>Belum ada periode unggah karya yang dibuka</h2>
+            <p>{{ tutupPesan }}</p>
+            <button type="button" class="tutup__btn" @click="buka(GURU_ROUTES.lomba, 'Katalog Lomba')">Lihat Katalog Lomba</button>
+          </section>
 
-          <!-- Stepper -->
-          <ol class="stepper" aria-label="Tahapan unggah karya">
-            <li class="st st--done">
-              <span class="st__dot"><ion-icon :icon="checkmark" /></span>
-              <small>Identitas</small>
-            </li>
-
-            <li class="st__line st__line--done" aria-hidden="true"></li>
-
-            <li class="st st--now" aria-current="step">
-              <span class="st__dot"><ion-icon :icon="cloudUploadOutline" /></span>
-              <small>Berkas &amp; Media</small>
-            </li>
-
-            <li class="st__line" aria-hidden="true"></li>
-
-            <li class="st">
-              <span class="st__dot">3</span>
-              <small>Validasi</small>
-            </li>
-          </ol>
-
-          <!-- 1. Siswa & cabang -->
-          <section class="panel">
-            <div class="panel__head">
-              <h2><ion-icon :icon="idCardOutline" /> 1. Siswa Binaan &amp; Cabang Lomba</h2>
-
-              <span class="status status-blue">
-                <ion-icon :icon="checkmarkCircleOutline" />
-                Terverifikasi
+          <template v-else>
+          <!-- Info lomba & ketentuan karya -->
+          <section class="banner">
+            <span class="banner__eyebrow"><ion-icon :icon="starOutline" /> {{ lomba.tag || 'Lomba' }}</span>
+            <h2 class="banner__title">{{ lomba.title }}</h2>
+            <p class="banner__text">Periode unggah: {{ lomba.periode }}</p>
+            <p class="banner__text">Batas akhir: {{ lomba.deadline }}</p>
+            <div v-if="lomba.idBidang" class="ketentuan">
+              <span class="ketentuan__chip"><ion-icon :icon="peopleOutline" /> {{ labelPeserta(lomba.jenisPeserta, lomba.minAnggota, lomba.maksAnggota) }}</span>
+              <span v-for="j in lomba.jenisKarya" :key="j" class="ketentuan__chip">
+                <ion-icon :icon="IKON_JENIS[j]" /> {{ LABEL_JENIS_KARYA[j] }}
               </span>
             </div>
+            <button v-if="adaPilihanLain" class="banner__ganti" type="button" @click="gantiLomba">Ganti lomba / bidang</button>
+          </section>
 
-            <div class="box">
-              <small class="box__label">Siswa Peserta Terpilih</small>
+          <!-- Data peserta -->
+          <section class="panel">
+            <div class="panel__head">
+              <div class="panel__icon"><ion-icon :icon="peopleOutline" /></div>
+              <div class="panel__text">
+                <h2 class="panel__title">Data Peserta</h2>
+                <p class="panel__desc">{{ lomba.jenisPeserta === 'tim' ? `Lomba beregu${teksAnggota(lomba.minAnggota, lomba.maksAnggota) ? ` (${teksAnggota(lomba.minAnggota, lomba.maksAnggota)} per tim)` : ''}: pilih ketua, isi nama tim & anggota` : 'Lomba perorangan: pilih siswa binaan' }}</p>
+              </div>
+            </div>
 
-              <div class="student">
-                <span class="student__avatar">{{ inisial(siswa.nama) }}</span>
-
-                <div class="student__text">
-                  <strong>{{ siswa.nama }}</strong>
-                  <small>NISN: {{ siswa.nisn }} • Kelas {{ siswa.kelas }}</small>
-                </div>
-
+            <div class="form">
+              <!-- Siswa binaan (ketua bila beregu) -->
+              <div class="field">
+                <span class="field__label">{{ lomba.jenisPeserta === 'tim' ? 'Ketua Tim (Siswa Binaan)' : 'Siswa Peserta' }} <i class="wajib">*</i></span>
                 <button
                   type="button"
-                  class="student__change"
-                  :aria-expanded="pilihSiswaTerbuka"
-                  aria-haspopup="listbox"
-                  @click="pilihSiswaTerbuka = !pilihSiswaTerbuka"
+                  class="field__box guru__pilih"
+                  :class="{ 'guru__pilih--buka': bukaSiswa }"
+                  :disabled="!siswaCocok.length"
+                  :aria-expanded="bukaSiswa"
+                  @click="toggleSiswa"
                 >
-                  Ganti <ion-icon :icon="chevronDownOutline" />
+                  <span class="guru__nama" :class="{ 'guru__nama--kosong': !siswaTerpilih }">
+                    {{ siswaTerpilih ? `${siswaTerpilih.nama} • Kelas ${siswaTerpilih.kelas}` : siswaCocok.length ? 'Pilih siswa binaan' : 'Belum ada siswa aktif yang sesuai jenjang lomba' }}
+                  </span>
+                  <ion-icon class="field__icon" :icon="bukaSiswa ? chevronUpOutline : chevronDownOutline" />
                 </button>
-              </div>
-
-              <ul v-if="pilihSiswaTerbuka" class="student-list" role="listbox" aria-label="Pilih siswa">
-                <li v-for="s in daftarSiswa" :key="s.nisn" role="option" :aria-selected="s.nisn === siswa.nisn">
-                  <button type="button" @click="pilihSiswa(s)">
-                    <strong>{{ s.nama }}</strong>
-                    <small>NISN: {{ s.nisn }} • Kelas {{ s.kelas }}</small>
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            <div class="box box--white">
-              <div class="contest__top">
-                <small class="box__label">Cabang Lomba</small>
-                <span v-if="cabang.idBidang" class="status status-gold">Buka s.d {{ cabang.batas }}</span>
-              </div>
-
-              <h3>{{ cabang.nama }}</h3>
-              <button type="button" class="student__change" @click="pilihCabang">
-                {{ cabang.idBidang ? 'Ganti Cabang' : 'Pilih Cabang Lomba' }} <ion-icon :icon="chevronDownOutline" />
-              </button>
-
-              <p class="contest__rule">
-                <ion-icon :icon="folderOutline" />
-                Batas Ukuran: Maks 25 MB • Format: PDF / High-Res PNG
-              </p>
-            </div>
-          </section>
-
-          <!-- 2. Detail karya -->
-          <section class="panel">
-            <div class="panel__head">
-              <h2><ion-icon :icon="bookOutline" /> 2. Informasi Detail Karya</h2>
-            </div>
-
-            <div class="field">
-              <label for="judul">Judul Karya Siswa <b>*</b></label>
-
-              <div class="input" :class="{ 'input--error': show('judul') }">
-                <input
-                  id="judul"
-                  v-model="form.judul"
-                  type="text"
-                  maxlength="100"
-                  placeholder="Contoh: Eksplorasi Pesona Bawah Laut Bunaken"
-                  :aria-invalid="!!show('judul')"
-                  @blur="touched.judul = true"
-                />
-                <ion-icon :icon="colorPaletteOutline" class="input__trail" />
-              </div>
-
-              <p v-if="show('judul')" class="error" role="alert">{{ show('judul') }}</p>
-              <p class="help">Gunakan judul representatif sesuai tema kearifan lokal Sulawesi Utara.</p>
-            </div>
-
-            <div class="field">
-              <div class="label-row">
-                <label for="deskripsi">Deskripsi &amp; Sinopsis Filosofi Karya <b>*</b></label>
-                <small :class="{ over: jumlahKata > 300 }">{{ jumlahKata }} / 300 kata</small>
-              </div>
-
-              <textarea
-                id="deskripsi"
-                v-model="form.deskripsi"
-                rows="5"
-                :class="{ 'textarea--error': show('deskripsi') }"
-                placeholder="Jelaskan makna, inspirasi, dan filosofi karya..."
-                :aria-invalid="!!show('deskripsi')"
-                @blur="touched.deskripsi = true"
-              />
-
-              <p v-if="show('deskripsi')" class="error" role="alert">{{ show('deskripsi') }}</p>
-            </div>
-          </section>
-
-          <!-- 3. Berkas -->
-          <section class="panel">
-            <div class="panel__head">
-              <h2><ion-icon :icon="documentAttachOutline" /> 3. Berkas &amp; Dokumen Juknis</h2>
-              <small class="tag">{{ cabang.lomba || 'Lomba' }}</small>
-            </div>
-
-            <p v-if="cabang.idBidang" class="help">
-              Bentuk karya lomba ini: <b>{{ ringkasJenis(cabang.jenisKarya) }}</b> • {{ labelPeserta(cabang.jenisPeserta, cabang.minAnggota, cabang.maksAnggota) }}
-            </p>
-
-            <div v-if="perluBerkas" class="field">
-              <div class="label-row label-row--top">
-                <span class="label">Berkas Utama Karya <b>*</b></span>
-                <small class="hint">{{ ringkasJenis(cabang.jenisKarya.filter((j) => j !== 'video')) }} maks 25 MB</small>
-              </div>
-
-              <input
-                ref="utamaInput"
-                type="file"
-                class="sr-only"
-                :accept="acceptBerkas(cabang.jenisKarya)"
-                @change="pilihUtama"
-              />
-
-              <div v-if="berkasUtama" class="main-file">
-                <span class="pdf-tile"><ion-icon :icon="documentsOutline" /></span>
-
-                <div class="main-file__text">
-                  <strong>{{ berkasUtama.name }}</strong>
-                  <small>
-                    {{ ukuran(berkasUtama) }}
-                    <span class="ok"><ion-icon :icon="checkmarkCircleOutline" /> Sesuai Format</span>
-                  </small>
-                </div>
-
-                <button type="button" class="act act--blue" aria-label="Lihat berkas" @click="lihatBerkas">
-                  <ion-icon :icon="eyeOutline" />
-                </button>
-
-                <button type="button" class="act act--red" aria-label="Hapus berkas" @click="hapusUtama">
-                  <ion-icon :icon="trashOutline" />
-                </button>
-              </div>
-
-              <button
-                v-else
-                type="button"
-                class="upload"
-                :class="{ 'upload--error': show('berkas') }"
-                @click="utamaInput?.click()"
-              >
-                <ion-icon :icon="cloudUploadOutline" />
-                <strong>Pilih Berkas Utama Karya</strong>
-                <small>{{ ringkasJenis(cabang.jenisKarya.filter((j) => j !== 'video')) }}, maksimal 25 MB</small>
-              </button>
-
-              <p v-if="show('berkas')" class="error" role="alert">{{ show('berkas') }}</p>
-            </div>
-
-            <div class="field">
-              <span class="label">Dokumen Kelengkapan Administrasi <b>*</b></span>
-
-              <input
-                ref="adminInput"
-                type="file"
-                class="sr-only"
-                accept=".pdf,application/pdf"
-                @change="pilihAdmin"
-              />
-
-              <div
-                v-for="d in dokumenAdmin"
-                :key="d.key"
-                class="admin"
-                :class="{ 'admin--done': d.file, 'admin--error': show(d.key) }"
-              >
-                <div class="admin__row">
-                  <span class="admin__icon"><ion-icon :icon="d.icon" /></span>
-
-                  <div class="admin__text">
-                    <strong>{{ d.judul }}</strong>
-                    <small>{{ d.file ? d.file.name : d.sub }}</small>
+                <div v-if="bukaSiswa" class="guru__panel">
+                  <div class="guru__cari">
+                    <ion-icon :icon="searchOutline" />
+                    <input ref="inputCariSiswa" v-model="cariSiswa" type="search" placeholder="Cari nama, NISN, atau kelas..." />
+                    <button v-if="cariSiswa" type="button" class="guru__hapus" aria-label="Hapus pencarian" @click="cariSiswa = ''">
+                      <ion-icon :icon="closeOutline" />
+                    </button>
+                  </div>
+                  <div class="guru__daftar">
+                    <button
+                      v-for="s in siswaTampil"
+                      :key="s.id"
+                      type="button"
+                      class="guru__opsi"
+                      :class="{ 'guru__opsi--on': form.idSiswa === s.id }"
+                      @click="pilihSiswa(s.id)"
+                    >
+                      <span class="guru__avatar">{{ inisial(s.nama) }}</span>
+                      <span class="guru__teks"><b>{{ s.nama }}</b><small>NISN {{ s.nisn || '-' }} • Kelas {{ s.kelas }}</small></span>
+                      <ion-icon v-if="form.idSiswa === s.id" class="guru__cek" :icon="checkmarkCircle" />
+                    </button>
+                    <p v-if="!siswaTampil.length" class="guru__kosong">Siswa dengan kata "{{ cariSiswa }}" tidak ditemukan.</p>
                   </div>
                 </div>
-
-                <div class="admin__foot">
-                  <span class="status" :class="d.file ? 'status-green' : 'status-amber'">
-                    <ion-icon :icon="d.file ? checkmarkCircleOutline : timeOutline" />
-                    {{ d.file ? 'Terunggah' : 'Siap Unggah' }}
-                  </span>
-
-                  <button type="button" class="link" @click="bukaAdmin(d.key)">
-                    {{ d.file ? 'Ganti Berkas' : 'Pilih Berkas' }}
-                  </button>
-                </div>
-
-                <p v-if="show(d.key)" class="error" role="alert">{{ show(d.key) }}</p>
+                <small class="field__hint">Hanya siswa aktif di sekolah Anda{{ lomba.jenjang.length ? ` dengan jenjang ${lomba.jenjang.join(' / ')}` : '' }}.</small>
               </div>
-            </div>
 
-            <div class="field">
-              <label for="tautan">
-                {{ perluVideo ? 'Tautan Video Karya (YouTube / Google Drive)' : 'Tautan Pendukung / Video Proses Karya' }}
-                <b v-if="perluVideo">*</b><i v-else>(Opsional)</i>
+              <label v-if="lomba.jenisPeserta === 'tim'" class="field">
+                <span class="field__label">Nama Tim / Kelompok <i class="wajib">*</i></span>
+                <span class="field__box">
+                  <input v-model="form.namaTim" class="field__input" type="text" maxlength="100" placeholder="Contoh: Paduan Suara SMAN 7 Manado" />
+                  <ion-icon class="field__icon" :icon="idCardOutline" />
+                </span>
               </label>
 
-              <div class="input" :class="{ 'input--error': show('tautan') }">
-                <ion-icon :icon="linkOutline" class="input__lead" />
-                <input
-                  id="tautan"
-                  v-model.trim="form.tautan"
-                  type="url"
-                  inputmode="url"
-                  placeholder="https://youtu.be/..."
-                  :aria-invalid="!!show('tautan')"
-                  @blur="touched.tautan = true"
-                />
+              <div v-if="lomba.jenisPeserta === 'tim'" class="field">
+                <span class="field__label">
+                  Anggota Tim <i class="wajib">*</i>
+                  <small class="anggota__hitung">{{ 1 + form.anggota.length }}{{ lomba.maksAnggota ? ` / ${lomba.maksAnggota}` : '' }} orang</small>
+                </span>
+                <span class="field__box field__box--readonly">
+                  <span class="anggota__no">1</span>
+                  <input :value="`${siswaTerpilih?.nama || 'Pilih ketua di atas'} (ketua)`" class="field__input" type="text" readonly />
+                </span>
+                <span v-for="(_, i) in form.anggota" :key="i" class="field__box">
+                  <span class="anggota__no">{{ i + 2 }}</span>
+                  <input v-model="form.anggota[i]" class="field__input" type="text" maxlength="100" :placeholder="`Nama lengkap anggota ${i + 2}`" />
+                  <button
+                    v-if="1 + form.anggota.length > minTim"
+                    type="button"
+                    class="anggota__hapus"
+                    :aria-label="`Hapus anggota ${i + 2}`"
+                    @click="form.anggota.splice(i, 1)"
+                  >
+                    <ion-icon :icon="closeOutline" />
+                  </button>
+                </span>
+                <button v-if="1 + form.anggota.length < maksTim" type="button" class="anggota__tambah" @click="form.anggota.push('')">
+                  <ion-icon :icon="addOutline" /> Tambah anggota
+                </button>
+                <small class="field__hint">
+                  {{ teksAnggota(lomba.minAnggota, lomba.maksAnggota) ? `Ketentuan lomba: ${teksAnggota(lomba.minAnggota, lomba.maksAnggota)} per tim, termasuk ketua.` : 'Siswa yang dipilih di atas tercatat sebagai ketua tim.' }}
+                </small>
               </div>
 
-              <p v-if="show('tautan')" class="error" role="alert">{{ show('tautan') }}</p>
-              <p class="help">{{ perluVideo ? 'Atur akses video ke Unlisted / siapa saja yang memiliki tautan.' : 'Tautan video timelapse pembuatan atau demonstrasi presentasi karya.' }}</p>
+              <label class="field">
+                <span class="field__label">Asal Sekolah</span>
+                <span class="field__box field__box--readonly">
+                  <input :value="akun?.sekolah || '-'" class="field__input" type="text" readonly />
+                  <ion-icon class="field__icon" :icon="schoolOutline" />
+                </span>
+              </label>
+
+              <label class="field">
+                <span class="field__label">Guru Pembimbing</span>
+                <span class="field__box field__box--readonly">
+                  <input :value="akun ? `${akun.nama}${akun.nuptk ? ` • NUPTK ${akun.nuptk}` : ''}` : '-'" class="field__input" type="text" readonly />
+                  <ion-icon class="field__icon" :icon="personCircleOutline" />
+                </span>
+                <small class="field__hint">Anda otomatis tercatat sebagai guru pembimbing karya ini.</small>
+              </label>
             </div>
           </section>
 
-          <!-- 4. Validasi guru -->
+          <!-- Karya -->
           <section class="panel">
             <div class="panel__head">
-              <h2><ion-icon :icon="checkboxOutline" /> 4. Validasi Guru Pembimbing</h2>
+              <div class="panel__icon"><ion-icon :icon="IKON_JENIS[lomba.jenisKarya[0] ?? 'dokumen']" /></div>
+              <div class="panel__text">
+                <h2 class="panel__title">Karya</h2>
+                <p class="panel__desc">Bentuk karya: {{ ringkasJenis(lomba.jenisKarya) }}</p>
+              </div>
             </div>
 
-            <label class="check" :class="{ 'check--error': show('orisinal') }">
-              <input v-model="form.orisinal" type="checkbox" />
-              <span class="check__box"><ion-icon :icon="checkmark" /></span>
-              <span class="check__text">
-                Saya telah meninjau orisinalitas karya dan memastikan karya ini murni hasil
-                ciptaan siswa, tidak melanggar hak cipta, serta memenuhi petunjuk teknis FLS2N
-                Dikda Sulut {{ new Date().getFullYear() }}.
-              </span>
-            </label>
-            <p v-if="show('orisinal')" class="error" role="alert">{{ show('orisinal') }}</p>
+            <div class="form">
+              <label class="field">
+                <span class="field__label">Judul Karya <i class="wajib">*</i></span>
+                <span class="field__box">
+                  <input v-model="form.judulKarya" class="field__input" type="text" maxlength="255" placeholder="Judul karya siswa" />
+                  <ion-icon class="field__icon" :icon="createOutline" />
+                </span>
+              </label>
 
-            <label class="check" :class="{ 'check--error': show('sinkron') }">
-              <input v-model="form.sinkron" type="checkbox" />
-              <span class="check__box"><ion-icon :icon="checkmark" /></span>
-              <span class="check__text">
-                Data identitas siswa (Nama, NISN, Jenjang) dan kelengkapan berkas telah
-                saya periksa dan sesuai dengan data resmi sekolah.
-              </span>
-            </label>
-            <p v-if="show('sinkron')" class="error" role="alert">{{ show('sinkron') }}</p>
-
-            <div class="teacher">
-              <span class="teacher__icon"><ion-icon :icon="personCircleOutline" /></span>
-
-              <div class="teacher__text">
-                <strong>{{ guru.nama }}</strong>
-                <small>NUPTK: {{ guru.nuptk }} • {{ guru.bidang }}</small>
+              <!-- Berkas karya utama (dokumen / gambar) -->
+              <div v-if="perluBerkas" class="field">
+                <span class="field__label">Berkas Karya <i class="wajib">*</i></span>
+                <div class="karya" :class="{ 'karya--ada': karyaFile }" role="button" @click="karyaInput?.click()">
+                  <div v-if="pratinjau" class="karya__gambar" :style="{ backgroundImage: `url(${pratinjau})` }"></div>
+                  <div v-else class="karya__ikon"><ion-icon :icon="karyaFile ? documentTextOutline : cloudUploadOutline" /></div>
+                  <div class="karya__teks">
+                    <b>{{ karyaFile ? karyaFile.name : 'Pilih berkas karya' }}</b>
+                    <small>{{ karyaFile ? formatSize(karyaFile.size) + ' • ketuk untuk mengganti' : `${ringkasJenis(lomba.jenisKarya.filter((j) => j !== 'video'))} • maks. ${MAKS_KARYA_MB} MB` }}</small>
+                  </div>
+                </div>
+                <input ref="karyaInput" class="hidden" type="file" :accept="acceptBerkas(lomba.jenisKarya)" @change="pilihKarya" />
               </div>
 
-              <span class="status status-outline">
-                <ion-icon :icon="lockClosedOutline" />
-                Otorisasi<br />Aktif
-              </span>
+              <!-- Tautan video -->
+              <label v-if="perluVideo" class="field">
+                <span class="field__label">Tautan Video Karya (YouTube / Google Drive) <i class="wajib">*</i></span>
+                <span class="field__box">
+                  <ion-icon class="field__icon field__icon--left" :icon="linkOutline" />
+                  <input v-model="form.videoUrl" class="field__input" type="url" placeholder="https://" />
+                </span>
+                <small class="field__hint">Atur akses video ke "Tidak Publik (Unlisted)" atau "Siapa saja yang memiliki tautan".</small>
+              </label>
+
+              <label class="field">
+                <span class="field__row">
+                  <span class="field__label">{{ lomba.jenisKarya.includes('dokumen') ? 'Ringkasan / Pengantar Karya' : 'Deskripsi Karya' }} <i class="wajib">*</i></span>
+                  <small class="field__counter" :class="{ 'field__counter--over': jumlahKata > maxKata }">{{ jumlahKata }} / {{ maxKata }} Kata</small>
+                </span>
+                <textarea v-model="form.sinopsis" class="field__textarea" rows="5" placeholder="Ceritakan ide, makna, atau proses pembuatan karya (min. 20 kata)"></textarea>
+              </label>
             </div>
           </section>
 
-          <!-- Aksi (menempel di bawah saat digulir) -->
-          <div class="dock dock--sticky">
-            <div class="dock__row">
-              <button type="button" class="btn-outline" :disabled="mengirim" @click="simpanDraf">
-                <ion-icon :icon="saveOutline" />
-                Draf
-              </button>
-
-              <button type="button" class="btn-validate" :disabled="mengirim" :aria-busy="mengirim" @click="kirim">
-                {{ mengirim ? 'Mengirim...' : 'Verifikasi & Kirim Karya' }}
-                <ion-icon :icon="sendOutline" />
-              </button>
+          <!-- Berkas administrasi -->
+          <section class="panel">
+            <div class="panel__head">
+              <div class="panel__icon"><ion-icon :icon="documentAttachOutline" /></div>
+              <div class="panel__text">
+                <h2 class="panel__title">Berkas Administrasi</h2>
+                <p class="panel__desc">Format PDF, maks. 5 MB per berkas</p>
+              </div>
+              <span class="panel__count">{{ berkas.length }} Berkas</span>
             </div>
 
-            <p class="dock__note">
-              <ion-icon :icon="checkmarkCircleOutline" />
-              Enkripsi data dinas terverifikasi BSrE • SIKARYA Dikda Sulut
-            </p>
-          </div>
+            <div class="files">
+              <div v-for="(b, i) in berkas" :key="b.name" class="file">
+                <div class="file__icon"><ion-icon :icon="documentTextOutline" /><small>PDF</small></div>
+                <div class="file__text">
+                  <div class="file__top">
+                    <b class="file__name">{{ b.name }}</b>
+                    <span class="file__badge">{{ b.badge }}</span>
+                  </div>
+                  <p v-if="berkasFile[i]" class="file__meta">{{ berkasFile[i]!.name }} • {{ formatSize(berkasFile[i]!.size) }}</p>
+                  <p v-else class="file__meta">Belum ada berkas dipilih</p>
+                </div>
+                <button class="file__change" type="button" @click="pilihFile(i)">{{ berkasFile[i] ? 'Ganti' : 'Pilih' }}</button>
+              </div>
+            </div>
+            <input ref="fileInput" class="hidden" type="file" accept="application/pdf" @change="gantiFile" />
 
-        </main>
+            <div class="notice">
+              <ion-icon :icon="shieldCheckmarkOutline" />
+              <p v-if="berkasLengkap">Seluruh berkas administrasi sudah dipilih.</p>
+              <p v-else>Format surat orisinalitas dapat diunduh dari Dokumen Resmi di menu.</p>
+            </div>
+          </section>
+
+          <!-- Aksi -->
+          <div class="actions">
+            <button class="actions__btn actions__btn--primary" type="button" :disabled="jumlahKata > maxKata || mengirim || !lomba.idBidang" @click="kirim">
+              <ion-icon :icon="sendOutline" /> {{ mengirim ? 'Mengirim Karya...' : 'Kirim Karya ke Penjurian' }}
+            </button>
+            <button class="actions__btn actions__btn--outline" type="button" @click="simpanDraf">
+              <ion-icon :icon="saveOutline" /> Simpan Draf Isian
+            </button>
+          </div>
+          </template>
+        </div>
       </div>
     </ion-content>
-
   </ion-page>
 </template>
 
-
 <script setup lang="ts">
+/**
+ * Unggah karya oleh guru pembimbing — alur sama dengan formulir siswa:
+ * pilih lomba & bidang → data peserta (siswa binaan sebagai peserta/ketua tim) → karya → berkas administrasi.
+ */
 import AppTopbar from '../../components/AppTopbar.vue';
-
-import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { ref, reactive, computed, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
-
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
-  IonPage,
-  IonContent,
-  IonIcon
-} from '@ionic/vue';
-
-import {
-  checkmark,
-  cloudUploadOutline,
-  idCardOutline,
-  checkmarkCircleOutline,
-  chevronDownOutline,
-  folderOutline,
-  bookOutline,
-  colorPaletteOutline,
-  documentAttachOutline,
-  documentsOutline,
-  eyeOutline,
-  trashOutline,
-  shieldCheckmarkOutline,
-  personCircleOutline,
-  timeOutline,
-  linkOutline,
-  checkboxOutline,
-  lockClosedOutline,
-  saveOutline,
-  sendOutline
+  starOutline, peopleOutline, idCardOutline, schoolOutline, documentAttachOutline, documentTextOutline,
+  shieldCheckmarkOutline, linkOutline, imageOutline, videocamOutline, cloudUploadOutline, sendOutline, saveOutline,
+  createOutline, calendarOutline, addOutline, closeOutline, searchOutline, chevronDownOutline, chevronUpOutline,
+  checkmarkCircle, personCircleOutline,
 } from 'ionicons/icons';
 
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
-import { kirimKaryaLengkap, ambilSiswaAktif, ambilBidangDibuka, type SiswaRingkas, type BidangDibuka } from '../../services/guruService';
+import { useAkunGuru } from '../../composables/useAkunGuru';
+import { kirimKaryaLengkap, ambilSiswaAktif, type SiswaRingkas } from '../../services/guruService';
+import { ambilDaftarLomba, type LombaSiswa } from '../../services/siswaService';
+import { sedangUnggah, hariIniWita } from '../../lib/tahapanLomba';
+import { fmtTanggal } from '../../lib/tanggal';
 import {
-  labelPeserta, acceptBerkas, butuhBerkas, cekBerkasKarya, ringkasJenis, POLA_VIDEO,
+  LABEL_JENIS_KARYA, labelPeserta, teksAnggota, acceptBerkas, butuhBerkas, cekBerkasKarya, ringkasJenis, POLA_VIDEO,
   type JenisKarya, type JenisPeserta,
 } from '../../lib/jenisKarya';
-import { useAkunGuru } from '../../composables/useAkunGuru';
 
 const route = useRoute();
-const { kembali, buka, bukaBantuan, konfirmasi, jalankan, toast, pilihRadio } = useGuruAksi();
+const { kembali, buka, jalankan, toast, konfirmasi, pilihRadio } = useGuruAksi();
 const { akun } = useAkunGuru();
 
-/* ---------- Data pokok dari database ---------- */
+const IKON_JENIS: Record<JenisKarya, string> = { dokumen: documentTextOutline, gambar: imageOutline, video: videocamOutline };
+const maxKata = 200;
+const MAKS_KARYA_MB = 20;
+const KUNCI_DRAF = 'sikarya-draf-unggah-karya-guru';
 
-const daftarSiswa = ref<SiswaRingkas[]>([]);
-const KOSONG: SiswaRingkas = { id: 0, nama: 'Belum ada siswa aktif', nisn: '-', kelas: '-' };
-
-// Siswa awal bisa dikirim dari halaman lain: /guruunggahkarya?nisn=...
-const siswa = ref<SiswaRingkas>(KOSONG);
-const pilihSiswaTerbuka = ref(false);
-
-function pilihSiswa(s: SiswaRingkas) {
-  siswa.value = s;
-  pilihSiswaTerbuka.value = false;
-}
-
-function inisial(nama: string) {
-  return nama
-    .split(' ')
-    .map((k) => k[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-}
-
-const daftarBidang = ref<BidangDibuka[]>([]);
-const cabang = reactive({
+const lomba = reactive({
+  id: 0,
   idBidang: 0,
-  lomba: '',
-  nama: 'Belum ada cabang lomba dipilih',
-  batas: '-',
+  tag: '',
+  title: 'Memuat data lomba...',
+  deadline: '-',
+  periode: '-',
+  jenjang: [] as string[],
   jenisKarya: ['dokumen'] as JenisKarya[],
   jenisPeserta: 'perorangan' as JenisPeserta,
   minAnggota: null as number | null,
   maksAnggota: null as number | null,
 });
-const perluBerkas = computed(() => butuhBerkas(cabang.jenisKarya));
-const perluVideo = computed(() => cabang.jenisKarya.includes('video'));
+/** Batas jumlah orang per tim (termasuk ketua); bila admin tidak mengatur: 1–10. */
+const minTim = computed(() => lomba.minAnggota ?? 1);
+const maksTim = computed(() => lomba.maksAnggota ?? 10);
 
-function setCabang(b: BidangDibuka) {
-  Object.assign(cabang, {
-    idBidang: b.idBidang,
-    lomba: b.lomba,
-    nama: `${b.lomba} – ${b.bidang}`,
+const form = reactive({ idSiswa: 0, namaTim: '', anggota: [] as string[], videoUrl: '', sinopsis: '', judulKarya: '' });
+
+/** Sesuaikan jumlah kolom anggota dengan ketentuan bidang (tanpa menghapus nama yang sudah diisi). */
+function rapikanAnggota() {
+  if (lomba.jenisPeserta !== 'tim') {
+    form.anggota = [];
+    return;
+  }
+  const lain = form.anggota.slice(0, maksTim.value - 1);
+  while (1 + lain.length < minTim.value) lain.push('');
+  form.anggota = lain;
+}
+const adaPilihanLain = ref(false);
+/** Pesan bila tidak ada lomba yang sedang menerima karya ('' = ada). */
+const tutupPesan = ref('');
+
+/* ---------- Siswa binaan (dengan pencarian) ---------- */
+const daftarSiswa = ref<SiswaRingkas[]>([]);
+const bukaSiswa = ref(false);
+const cariSiswa = ref('');
+const inputCariSiswa = ref<HTMLInputElement | null>(null);
+const inisial = (nama: string) => nama.split(' ').filter(Boolean).map((k) => k[0]).slice(0, 2).join('').toUpperCase();
+/** Siswa yang jenjangnya sesuai lomba (lomba tanpa jenjang = semua). */
+const siswaCocok = computed(() =>
+  daftarSiswa.value.filter((s) => !lomba.jenjang.length || !s.jenjang || lomba.jenjang.includes(s.jenjang)),
+);
+const siswaTerpilih = computed(() => siswaCocok.value.find((s) => s.id === form.idSiswa) ?? null);
+const siswaTampil = computed(() => {
+  const q = cariSiswa.value.trim().toLowerCase();
+  return q ? siswaCocok.value.filter((s) => `${s.nama} ${s.nisn} ${s.kelas}`.toLowerCase().includes(q)) : siswaCocok.value;
+});
+function toggleSiswa() {
+  bukaSiswa.value = !bukaSiswa.value;
+  cariSiswa.value = '';
+  if (bukaSiswa.value) setTimeout(() => inputCariSiswa.value?.focus(), 50);
+}
+function pilihSiswa(id: number) {
+  form.idSiswa = id;
+  bukaSiswa.value = false;
+  cariSiswa.value = '';
+}
+
+const perluBerkas = computed(() => butuhBerkas(lomba.jenisKarya));
+const perluVideo = computed(() => lomba.jenisKarya.includes('video'));
+
+const formatBatas = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA'
+    : 'Belum ditentukan';
+
+function terapkanBidang(l: LombaSiswa, idBidang: number) {
+  const b = l.bidang.find((x) => x.id === idBidang) ?? l.bidang[0]!;
+  const bidangBerubah = lomba.idBidang !== b.id;
+  Object.assign(lomba, {
+    id: l.id,
+    idBidang: b.id,
+    tag: [l.kategori, b.nama].filter(Boolean).join(' • '),
+    title: l.nama,
+    deadline: formatBatas(l.batas),
+    periode: l.jadwal.mulaiUnggah && l.jadwal.batasUnggah
+      ? `${fmtTanggal(l.jadwal.mulaiUnggah, true)} – ${fmtTanggal(l.jadwal.batasUnggah, true)}`
+      : formatBatas(l.batas),
+    jenjang: l.jenjang,
     jenisKarya: b.jenisKarya,
     jenisPeserta: b.jenisPeserta,
     minAnggota: b.minAnggota,
     maksAnggota: b.maksAnggota,
-    batas: b.batas
-      ? new Date(b.batas).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
-      : 'ditentukan panitia'
   });
-  // Berkas yang sudah dipilih tetapi tidak sesuai jenis karya lomba baru dihapus.
-  if (berkasUtama.value && cekBerkasKarya(berkasUtama.value, b.jenisKarya, 25)) {
-    berkasUtama.value = null;
-    pesanBerkas.berkas = '';
+  if (bidangBerubah) hapusKarya();
+  rapikanAnggota();
+  // Siswa yang jenjangnya tidak sesuai lomba baru dilepas.
+  if (form.idSiswa && !siswaCocok.value.some((s) => s.id === form.idSiswa)) form.idSiswa = 0;
+}
+
+/** Pilih lomba (dari ?id= atau dari daftar) lalu bidangnya. */
+async function muatLomba(paksaPilih = false): Promise<boolean> {
+  let id = paksaPilih ? 0 : Number(route.query.id ?? 0);
+  const semua = await jalankan('Memuat daftar lomba...', ambilDaftarLomba);
+  if (!semua) return false;
+  // Hanya lomba yang periode unggahnya sedang berjalan dan sudah punya bidang.
+  const daftar = semua.filter((l) => sedangUnggah(l.jadwal) && l.bidang.length);
+  adaPilihanLain.value = daftar.reduce((n, l) => n + l.bidang.length, 0) > 1;
+  tutupPesan.value = '';
+
+  // Dari tombol daftar di Katalog Lomba (?id=&bidang=): langsung ke lomba & bidang itu, tanpa memilih lagi.
+  const idBidangQ = paksaPilih ? 0 : Number(route.query.bidang ?? 0);
+  if (id && idBidangQ) {
+    const target = semua.find((l) => l.id === id);
+    const b = target?.bidang.find((x) => x.id === idBidangQ);
+    if (!target || !b) {
+      toast('Lomba atau bidang tersebut tidak ditemukan.', 'danger');
+      return false;
+    }
+    if (!sedangUnggah(target.jadwal)) {
+      tutupPesan.value = target.jadwal.mulaiUnggah && target.jadwal.mulaiUnggah > hariIniWita()
+        ? `Unggah karya ${target.nama} dibuka ${fmtTanggal(target.jadwal.mulaiUnggah)}.`
+        : `Periode unggah karya ${target.nama} sudah ditutup.`;
+      return true;
+    }
+    terapkanBidang(target, b.id);
+    return true;
   }
+
+  if (!daftar.length) {
+    const hari = hariIniWita();
+    const berikut = semua
+      .map((l) => ({ l, mulai: l.jadwal.mulaiUnggah || l.jadwal.mulaiDaftar }))
+      .filter((x) => x.mulai && x.mulai > hari)
+      .sort((a, b) => a.mulai.localeCompare(b.mulai))[0];
+    tutupPesan.value = berikut
+      ? `Unggah karya berikutnya dibuka ${fmtTanggal(berikut.mulai)} untuk ${berikut.l.nama}.`
+      : 'Saat ini tidak ada lomba yang sedang menerima karya. Anda akan mendapat notifikasi saat lomba baru dibuka.';
+    return true;
+  }
+  if (id && !daftar.some((l) => l.id === id)) {
+    toast('Periode unggah lomba tersebut tidak sedang dibuka. Pilih lomba lain.', 'warning');
+    id = 0;
+  }
+  if (!id) {
+    if (daftar.length === 1) id = daftar[0]!.id;
+    else {
+      const p = await pilihRadio('Pilih Lomba', daftar.map((l) => ({ label: l.nama, value: String(l.id) })), 'Lanjut');
+      if (!p) return false;
+      id = Number(p);
+    }
+  }
+  const l = daftar.find((x) => x.id === id);
+  if (!l) {
+    toast('Lomba tidak ditemukan.', 'danger');
+    return false;
+  }
+  const dariQuery = paksaPilih ? undefined : l.bidang.find((b) => String(b.id) === String(route.query.bidang ?? ''));
+  let idBidang = dariQuery?.id ?? l.bidang[0]!.id;
+  if (!dariQuery && l.bidang.length > 1) {
+    const p = await pilihRadio(
+      'Pilih Bidang Lomba',
+      l.bidang.map((b) => ({ label: `${b.nama} — ${ringkasJenis(b.jenisKarya)}`, value: String(b.id) })),
+      'Lanjut',
+    );
+    if (!p) return false;
+    idBidang = Number(p);
+  }
+  terapkanBidang(l, idBidang);
+  return true;
 }
 
-async function pilihCabang() {
-  if (!daftarBidang.value.length) return toast('Belum ada lomba yang sedang dibuka.', 'warning');
-  const p = await pilihRadio(
-    'Pilih Cabang Lomba',
-    daftarBidang.value.map((b) => ({ label: `${b.lomba} • ${b.bidang} (${ringkasJenis(b.jenisKarya)})`, value: String(b.idBidang) })),
-    'Pilih'
-  );
-  const b = daftarBidang.value.find((x) => String(x.idBidang) === p);
-  if (b) setCabang(b);
+async function gantiLomba() {
+  await muatLomba(true);
+  muatDraf();
 }
 
-const guru = computed(() => ({
-  nama: akun.value?.nama ?? '-',
-  nuptk: akun.value?.nuptk ?? '-',
-  bidang: akun.value?.mapel ? `Pembimbing ${akun.value.mapel}` : 'Guru Pembimbing'
-}));
-
-/** Muat siswa aktif & lomba dibuka. Dipanggil saat halaman dibuka. */
-async function muatDataPokok() {
+function muatDraf() {
   try {
-    const [s, b] = await Promise.all([ambilSiswaAktif().catch(() => [] as SiswaRingkas[]), ambilBidangDibuka()]);
-    daftarSiswa.value = s;
-    daftarBidang.value = b;
-    const nisnAwal = String(route.query.nisn ?? '');
-    siswa.value = s.find((x) => x.nisn === nisnAwal) ?? (siswa.value.id ? siswa.value : s[0] ?? KOSONG);
-    if (!cabang.idBidang && b.length === 1) setCabang(b[0]);
-    if (!s.length) toast('Belum ada siswa aktif di sekolah Anda.', 'warning');
-  } catch (e) {
-    console.error(e);
-    toast('Gagal memuat data siswa / lomba.', 'danger');
+    const d = JSON.parse(localStorage.getItem(KUNCI_DRAF) ?? 'null');
+    if (d && d.idBidang === lomba.idBidang) {
+      const idSiswa = form.idSiswa; // siswa dari ?nisn= didahulukan
+      Object.assign(form, d.form, { anggota: Array.isArray(d.form?.anggota) ? d.form.anggota : [] });
+      if (idSiswa) form.idSiswa = idSiswa;
+    }
+    rapikanAnggota();
+  } catch {
+    /* abaikan */
   }
+  if (form.idSiswa && !siswaCocok.value.some((s) => s.id === form.idSiswa)) form.idSiswa = 0;
 }
 
-/* ---------- Form ---------- */
-
-const form = reactive({
-  judul: '',
-  deskripsi: '',
-  tautan: '',
-  orisinal: false,
-  sinkron: false
+// Dari halaman lain: /guruunggahkarya?nisn=<siswa>&id=<lomba>&bidang=<bidang>. Draf isian dimuat ulang jika ada.
+onIonViewWillEnter(async () => {
+  try {
+    daftarSiswa.value = await ambilSiswaAktif();
+  } catch (e) {
+    daftarSiswa.value = [];
+    toast(e instanceof Error ? e.message : 'Gagal memuat data siswa.', 'warning');
+  }
+  if (!(await muatLomba())) return kembali(GURU_ROUTES.karya);
+  if (tutupPesan.value) return;
+  const nisn = String(route.query.nisn ?? '');
+  const dariNisn = nisn ? siswaCocok.value.find((s) => s.nisn === nisn) : null;
+  if (dariNisn) form.idSiswa = dariNisn.id;
+  else if (nisn && daftarSiswa.value.some((s) => s.nisn === nisn)) toast('Jenjang siswa tersebut tidak sesuai dengan lomba ini.', 'warning');
+  muatDraf();
 });
 
-const touched = reactive<Record<string, boolean>>({});
-const dicoba = ref(false);
+/* ---------- Berkas karya utama ---------- */
+const karyaFile = ref<File | null>(null);
+const karyaInput = ref<HTMLInputElement | null>(null);
+const pratinjau = ref('');
+
+function hapusKarya() {
+  karyaFile.value = null;
+  if (pratinjau.value) URL.revokeObjectURL(pratinjau.value);
+  pratinjau.value = '';
+}
+
+function pilihKarya(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  const salah = cekBerkasKarya(file, lomba.jenisKarya, MAKS_KARYA_MB);
+  if (salah) return toast(salah, 'danger');
+  hapusKarya();
+  karyaFile.value = file;
+  if (file.type.startsWith('image/')) pratinjau.value = URL.createObjectURL(file);
+}
+
+onUnmounted(hapusKarya);
+
+/* ---------- Berkas administrasi ---------- */
+const berkas = computed(() => [
+  {
+    name: lomba.jenisPeserta === 'tim' ? 'Kartu Pelajar Seluruh Anggota Tim' : 'Kartu Pelajar',
+    badge: 'Wajib',
+  },
+  { name: 'Surat Pengantar Sekolah', badge: 'Wajib' },
+  { name: 'Surat Pernyataan Orisinalitas', badge: 'Bermeterai' },
+]);
+const berkasFile = ref<(File | null)[]>([null, null, null]);
+const berkasLengkap = computed(() => berkasFile.value.every(Boolean));
+const fileInput = ref<HTMLInputElement | null>(null);
+const fileIndex = ref(0);
 const mengirim = ref(false);
 
-const jumlahKata = computed(() => form.deskripsi.trim().split(/\s+/).filter(Boolean).length);
+const jumlahKata = computed(() => form.sinopsis.trim().split(/\s+/).filter(Boolean).length);
+const formatSize = (bytes: number) => (bytes / 1024 / 1024).toFixed(1) + ' MB';
 
-/* ---------- Berkas ---------- */
+const pilihFile = (i: number) => {
+  fileIndex.value = i;
+  fileInput.value?.click();
+};
 
-const MB = 1024 * 1024;
-
-const pesanBerkas = reactive<Record<string, string>>({});
-
-function ukuran(file: File) {
-  const mb = file.size / MB;
-  return mb >= 1 ? mb.toFixed(1) + ' MB' : Math.ceil(file.size / 1024) + ' KB';
-}
-
-// Berkas utama
-const berkasUtama = ref<File | null>(null);
-const utamaInput = ref<HTMLInputElement | null>(null);
-
-function pilihUtama(e: Event) {
+const gantiFile = (e: Event) => {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
-  pesanBerkas.berkas = '';
-  if (file) {
-    const salah = cekBerkasKarya(file, cabang.jenisKarya, 25);
-    berkasUtama.value = salah ? null : file;
-    pesanBerkas.berkas = salah;
-  }
   input.value = '';
-}
+  if (!file) return;
+  if (file.type !== 'application/pdf') return toast('Berkas harus berformat PDF.', 'danger');
+  if (file.size > 5 * 1024 * 1024) return toast('Ukuran berkas maksimal 5 MB.', 'danger');
+  berkasFile.value[fileIndex.value] = file;
+};
 
-function hapusUtama() {
-  berkasUtama.value = null;
-  pesanBerkas.berkas = '';
-}
-
-function lihatBerkas() {
-  if (!berkasUtama.value) return;
-  // Pratinjau berkas langsung dari perangkat (belum diunggah)
-  const url = URL.createObjectURL(berkasUtama.value);
-  window.open(url, '_blank', 'noopener');
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-// Dokumen administrasi
-const dokumenAdmin = reactive([
-  {
-    key: 'orisinalitas',
-    judul: 'Surat Orisinalitas',
-    sub: 'Bermaterai 10.000 (PDF)',
-    icon: shieldCheckmarkOutline,
-    file: null as File | null
-  },
-  {
-    key: 'rekomendasi',
-    judul: 'Surat Rekomendasi',
-    sub: 'Kepala Sekolah (PDF)',
-    icon: personCircleOutline,
-    file: null as File | null
+/* ---------- Validasi & kirim ---------- */
+function cekForm(): string {
+  if (!lomba.idBidang) return 'Data lomba belum dimuat.';
+  if (!siswaTerpilih.value) return lomba.jenisPeserta === 'tim' ? 'Pilih siswa ketua tim.' : 'Pilih siswa peserta.';
+  if (lomba.jenisPeserta === 'tim' && form.namaTim.trim().length < 3) return 'Nama tim wajib diisi.';
+  if (lomba.jenisPeserta === 'tim') {
+    const nama = form.anggota.map((x) => x.trim());
+    if (nama.some((x) => x.length < 3)) return 'Isi nama lengkap setiap anggota tim (hapus baris yang tidak dipakai).';
+    const jumlah = 1 + nama.length;
+    if (jumlah < minTim.value || jumlah > maksTim.value) return `Jumlah anggota tim harus ${teksAnggota(lomba.minAnggota, lomba.maksAnggota) || `${minTim.value}–${maksTim.value} orang`}, termasuk ketua.`;
+    const kecil = [siswaTerpilih.value.nama, ...nama].map((x) => x.toLowerCase());
+    if (new Set(kecil).size !== kecil.length) return 'Ada nama anggota tim yang sama.';
   }
-]);
-
-const adminInput = ref<HTMLInputElement | null>(null);
-let adminTarget = '';
-
-function bukaAdmin(key: string) {
-  adminTarget = key;
-  adminInput.value?.click();
+  if (form.judulKarya.trim().length < 5) return 'Judul karya minimal 5 karakter.';
+  if (perluBerkas.value && !karyaFile.value) return 'Pilih berkas karya terlebih dahulu.';
+  if (perluVideo.value && !POLA_VIDEO.test(form.videoUrl.trim())) return 'Tautan video harus dari YouTube atau Google Drive (https://).';
+  if (jumlahKata.value < 20) return 'Deskripsi karya minimal 20 kata.';
+  if (jumlahKata.value > maxKata) return `Deskripsi karya maksimal ${maxKata} kata.`;
+  const kurang = berkas.value.find((_, i) => !berkasFile.value[i]);
+  if (kurang) return `Pilih berkas "${kurang.name}" terlebih dahulu.`;
+  return '';
 }
-
-function pilihAdmin(e: Event) {
-  const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  const dok = dokumenAdmin.find((d) => d.key === adminTarget);
-  pesanBerkas[adminTarget] = '';
-
-  if (file && dok) {
-    if (file.type !== 'application/pdf') {
-      pesanBerkas[adminTarget] = 'Berkas harus berformat PDF.';
-    } else if (file.size > 5 * MB) {
-      // TODO: sesuaikan batas ukuran dokumen administrasi dengan juknis
-      pesanBerkas[adminTarget] = 'Ukuran berkas maksimum 5 MB.';
-    } else {
-      dok.file = file;
-    }
-  }
-  input.value = '';
-}
-
-/* ---------- Validasi ---------- */
-
-const errors = computed<Record<string, string>>(() => ({
-  siswa: siswa.value.id ? '' : 'Pilih siswa peserta.',
-  cabang: cabang.idBidang ? '' : 'Pilih cabang lomba.',
-  judul: form.judul.trim().length >= 5 ? '' : 'Judul karya wajib diisi (minimal 5 karakter).',
-  deskripsi:
-    jumlahKata.value === 0
-      ? 'Deskripsi dan sinopsis karya wajib diisi.'
-      : jumlahKata.value > 300
-        ? 'Deskripsi melebihi 300 kata.'
-        : '',
-  berkas: !perluBerkas.value ? '' : pesanBerkas.berkas || (berkasUtama.value ? '' : 'Berkas utama karya wajib diunggah.'),
-  orisinalitas:
-    pesanBerkas.orisinalitas ||
-    (dokumenAdmin[0].file ? '' : 'Surat Orisinalitas wajib diunggah.'),
-  rekomendasi:
-    pesanBerkas.rekomendasi ||
-    (dokumenAdmin[1].file ? '' : 'Surat Rekomendasi wajib diunggah.'),
-  tautan: perluVideo.value
-    ? POLA_VIDEO.test(form.tautan) ? '' : 'Tautan video karya wajib dari YouTube atau Google Drive (https://).'
-    : form.tautan && !/^https?:\/\/\S+\.\S+/.test(form.tautan)
-      ? 'Tautan harus diawali http:// atau https://.'
-      : '',
-  orisinal: form.orisinal ? '' : 'Pernyataan orisinalitas harus disetujui.',
-  sinkron: form.sinkron ? '' : 'Pernyataan verifikasi data harus disetujui.'
-}));
-
-function show(key: string) {
-  const pesan = errors.value[key];
-  if (!pesan) return '';
-  const fileKey = ['berkas', 'orisinalitas', 'rekomendasi'].includes(key);
-  return dicoba.value || touched[key] || (fileKey && pesanBerkas[key]) ? pesan : '';
-}
-
-const valid = computed(() => Object.values(errors.value).every((e) => !e));
-
-/* ---------- Aksi ---------- */
-
-async function kirim() {
-  if (mengirim.value) return;
-  dicoba.value = true;
-
-  if (!valid.value) {
-    if (errors.value.siswa || errors.value.cabang) {
-      toast(errors.value.siswa || errors.value.cabang, 'warning');
-      return;
-    }
-    await nextTick();
-    const salah = document.querySelector<HTMLElement>(
-      '.input--error input, .textarea--error, .upload--error, .admin--error, .check--error'
-    );
-    salah?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    salah?.focus?.();
-    return;
-  }
-
-  const ok = await konfirmasi(
-    'Kirim karya?',
-    `"${form.judul.trim()}" milik ${siswa.value.nama} akan dikirim ke Tim Kurasi Dispen Sulut. ` +
-      'Setelah dikirim, karya tidak bisa diubah sampai hasil verifikasi keluar.',
-    'Kirim Karya'
-  );
-  if (!ok) return;
-
-  mengirim.value = true;
-  const r = await jalankan(
-    'Mengunggah karya...',
-    () =>
-      kirimKaryaLengkap({
-        nisn: siswa.value.nisn,
-        idBidang: cabang.idBidang,
-        cabang: cabang.nama,
-        judul: form.judul.trim(),
-        deskripsi: form.deskripsi.trim(),
-        tautan: form.tautan || undefined,
-        berkasUtama: perluBerkas.value ? berkasUtama.value : null,
-        suratOrisinalitas: dokumenAdmin[0].file as File,
-        suratRekomendasi: dokumenAdmin[1].file as File
-      }),
-    'Karya berhasil dikirim dan menunggu verifikasi.'
-  );
-  mengirim.value = false;
-  if (!r) return;
-
-  hapusDraf();
-  buka(`${GURU_ROUTES.karya}?status=menunggu`, 'Halaman Karya Siswa');
-}
-
-/* ---------- Draf (disimpan di perangkat, tanpa berkas) ---------- */
-
-const KUNCI_DRAF = 'sikarya-draf-unggah-karya';
 
 function simpanDraf() {
   try {
-    localStorage.setItem(
-      KUNCI_DRAF,
-      JSON.stringify({
-        nisn: siswa.value.nisn,
-        judul: form.judul,
-        deskripsi: form.deskripsi,
-        tautan: form.tautan,
-        disimpan: new Date().toISOString()
-      })
+    localStorage.setItem(KUNCI_DRAF, JSON.stringify({ idBidang: lomba.idBidang, form: { ...form } }));
+    toast('Draf isian tersimpan di perangkat ini (berkas perlu dipilih ulang).', 'success');
+  } catch {
+    toast('Draf tidak dapat disimpan di perangkat ini.', 'warning');
+  }
+}
+
+const adaIsian = () =>
+  !!(form.judulKarya.trim() || form.sinopsis.trim() || form.namaTim.trim() || form.videoUrl.trim()
+    || karyaFile.value || berkasFile.value.some(Boolean));
+
+async function kirim() {
+  if (mengirim.value) return;
+  const err = cekForm();
+  if (err) return toast(err, 'danger');
+  const ok = await konfirmasi(
+    'Kirim karya ke penjurian?',
+    `"${form.judulKarya.trim()}" atas nama ${siswaTerpilih.value!.nama} untuk ${lomba.title}. Setelah dikirim, karya tidak dapat diubah.`,
+    'Kirim',
+  );
+  if (!ok) return;
+  mengirim.value = true;
+  try {
+    const r = await jalankan(
+      'Mengunggah karya...',
+      () =>
+        kirimKaryaLengkap({
+          idSiswa: form.idSiswa,
+          idBidang: lomba.idBidang,
+          namaTim: lomba.jenisPeserta === 'tim' ? form.namaTim.trim() : '',
+          anggota: lomba.jenisPeserta === 'tim' ? form.anggota.map((x) => x.trim()) : [],
+          tautan: perluVideo.value ? form.videoUrl.trim() : '',
+          deskripsi: form.sinopsis.trim(),
+          judul: form.judulKarya.trim(),
+          berkasUtama: perluBerkas.value ? karyaFile.value : null,
+          berkas: berkas.value.map((b, i) => ({ nama: b.name, file: berkasFile.value[i] as File })),
+        }),
+      'Karya berhasil dikirim dan menunggu verifikasi.',
     );
-    toast('Draf tersimpan. Berkas perlu dipilih ulang saat melanjutkan.', 'success');
-  } catch {
-    toast('Draf tidak dapat disimpan di perangkat ini.', 'danger');
+    if (!r) return;
+    try {
+      localStorage.removeItem(KUNCI_DRAF);
+    } catch {
+      /* abaikan */
+    }
+    hapusKarya();
+    berkasFile.value = [null, null, null];
+    Object.assign(form, { idSiswa: 0, namaTim: '', anggota: [], videoUrl: '', sinopsis: '', judulKarya: '' });
+    buka(`${GURU_ROUTES.karya}?status=menunggu`, 'Halaman Karya Siswa');
+  } finally {
+    mengirim.value = false;
   }
 }
 
-function hapusDraf() {
-  try {
-    localStorage.removeItem(KUNCI_DRAF);
-  } catch {
-    /* abaikan */
-  }
-}
-
-onMounted(async () => {
-  await muatDataPokok();
-  try {
-    const raw = localStorage.getItem(KUNCI_DRAF);
-    if (!raw) return;
-    const d = JSON.parse(raw);
-    if (!route.query.nisn) siswa.value = daftarSiswa.value.find((s) => s.nisn === d.nisn) ?? siswa.value;
-    form.judul = d.judul ?? '';
-    form.deskripsi = d.deskripsi ?? '';
-    form.tautan = d.tautan ?? '';
-    toast('Draf sebelumnya dimuat.');
-  } catch {
-    /* abaikan */
-  }
-});
-
-const adaIsian = computed(
-  () =>
-    !!(form.judul || form.deskripsi || form.tautan || berkasUtama.value ||
-      dokumenAdmin.some((d) => d.file))
-);
-
-/** Tombol kembali: tawarkan simpan draf jika ada isian. */
+/** Tombol kembali: ingatkan bila ada isian yang belum dikirim. */
 async function tutup() {
-  if (adaIsian.value && !mengirim.value) {
+  if (adaIsian() && !mengirim.value) {
     const ok = await konfirmasi(
       'Tinggalkan halaman?',
-      'Isian yang belum dikirim akan hilang. Tekan "Draf" dulu jika ingin menyimpannya.',
+      'Isian yang belum dikirim akan hilang. Tekan "Simpan Draf Isian" dulu jika ingin menyimpannya.',
       'Tinggalkan',
-      true
+      true,
     );
     if (!ok) return;
   }
   kembali(GURU_ROUTES.karya);
 }
-
 </script>
 
-
 <style scoped>
-
-.peserta-content {
+.unggah-content {
   --background: #f7f9fb;
 }
 
-.page {
+.unggah {
   min-height: 100%;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
   background: #f7f9fb;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   color: #191c1e;
-  font-family:
-    'Plus Jakarta Sans',
-    system-ui,
-    sans-serif;
 }
 
-ion-icon {
-  flex: none;
-  font-size: 20px;
+.unggah ion-icon {
+  flex-shrink: 0;
 }
 
-button {
+:where(.unggah) button {
+  font-family: inherit;
   border: 0;
   background: none;
   padding: 0;
-  font-family: inherit;
   color: inherit;
   cursor: pointer;
-  text-align: left;
 }
 
-h1,
-h2,
-h3,
-p,
-ol,
-ul {
+:where(.unggah) h1, :where(.unggah) h2, :where(.unggah) h3, :where(.unggah) p {
   margin: 0;
 }
 
-ol,
-ul {
-  padding: 0;
-  list-style: none;
+.hidden {
+  display: none;
 }
 
-small {
-  font-size: 11px;
-}
-
-b {
-  color: #ba1a1a;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-/* ---------- Header ---------- */
-
-.bar {
+/* Top bar */
+.topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-
-  padding:
-    calc(env(safe-area-inset-top, 0px) + 8px)
-    12px
-    8px;
-
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
   background: #fff;
-  border-bottom: 1px solid #d7dbe5;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+  border-bottom: 1px solid #e0e3e5;
 }
 
-.brand {
+.topbar__brand {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: 14px;
 }
 
-.brand__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.brand__text strong {
-  font-size: 16px;
-  line-height: 20px;
+.topbar__title {
+  font-size: 17px;
+  line-height: 22px;
   font-weight: 800;
   color: #003178;
+  letter-spacing: -0.3px;
 }
 
-.brand__text span {
-  font-size: 10px;
-  line-height: 13px;
-  color: #3d4452;
+.topbar__subtitle {
+  font-size: 11px;
+  line-height: 14px;
+  color: #434652;
 }
 
-.sep {
-  display: inline-block;
-  width: 4px;
-  height: 4px;
-  margin: 0 4px;
-  vertical-align: middle;
+.topbar__btn {
+  position: relative;
+  display: flex;
+  font-size: 26px;
+  color: #003178;
+}
+
+.topbar__btn--notif {
+  color: #92400e;
+}
+
+.topbar__badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #fff;
   border-radius: 50%;
-  background: #9aa0ac;
+  background: #ba1a1a;
 }
 
-.bar__actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.emblem {
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  background: #dce7ff;
-  color: #003178;
-}
-
-.icon-btn {
-  display: flex;
-  padding: 6px;
-  color: #003178;
-}
-
-.icon-btn ion-icon {
-  font-size: 24px;
-}
-
-.main {
+.body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 14px 24px;
+  gap: 18px;
+  padding: 16px;
 }
 
-/* ---------- Stepper ---------- */
-
-.stepper {
-  display: flex;
-  align-items: flex-start;
-  padding: 14px 16px 10px;
+/* Tahapan */
+.steps {
+  padding: 16px;
+  border: 1px solid #e0e3e5;
   border-radius: 16px;
   background: #fff;
-  border: 1px solid #dfe2e8;
 }
 
-.st {
+.steps__head {
   display: flex;
-  flex: none;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  width: 70px;
+  justify-content: space-between;
 }
 
-.st small {
+.steps__eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #003178;
+}
+
+.steps__count {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #d9e2ff;
   font-size: 11px;
   font-weight: 600;
-  color: #747985;
+  color: #003178;
 }
 
-.st__dot {
-  width: 38px;
-  height: 38px;
+.steps__title {
+  margin-top: 8px !important;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.steps__bar {
+  overflow: hidden;
+  height: 6px;
+  margin-top: 14px;
+  border-radius: 3px;
+  background: #e6e8ea;
+}
+
+.steps__fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #003178;
+  transition: width 0.3s ease;
+}
+
+.steps__labels {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #e8ebf0;
-  color: #50545d;
-  font-size: 14px;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.steps__label {
+  font-size: 11px;
+  color: #737783;
+}
+
+.steps__label--done {
+  color: #003178;
+}
+
+.steps__label--active {
   font-weight: 700;
+  color: #003178;
 }
 
-.st__dot ion-icon {
-  font-size: 20px;
-}
-
-.st--done .st__dot {
-  background: #003178;
-  color: #fff;
-}
-
-.st--done small,
-.st--now small {
-  color: #0b4fa6;
-}
-
-.st--now .st__dot {
-  background: #00639a;
-  color: #fff;
-  box-shadow: 0 0 0 4px #cfe3fb;
-}
-
-.st__line {
-  flex: 1;
-  height: 3px;
-  margin-top: 18px;
-  border-radius: 2px;
-  background: #e1e4ea;
-}
-
-.st__line--done {
-  background: #003178;
-}
-
-/* ---------- Panel ---------- */
-
-.panel {
+/* Banner */
+.banner {
   padding: 16px;
   border-radius: 16px;
+  background: linear-gradient(135deg, #0d47a1 0%, #003178 100%);
+  color: #fff;
+}
+
+.banner__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #d9e2ff;
+}
+
+.banner__eyebrow ion-icon {
+  padding: 2px;
+  border-radius: 50%;
+  background: #ffba38;
+  font-size: 12px;
+  color: #003178;
+}
+
+.banner__title {
+  margin-top: 8px !important;
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 800;
+}
+
+.banner__text {
+  margin-top: 6px !important;
+  font-size: 12px;
+  line-height: 17px;
+  color: #d9e2ff;
+}
+
+/* Panel */
+.panel {
+  padding: 16px;
+  border: 1px solid #e0e3e5;
+  border-radius: 16px;
   background: #fff;
-  border: 1px solid #dfe2e8;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
 }
 
 .panel__head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 12px;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eceef0;
 }
 
-.panel__head h2 {
+.panel__icon {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 700;
-}
-
-.panel__head h2 ion-icon {
-  font-size: 24px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  background: #d9e2ff;
+  font-size: 20px;
   color: #003178;
 }
 
-.tag {
-  flex: none;
-  color: #50545d;
+.panel__text {
+  flex: 1;
+  min-width: 0;
 }
 
-/* ---------- Pill ---------- */
+.panel__title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 800;
+}
 
-.status {
+.panel__desc {
+  margin-top: 2px !important;
+  font-size: 11px;
+  line-height: 15px;
+  color: #737783;
+}
+
+.panel__count {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   padding: 3px 10px;
-  border-radius: 20px;
+  border-radius: 999px;
+  background: #d9e2ff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #003178;
+}
+
+/* Form */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.field__label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #191c1e;
+}
+
+.field__box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid #c4c6d0;
+  border-radius: 12px;
+  background: #f7f9fb;
+}
+
+.field__box:focus-within {
+  border-color: #003178;
+  background: #fff;
+}
+
+.field__box--readonly {
+  background: #f2f4f6;
+}
+
+.field__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: #191c1e;
+}
+
+.anggota__hitung { margin-left: 6px; font-size: 11px; font-weight: 600; color: #64748b; }
+.anggota__no {
+  display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: #e8eefc; font-size: 11px; font-weight: 800; color: #003178;
+}
+.anggota__hapus {
+  display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  background: #fee2e2; color: #b91c1c; font-size: 16px; cursor: pointer;
+}
+.anggota__tambah {
+  display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; border: 1.5px dashed #9fb3d9;
+  border-radius: 12px; background: #f5f8ff; font: inherit; font-size: 13px; font-weight: 700; color: #003178; cursor: pointer;
+}
+
+.field__icon {
+  font-size: 20px;
+  color: #737783;
+}
+
+.field__icon--left {
+  color: #003178;
+}
+
+.field__hint {
+  font-size: 11px;
+  line-height: 15px;
+  color: #737783;
+}
+
+.field__counter {
   font-size: 11px;
   font-weight: 600;
-  line-height: 15px;
+  color: #737783;
 }
 
-.status ion-icon {
-  font-size: 14px;
+.field__counter--over {
+  color: #ba1a1a;
 }
 
-.status-blue {
-  background: #cfe3fb;
-  color: #0b4fa6;
-}
-
-.status-gold {
-  background: #ffe1b3;
-  color: #7a4b00;
-}
-
-.status-amber {
-  background: #fff0c7;
-  color: #8a5a00;
-}
-
-.status-green {
-  background: #d9f4e4;
-  color: #0b5f3a;
-}
-
-.status-outline {
-  padding: 5px 10px;
-  border: 1px solid #aeb4c1;
-  background: #fff;
-  color: #003178;
-  font-size: 10px;
-  line-height: 13px;
-}
-
-/* ---------- Box siswa & cabang ---------- */
-
-.box {
-  position: relative;
-  margin-top: 4px;
-  padding: 12px;
+.field__textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #c4c6d0;
   border-radius: 12px;
-  background: #eef0f4;
-  border: 1px solid #dfe2e8;
+  outline: none;
+  resize: vertical;
+  background: #f7f9fb;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  color: #191c1e;
 }
 
-.box--white {
-  margin-top: 12px;
+.field__textarea:focus {
+  border-color: #003178;
   background: #fff;
-  border-color: #c9d4e8;
 }
 
-.box__label {
-  display: block;
-  color: #50545d;
+/* Berkas */
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
 }
 
-.box--white .box__label {
-  color: #0b4fa6;
-  font-weight: 600;
-}
-
-.student {
+.file {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 8px;
-}
-
-.student__avatar {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #dce7ff;
-  color: #003178;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.student__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.student__text strong {
-  font-size: 14px;
-}
-
-.student__text small {
-  color: #3d4452;
-}
-
-.student__change {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: #0b4fa6;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.student__change ion-icon {
-  font-size: 16px;
-}
-
-.student-list {
-  margin-top: 10px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: #fff;
-  border: 1px solid #dfe2e8;
-}
-
-.student-list li + li {
-  border-top: 1px solid #eceef2;
-}
-
-.student-list button {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 10px 12px;
-}
-
-.student-list strong {
-  font-size: 13px;
-}
-
-.student-list small {
-  color: #50545d;
-}
-
-.student-list li[aria-selected='true'] button {
-  background: #eaf2fd;
-}
-
-.contest__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.box h3 {
-  margin-top: 8px;
-  font-size: 16px;
-  line-height: 22px;
-  font-weight: 800;
-  color: #003178;
-}
-
-.contest__rule {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid #eceef2;
-  font-size: 12px;
-  line-height: 18px;
-  color: #3d4452;
-}
-
-.contest__rule ion-icon {
-  color: #606572;
-}
-
-/* ---------- Field ---------- */
-
-.field {
-  margin-top: 14px;
-}
-
-.field label,
-.label {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
-  color: #191c1e;
-}
-
-.field label i {
-  font-style: normal;
-  font-weight: 400;
-  color: #606572;
-}
-
-.label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 7px;
-}
-
-.label-row--top {
-  align-items: flex-start;
-}
-
-.label-row small {
-  flex: none;
-  font-weight: 600;
-  color: #0b4fa6;
-}
-
-.label-row small.over {
-  color: #ba1a1a;
-}
-
-.hint {
-  max-width: 110px;
-  text-align: right;
-  line-height: 15px;
-}
-
-.field > .label {
-  margin-bottom: 7px;
-}
-
-.input {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 50px;
-  padding: 0 14px;
-  border-radius: 10px;
-  background: #eef0f4;
-  border: 1px solid #c3c9d6;
-}
-
-.input:focus-within {
-  border-color: #00639a;
-  box-shadow: 0 0 0 1px #00639a;
-  background: #fff;
-}
-
-.input--error,
-.input--error:focus-within {
-  border-color: #ba1a1a;
-  box-shadow: 0 0 0 1px #ba1a1a;
-}
-
-.input input {
-  flex: 1;
-  min-width: 0;
-  height: 48px;
-  border: 0;
-  outline: 0;
-  background: none;
-  font-family: inherit;
-  font-size: 14px;
-  color: #191c1e;
-}
-
-.input input::placeholder {
-  color: #747985;
-}
-
-.input__lead,
-.input__trail {
-  font-size: 22px;
-  color: #50545d;
-}
-
-textarea {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid #c3c9d6;
-  background: #eef0f4;
-  outline: 0;
-  resize: vertical;
-  font-family: inherit;
-  font-size: 14px;
-  line-height: 27px;
-  color: #191c1e;
-}
-
-textarea:focus {
-  border-color: #00639a;
-  box-shadow: 0 0 0 1px #00639a;
-  background: #fff;
-}
-
-.textarea--error,
-.textarea--error:focus {
-  border-color: #ba1a1a;
-  box-shadow: 0 0 0 1px #ba1a1a;
-}
-
-.help {
-  margin-top: 6px;
-  font-size: 11px;
-  line-height: 16px;
-  color: #50545d;
-}
-
-.error {
-  margin-top: 6px;
-  font-size: 11px;
-  line-height: 16px;
-  color: #ba1a1a;
-}
-
-/* ---------- Berkas utama ---------- */
-
-.main-file {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   padding: 12px;
+  border: 1px solid #e0e3e5;
   border-radius: 12px;
-  background: #eaf2fd;
-  border: 1px solid #a9c6ee;
+  background: #f7f9fb;
 }
 
-.pdf-tile {
-  width: 48px;
-  height: 48px;
+.file__icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 42px;
   flex: none;
+  border-radius: 8px;
+  background: #fff1ef;
+  font-size: 18px;
+  color: #ba1a1a;
+}
+
+.file__icon small {
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.file__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.file__top {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.file__name {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.file__badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #effaf4;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #047857;
+}
+
+.file__meta {
+  margin-top: 4px !important;
+  font-size: 11px;
+  line-height: 15px;
+  color: #737783;
+}
+
+.file__change {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: underline;
+  color: #003178 !important;
+}
+
+.notice {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #e0e3e5;
+  border-radius: 10px;
+  background: #f2f4f6;
+}
+
+.notice ion-icon {
+  margin-top: 1px;
+  font-size: 16px;
+  color: #003178;
+}
+
+.notice p {
+  font-size: 11px;
+  line-height: 16px;
+  color: #003178;
+}
+
+/* Thumbnail */
+.thumb {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  background: #003178;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0d47a1 0%, #003178 100%) center / cover no-repeat;
+}
+
+.thumb__placeholder {
+  font-size: 48px;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.thumb__overlay {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 36px 56px 12px 14px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
+}
+
+.thumb__res {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #ffba38;
+}
+
+.thumb__title {
+  font-size: 14px;
+  line-height: 19px;
   color: #fff;
 }
 
-.pdf-tile ion-icon {
-  font-size: 26px;
-}
-
-.main-file__text {
+.thumb__btn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2) !important;
+  font-size: 18px;
+  color: #fff !important;
 }
 
-.main-file__text strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  color: #003178;
-}
-
-.main-file__text small {
+.thumb__note {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-top: 2px;
-  color: #3d4452;
+  gap: 4px;
+  font-size: 11px;
+  color: #434652;
 }
 
-.ok {
+.thumb__note ion-icon {
+  font-size: 14px;
+  color: #047857;
+}
+
+.thumb__link {
+  font-size: 11px;
+  font-weight: 700;
+  color: #003178 !important;
+}
+
+/* Aksi */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.actions__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.actions__btn ion-icon {
+  font-size: 18px;
+}
+
+.actions__btn--primary {
+  background: #003178 !important;
+  box-shadow: 0 6px 16px rgba(0, 49, 120, 0.25);
+  color: #fff !important;
+}
+
+.actions__btn--primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.actions__btn--outline {
+  border: 1px solid #c4c6d0 !important;
+  background: #fff !important;
+  color: #003178 !important;
+}
+
+.thumb__title {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  color: #0b4fa6;
+  gap: 6px;
+  cursor: pointer;
 }
 
-.ok ion-icon {
-  font-size: 14px;
-}
-
-.act {
+/* ---------- Ketentuan karya & berkas karya utama ---------- */
+.ketentuan {
   display: flex;
-  padding: 5px;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
 }
 
-.act ion-icon {
-  font-size: 22px;
+.ketentuan__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 11.5px;
+  font-weight: 700;
 }
 
-.act--blue {
-  color: #0b4fa6;
+.banner__ganti {
+  margin-top: 12px;
+  padding: 6px 12px !important;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16) !important;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff !important;
 }
 
-.act--red {
+.wajib {
+  font-style: normal;
   color: #ba1a1a;
 }
 
-.upload {
+.field__select {
+  appearance: none;
+  cursor: pointer;
+}
+
+/* Guru pembimbing (bisa dicari) */
+.guru__pilih { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.guru__pilih:disabled { cursor: not-allowed; opacity: 0.7; }
+.guru__pilih--buka { border-color: #003178; background: #fff; }
+.guru__nama { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; color: #191c1e; white-space: nowrap; text-overflow: ellipsis; }
+.guru__nama--kosong { color: #737783; }
+.guru__panel { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #d5dbe5; border-radius: 12px; background: #fff; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08); }
+.guru__cari { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid #c4c6d0; border-radius: 10px; background: #f7f9fb; }
+.guru__cari:focus-within { border-color: #003178; background: #fff; }
+.guru__cari ion-icon { flex: none; font-size: 17px; color: #737783; }
+.guru__cari input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13.5px; color: #191c1e; }
+.guru__hapus { display: grid; place-items: center; padding: 2px; border: 0; background: none; cursor: pointer; }
+.guru__daftar { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.guru__opsi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 1px solid transparent; border-radius: 10px; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.guru__opsi:active { background: #f2f4f6; }
+.guru__opsi--on { border-color: #b9c9ea; background: #eef3ff; }
+.guru__avatar { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #e8eefc; font-size: 12px; font-weight: 800; color: #003178; }
+.guru__teks { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.guru__teks b { overflow: hidden; font-size: 13.5px; color: #191c1e; white-space: nowrap; text-overflow: ellipsis; }
+.guru__teks small { font-size: 11.5px; color: #737783; }
+.guru__cek { flex: none; font-size: 20px; color: #003178; }
+.guru__kosong { margin: 0; padding: 12px; font-size: 12.5px; text-align: center; color: #737783; }
+
+.karya {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 22px 14px;
+  gap: 12px;
+  padding: 12px;
+  border: 1.5px dashed #9fb3d9;
+  border-radius: 14px;
+  background: #f4f7fd;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.karya--ada {
+  border-style: solid;
+  border-color: #003178;
+  background: #fff;
+}
+
+.karya__ikon,
+.karya__gambar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
   border-radius: 12px;
-  background: #f4f9ff;
-  border: 2px dashed #7db5e8;
-  text-align: center;
-}
-
-.upload--error {
-  border-color: #ba1a1a;
-}
-
-.upload ion-icon {
+  background: #e1e9f7 center / cover no-repeat;
   font-size: 28px;
   color: #003178;
 }
 
-.upload strong {
-  font-size: 12px;
-  color: #003178;
-}
-
-.upload small {
-  color: #606572;
-}
-
-/* ---------- Dokumen administrasi ---------- */
-
-.admin {
-  margin-top: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  background: #f7f8fa;
-  border: 1.5px dashed #b9bfcb;
-}
-
-.admin--done {
-  background: #f4fbf7;
-  border: 1px solid #b6e4cb;
-}
-
-.admin--error {
-  border-color: #ba1a1a;
-}
-
-.admin__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.admin__icon {
-  width: 38px;
-  height: 38px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: #e3e6ec;
-  color: #3d4452;
-}
-
-.admin__text {
+.karya__teks {
   display: flex;
   flex-direction: column;
+  gap: 3px;
   min-width: 0;
 }
 
-.admin__text strong {
-  font-size: 13px;
-}
-
-.admin__text small {
+.karya__teks b {
   overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 13.5px;
+  color: #191c1e;
   white-space: nowrap;
-  color: #50545d;
+  text-overflow: ellipsis;
 }
 
-.admin__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
+.karya__teks small {
+  font-size: 11.5px;
+  color: #5b6474;
 }
-
-.link {
-  font-size: 12px;
-  font-weight: 700;
-  color: #0b4fa6;
-}
-
-/* ---------- Validasi ---------- */
-
-.check {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: 4px;
-  padding: 6px 0;
-  cursor: pointer;
-}
-
-.check + .error,
-.check + .check {
-  margin-top: 4px;
-}
-
-.check input {
-  position: absolute;
-  opacity: 0;
-}
-
-.check__box {
-  width: 24px;
-  height: 24px;
-  flex: none;
-  margin-top: 1px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  border: 2px solid #747985;
-  background: #fff;
-  color: transparent;
-}
-
-.check__box ion-icon {
-  font-size: 18px;
-}
-
-.check input:checked + .check__box {
-  background: #003178;
-  border-color: #003178;
-  color: #fff;
-}
-
-.check input:focus-visible + .check__box {
-  outline: 2px solid #00639a;
-  outline-offset: 2px;
-}
-
-.check--error .check__box {
-  border-color: #ba1a1a;
-}
-
-.check__text {
-  font-size: 12px;
-  line-height: 19px;
-  color: #3d4452;
-}
-
-.teacher {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  background: #eef0f4;
-  border: 1px solid #dfe2e8;
-}
-
-.teacher__icon {
-  width: 38px;
-  height: 38px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #cfe3fb;
-  color: #003178;
-}
-
-.teacher__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.teacher__text strong {
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.teacher__text small {
-  line-height: 15px;
-  color: #3d4452;
-}
-
-/* ---------- Dock ---------- */
-
-.dock {
-  padding:
-    12px
-    14px
-    calc(env(safe-area-inset-bottom, 0px) + 8px);
-
-  background: #fff;
-  border-top: 1px solid #e3e6ec;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, .05);
-}
-
-.dock__row {
-  display: grid;
-  grid-template-columns: 1fr 2.2fr;
-  gap: 10px;
-}
-
-.btn-outline,
-.btn-validate {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 52px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.btn-outline {
-  border: 1px solid #aeb4c1;
-  background: #fff;
-  color: #003178;
-}
-
-.btn-validate {
-  background: #0d47a1;
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 49, 120, .22);
-}
-
-.btn-validate:disabled,
-.btn-outline:disabled {
-  opacity: .7;
-  cursor: progress;
-}
-
-.btn-outline ion-icon,
-.btn-validate ion-icon {
-  font-size: 22px;
-}
-
-.dock__note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 8px;
-  font-size: 10px;
-  color: #3d4452;
-}
-
-.dock__note ion-icon {
-  font-size: 15px;
-  color: #0f9d6b;
-}
-
-.btn-outline:focus-visible,
-.btn-validate:focus-visible,
-.link:focus-visible,
-.upload:focus-visible,
-.act:focus-visible,
-.student__change:focus-visible {
-  outline: 2px solid #00639a;
-  outline-offset: 2px;
-}
-
-/* ---------- Tambahan ---------- */
-.ion-page {
-  color-scheme: light;
-}
-
-/* Tombol aksi menempel di bawah saat digulir (tidak tertutup tab bar) */
-.dock--sticky {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  margin: 4px -14px -24px;
-}
-
+/* Tidak ada periode unggah */
+.tutup { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 20px; border: 1px dashed #c3c6d4; border-radius: 16px; background: #fff; text-align: center; }
+.tutup > ion-icon { font-size: 40px; color: #003178; }
+.tutup h2 { margin: 0; font-size: 17px; font-weight: 800; color: #003178; }
+.tutup p { margin: 0; font-size: 13px; line-height: 20px; color: #434652; }
+.tutup__btn { margin-top: 6px; padding: 12px 18px; border: 0; border-radius: 12px; background: #003178; font: inherit; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer; }
 </style>

@@ -187,9 +187,10 @@ import {
   filmOutline, fitnessOutline, bulbOutline, musicalNotesOutline, closeCircle,
 } from 'ionicons/icons';
 import GuruTabbar from './GuruTabbar.vue';
-import { useGuruAksi } from '../../composables/useGuruAksi';
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { useIonRouter } from '@ionic/vue';
 import {
-  ambilSiswaAktif, daftarkanSiswaLomba, ambilUrlJuknis, aturPengingatLomba, ambilLombaGuru, ambilPengingatLomba,
+  ambilUrlJuknis, aturPengingatLomba, ambilLombaGuru, ambilPengingatLomba,
   type LombaGuru,
 } from '../../services/guruService';
 import { useAkunGuru } from '../../composables/useAkunGuru';
@@ -197,8 +198,9 @@ import { periodePendaftaran, fmtTanggal } from '../../lib/tanggal';
 import { daftarTahap, type BarisTahap } from '../../lib/tahapanLomba';
 
 const {
-  kembali, bukaNotifikasi, bukaBantuan, formAlert, pilihMenu, pilihRadio, konfirmasi, jalankan, bukaUrl, toast,
+  kembali, bukaNotifikasi, bukaBantuan, formAlert, pilihMenu, pilihRadio, jalankan, bukaUrl, toast,
 } = useGuruAksi();
+const ionRouter = useIonRouter();
 
 type Lomba = {
   id: number;
@@ -348,28 +350,12 @@ async function sesuaikan() {
 
 /* ---------- Aksi kartu ---------- */
 
+/** Sama dengan siswa: pilih bidang lalu buka formulir unggah karya (siswa dipilih di formulir). */
 async function daftar(l: Lomba) {
   if (l.sisaKuota === 0) {
     toast('Kuota sekolah untuk lomba ini sudah penuh.', 'warning');
     return;
   }
-  const siswa = await jalankan('Memuat data siswa...', ambilSiswaAktif);
-  if (!siswa) return;
-
-  const belum = siswa.filter((s) => !l.terdaftar.includes(s.nisn));
-  if (!belum.length) {
-    toast('Semua siswa aktif sudah didaftarkan ke lomba ini.', 'warning');
-    return;
-  }
-
-  const nisn = await pilihRadio(
-    'Pilih Siswa',
-    belum.map((s) => ({ label: `${s.nama} (${s.kelas})`, value: s.nisn })),
-    'Lanjut',
-  );
-  if (!nisn) return;
-
-  // Pilih bidang/cabang jika lomba punya lebih dari satu.
   if (!l.bidangLomba.length) {
     toast('Lomba ini belum memiliki cabang/bidang. Hubungi admin.', 'warning');
     return;
@@ -377,23 +363,14 @@ async function daftar(l: Lomba) {
   let idBidang = l.bidangLomba[0].id;
   if (l.bidangLomba.length > 1) {
     const p = await pilihRadio(
-      'Pilih Cabang Lomba',
+      'Pilih Bidang Lomba',
       l.bidangLomba.map((b) => ({ label: b.nama, value: String(b.id) })),
       'Lanjut',
     );
     if (!p) return;
     idBidang = Number(p);
   }
-  const namaBidang = l.bidangLomba.find((b) => b.id === idBidang)?.nama ?? '';
-
-  const nama = belum.find((s) => s.nisn === nisn)?.nama ?? nisn;
-  const ok = await konfirmasi('Daftarkan siswa?', `${nama} akan didaftarkan ke ${l.judul} - ${namaBidang}.`, 'Daftarkan');
-  if (!ok) return;
-
-  const r = await jalankan('Mendaftarkan siswa...', () => daftarkanSiswaLomba(idBidang, nisn), `${nama} berhasil didaftarkan.`);
-  if (!r) return;
-  l.terdaftar.push(nisn);
-  if (l.sisaKuota > 0) l.sisaKuota -= 1;
+  ionRouter.navigate(`${GURU_ROUTES.unggahKarya}?id=${l.id}&bidang=${idBidang}`, 'forward', 'push');
 }
 
 async function unduh(l: Lomba) {

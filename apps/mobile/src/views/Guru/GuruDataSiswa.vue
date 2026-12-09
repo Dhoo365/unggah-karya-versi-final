@@ -80,12 +80,17 @@
 
             <div class="student__foot">
               <span class="student__note"><ion-icon :icon="s.noteIcon" /> {{ s.note }}</span>
-              <button v-if="s.nisn === fokusNisn" class="student__manage" type="button" @click="bukaHalamanStatus(s)">
+            </div>
+            <div class="student__aksi">
+              <button class="aksi aksi--garis" type="button" @click="bukaRevisi(s)">
+                <ion-icon :icon="createOutline" /> Revisi Data
+              </button>
+              <button v-if="s.nisn === fokusNisn" class="aksi aksi--isi" type="button" @click="bukaHalamanStatus(s)">
                 <ion-icon :icon="peopleOutline" /> Kelola Status
               </button>
-              <a v-else class="student__link" href="#" @click.prevent="pilihSiswa(s)">
-                {{ s.status === 'lulus' ? 'Arsip Nilai' : 'Lihat Riwayat' }} <ion-icon :icon="chevronForwardOutline" />
-              </a>
+              <button v-else class="aksi aksi--isi" type="button" @click="pilihSiswa(s)">
+                <ion-icon :icon="eyeOutline" /> Lihat Detail
+              </button>
             </div>
           </article>
 
@@ -184,6 +189,75 @@
     </ion-content>
 
     <GuruTabbar active="/guru/siswa" />
+
+    <!-- Revisi data siswa -->
+    <Teleport to="body">
+      <Transition name="rv-fade">
+        <div v-if="revisi" class="rv-latar" @click="tutupRevisi"></div>
+      </Transition>
+      <Transition name="rv-naik">
+        <section v-if="revisi" class="rv" role="dialog" aria-modal="true" aria-label="Revisi data siswa">
+          <i class="rv__pegangan" aria-hidden="true"></i>
+          <div class="rv__kepala">
+            <span class="rv__ikon"><ion-icon :icon="createOutline" /></span>
+            <div class="rv__judul">
+              <b>Revisi Data Siswa</b>
+              <small>{{ revisi.asal.nama }} • NISN {{ revisi.asal.nisn }}</small>
+            </div>
+            <button type="button" class="rv__x" aria-label="Tutup" @click="tutupRevisi"><ion-icon :icon="closeCircle" /></button>
+          </div>
+
+          <div class="rv__isi">
+            <label class="rv__field">
+              <span>Nama Lengkap</span>
+              <input v-model="revisi.nama" type="text" maxlength="100" :class="{ ubah: revisi.nama.trim() !== revisi.asal.nama }" />
+            </label>
+            <label class="rv__field">
+              <span>NISN <small>10 digit • dipakai siswa untuk masuk</small></span>
+              <input
+                v-model="revisi.nisn"
+                type="text"
+                inputmode="numeric"
+                maxlength="10"
+                :class="{ ubah: revisi.nisn.trim() !== revisi.asal.nisn }"
+                @input="revisi.nisn = revisi.nisn.replace(/\D/g, '')"
+              />
+            </label>
+            <label class="rv__field">
+              <span>Kelas</span>
+              <input v-model="revisi.kelas" type="text" maxlength="50" placeholder="Mis. XI IPA 1" :class="{ ubah: revisi.kelas.trim() !== revisi.asal.kelas }" />
+            </label>
+            <div class="rv__field">
+              <span>Jenjang</span>
+              <div class="rv__chips">
+                <button
+                  v-for="j in JENJANG"
+                  :key="j"
+                  type="button"
+                  class="rv__chip"
+                  :class="{ 'rv__chip--on': revisi.jenjang === j }"
+                  @click="revisi.jenjang = j"
+                >
+                  {{ j }}
+                </button>
+              </div>
+            </div>
+            <label class="rv__field">
+              <span>Alasan Revisi <i>*</i></span>
+              <textarea v-model="revisi.catatan" rows="3" maxlength="250" placeholder="Mis. Nama salah ketik sesuai rapor / pindah kelas"></textarea>
+              <small class="rv__bantu">Wajib untuk audit. Siswa menerima notifikasi berisi perubahan ini.</small>
+            </label>
+          </div>
+
+          <div class="rv__aksi">
+            <button type="button" class="aksi aksi--garis" :disabled="menyimpanRevisi" @click="tutupRevisi">Batal</button>
+            <button type="button" class="aksi aksi--isi" :disabled="menyimpanRevisi || !adaRevisi" @click="simpanRevisi">
+              <ion-icon :icon="saveOutline" /> {{ menyimpanRevisi ? 'Menyimpan...' : 'Simpan Revisi' }}
+            </button>
+          </div>
+        </section>
+      </Transition>
+    </Teleport>
   </ion-page>
 </template>
 
@@ -202,19 +276,21 @@ import {
   createOutline,
   checkmarkCircleOutline,
   peopleOutline,
-  chevronForwardOutline,
+
   trophyOutline,
   schoolOutline,
   idCardOutline,
   timeOutline,
   personOutline,
   saveOutline,
+  eyeOutline,
 } from 'ionicons/icons';
 
 import GuruTabbar from './GuruTabbar.vue';
 import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
 import {
-  ubahStatusSiswa, ambilDataSiswa, ambilRiwayatStatus, type StatusSiswa, type RiwayatStatus, type SiswaSekolah,
+  ubahStatusSiswa, ambilDataSiswa, ambilRiwayatStatus, revisiDataSiswa,
+  type StatusSiswa, type RiwayatStatus, type SiswaSekolah,
 } from '../../services/guruService';
 import { useAkunGuru } from '../../composables/useAkunGuru';
 
@@ -222,7 +298,7 @@ const { buka, kembali, bukaNotifikasi, konfirmasi, jalankan, toast } = useGuruAk
 
 type Riwayat = { id: number; date: string; time: string; tone: string; text: string; byIcon: string; by: string; note?: string };
 type Siswa = {
-  nama: string; nisn: string; kelas: string; status: StatusSiswa;
+  nama: string; nisn: string; kelas: string; jenjang: string; status: StatusSiswa;
   noteIcon: string; note: string; riwayat: Riwayat[];
 };
 
@@ -249,8 +325,9 @@ function keRiwayat(r: RiwayatStatus): Riwayat {
     date: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' }),
     time: d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA',
     tone: r.jenis === 'verifikasi_akun' ? 'blue' : 'dark',
-    text:
-      r.jenis === 'verifikasi_akun'
+    text: r.jenis === 'ubah_data'
+      ? 'Data siswa direvisi'
+      : r.jenis === 'verifikasi_akun'
         ? `Akun ${r.statusBaru === 'aktif' ? 'disetujui' : LABEL_AUDIT[r.statusBaru]?.toLowerCase() ?? r.statusBaru}`
         : `Status diubah dari ${LABEL_AUDIT[r.statusLama ?? ''] ?? r.statusLama} ke ${LABEL_AUDIT[r.statusBaru] ?? r.statusBaru}`,
     byIcon: personOutline,
@@ -261,7 +338,7 @@ function keRiwayat(r: RiwayatStatus): Riwayat {
 
 function keSiswa(s: SiswaSekolah): Siswa {
   return {
-    nama: s.nama, nisn: s.nisn, kelas: s.kelas, status: s.status,
+    nama: s.nama, nisn: s.nisn, kelas: s.kelas, jenjang: s.jenjang, status: s.status,
     noteIcon: s.jumlahKarya ? trophyOutline : schoolOutline,
     note: s.jumlahKarya ? `${s.jumlahKarya} Karya Kompetisi` : `Jenjang: ${s.jenjang || SEKOLAH.value}`,
     riwayat: [],
@@ -381,6 +458,65 @@ function batal() {
   catatan.value = '';
   errorCatatan.value = '';
   toast('Perubahan dibatalkan.');
+}
+
+/* ---------- Revisi data siswa ---------- */
+
+const JENJANG = ['SMA', 'SMK', 'SLB'];
+type FormRevisi = { asal: Siswa; nama: string; nisn: string; kelas: string; jenjang: string; catatan: string };
+const revisi = ref<FormRevisi | null>(null);
+const menyimpanRevisi = ref(false);
+const adaRevisi = computed(() => {
+  const r = revisi.value;
+  if (!r) return false;
+  return r.nama.trim() !== r.asal.nama || r.nisn.trim() !== r.asal.nisn || r.kelas.trim() !== r.asal.kelas
+    || r.jenjang !== r.asal.jenjang;
+});
+
+function bukaRevisi(s: Siswa) {
+  revisi.value = { asal: s, nama: s.nama, nisn: s.nisn, kelas: s.kelas === '-' ? '' : s.kelas, jenjang: s.jenjang, catatan: '' };
+}
+
+async function tutupRevisi() {
+  if (menyimpanRevisi.value) return;
+  if ((adaRevisi.value || revisi.value?.catatan.trim())
+    && !(await konfirmasi('Buang revisi?', 'Perubahan yang belum disimpan akan hilang.', 'Buang', true))) return;
+  revisi.value = null;
+}
+
+async function simpanRevisi() {
+  const r = revisi.value;
+  const id = r && idSiswa.get(r.asal.nisn);
+  if (!r || !id || menyimpanRevisi.value) return;
+  if (r.nama.trim().length < 3) return toast('Nama lengkap minimal 3 karakter.', 'warning');
+  if (!/^\d{10}$/.test(r.nisn.trim())) return toast('NISN harus 10 digit angka.', 'warning');
+  if (!r.kelas.trim()) return toast('Kelas wajib diisi.', 'warning');
+  if (!r.jenjang) return toast('Pilih jenjang siswa.', 'warning');
+  if (r.catatan.trim().length < 5) return toast('Tulis alasan revisi (minimal 5 karakter).', 'warning');
+  const nisnBerubah = r.nisn.trim() !== r.asal.nisn;
+  const ok = await konfirmasi(
+    'Simpan revisi data?',
+    `Data ${r.asal.nama} akan diperbarui dan tercatat di riwayat.${nisnBerubah ? ' NISN baru langsung dipakai siswa untuk masuk.' : ''}`,
+    'Simpan',
+  );
+  if (!ok) return;
+  menyimpanRevisi.value = true;
+  try {
+    const hasil = await jalankan(
+      'Menyimpan revisi...',
+      () => revisiDataSiswa(id, {
+        nama: r.nama.trim(), nisn: r.nisn.trim(), kelas: r.kelas.trim(), jenjang: r.jenjang, catatan: r.catatan.trim(),
+      }),
+      'Data siswa diperbarui.',
+    );
+    if (!hasil) return;
+    if (fokusNisn.value === r.asal.nisn) fokusNisn.value = r.nisn.trim();
+    revisi.value = null;
+    await muat();
+    await muatRiwayat(detail.value);
+  } finally {
+    menyimpanRevisi.value = false;
+  }
 }
 
 async function simpan() {
@@ -807,6 +943,44 @@ async function simpan() {
 
 .student__manage ion-icon {
   font-size: 16px;
+}
+
+/* Tombol aksi kartu */
+.student__aksi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.aksi {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px !important;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.aksi ion-icon {
+  font-size: 16px;
+}
+
+.aksi--isi {
+  background: #003178 !important;
+  color: #fff !important;
+}
+
+.aksi--garis {
+  border: 1px solid #c3c6d4 !important;
+  background: #fff !important;
+  color: #003178 !important;
+}
+
+.aksi:disabled {
+  opacity: 0.55;
 }
 
 /* Panel */
@@ -1236,4 +1410,43 @@ async function simpan() {
 /* === Perbaikan ukuran tombol (otomatis) === */
 .student__manage { flex: none; white-space: nowrap; }
 .btn--primary { white-space: nowrap; font-size: 13px; }
+
+/* Lembar revisi data (Teleport ke body) */
+.rv-latar { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 23, 42, 0.45); }
+.rv {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001;
+  display: flex; flex-direction: column; max-height: 90vh;
+  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  border-radius: 22px 22px 0 0; background: #fff;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #191c1e;
+}
+.rv button { font-family: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.rv__pegangan { align-self: center; width: 40px; height: 4px; margin-bottom: 10px; border-radius: 99px; background: #d5dbe5; }
+.rv__kepala { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #eef1f5; }
+.rv__ikon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #eef3fd; color: #003178; font-size: 20px; flex: none; }
+.rv__judul { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.rv__judul b { font-size: 16px; }
+.rv__judul small { overflow: hidden; font-size: 12px; color: #64748b; text-overflow: ellipsis; white-space: nowrap; }
+.rv__x { font-size: 26px; color: #94a3b8; }
+.rv__isi { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; overflow-y: auto; }
+.rv__field { display: flex; flex-direction: column; gap: 6px; }
+.rv__field > span { font-size: 12.5px; font-weight: 700; color: #334155; }
+.rv__field > span small { font-weight: 500; color: #94a3b8; }
+.rv__field > span i { font-style: normal; color: #ba1a1a; }
+.rv__field input, .rv__field textarea {
+  width: 100%; padding: 11px 12px; border: 1px solid #d5dbe5; border-radius: 12px; outline: 0;
+  background: #fff; font: inherit; font-size: 14px; color: #191c1e; box-sizing: border-box;
+}
+.rv__field textarea { resize: vertical; }
+.rv__field input:focus, .rv__field textarea:focus { border-color: #003178; box-shadow: 0 0 0 3px rgba(0, 49, 120, 0.1); }
+.rv__field input.ubah { border-color: #e0a100; background: #fffbeb; }
+.rv__bantu { font-size: 11.5px; color: #64748b; }
+.rv__chips { display: flex; gap: 8px; }
+.rv__chip { padding: 8px 18px !important; border: 1px solid #c9ced8 !important; border-radius: 999px; background: #fff !important; font-size: 13px; font-weight: 700; color: #334155; }
+.rv__chip--on { border-color: #003178 !important; background: #003178 !important; color: #fff !important; }
+.rv__aksi { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; padding-top: 12px; border-top: 1px solid #eef1f5; }
+.rv-fade-enter-active, .rv-fade-leave-active { transition: opacity 0.2s; }
+.rv-fade-enter-from, .rv-fade-leave-to { opacity: 0; }
+.rv-naik-enter-active, .rv-naik-leave-active { transition: transform 0.25s ease; }
+.rv-naik-enter-from, .rv-naik-leave-to { transform: translateY(100%); }
 </style>

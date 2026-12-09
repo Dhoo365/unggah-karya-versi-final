@@ -27,7 +27,7 @@
           <section class="stack8">
             <div class="search">
               <ion-icon :icon="searchOutline" />
-              <input v-model="query" type="text" placeholder="Cari lomba, juknis, atau nama dewan juri..." />
+              <input v-model="query" type="text" placeholder="Cari nama lomba, kategori, atau bidang..." />
             </div>
             <div class="filters">
               <button v-for="j in jenjang" :key="j" type="button" :class="{ on: active === j }" @click="active = j">
@@ -269,7 +269,8 @@ const lombas = computed(() =>
       jenjangTeks: [l.kategori, l.jenjang.map((j) => LABEL_JENJANG[j] ?? j).join(', ') || 'Semua jenjang'].filter(Boolean).join(' • '),
       tahap: daftarTahap(l.jadwal),
       tahapKini: tahapSekarang(l.jadwal),
-      cari: `${l.judul} ${l.kategori} ${l.bidang.map((b) => b.nama).join(' ')} ${l.juknis ?? ''}`,
+      // Hanya teks yang terlihat di kartu (bukan nama berkas juknis, yang bisa memuat kata lomba lain).
+      cari: `${l.judul} ${l.kategori ?? ''} ${l.bidang.map((b) => b.nama).join(' ')}`,
       foot: l.juknis
         ? { icon: documentTextOutline, text: namaBerkas(l.juknis), tone: 'file', btn: 'Kelola Lomba' }
         : { icon: cloudUploadOutline, text: 'Juknis belum diunggah', tone: 'file', btn: 'Kelola Lomba' },

@@ -243,21 +243,13 @@ function bukaTautan(url: string) {
   bukaUrl(url);
 }
 
-/** Minta catatan (& batas hari untuk perbaikan/revisi). Null jika dibatalkan. */
-async function mintaCatatan(judul: string, denganBatas: boolean, pesan: string) {
-  const inputs: { name: string; type: 'textarea' | 'number'; placeholder: string; value?: number; min?: number; max?: number }[] = [
-    { name: 'catatan', type: 'textarea', placeholder: 'Tuliskan alasan / bagian yang harus diperbaiki' },
-  ];
-  if (denganBatas) inputs.push({ name: 'hari', type: 'number', placeholder: 'Batas waktu (hari)', value: 3, min: 1, max: 30 });
+/** Minta alasan (perbaikan / revisi / tolak). Null jika dibatalkan. */
+async function mintaCatatan(judul: string, pesan: string) {
   return formAlert(
     judul,
-    inputs,
+    [{ name: 'catatan', type: 'textarea', placeholder: 'Tuliskan alasan / bagian yang harus diperbaiki' }],
     'Kirim',
-    (v) => {
-      if ((v.catatan ?? '').trim().length < 5) return 'Catatan minimal 5 karakter.';
-      if (denganBatas && !(Number(v.hari) >= 1 && Number(v.hari) <= 30)) return 'Batas waktu 1–30 hari.';
-      return '';
-    },
+    (v) => ((v.catatan ?? '').trim().length < 5 ? 'Catatan minimal 5 karakter.' : ''),
     pesan,
   );
 }
@@ -266,24 +258,21 @@ async function mintaCatatan(judul: string, denganBatas: boolean, pesan: string) 
 
 async function putuskanGuru(g: GuruMenunggu, keputusan: KeputusanGuru) {
   let catatan = '';
-  let hari = 3;
   if (keputusan === 'aktif') {
     const ok = await konfirmasi('Setujui akun guru?', `${g.nama} (${g.sekolah}) akan dapat masuk dengan NUPTK.`, 'Setujui');
     if (!ok) return;
   } else {
     const d = await mintaCatatan(
       keputusan === 'perbaikan' ? 'Minta Perbaikan' : 'Tolak Pengajuan',
-      false, // cukup alasan; tanpa isian batas hari
       keputusan === 'perbaikan'
         ? 'Guru akan melihat catatan ini dan dapat mengirim koreksi.'
         : 'Pengajuan ditolak permanen. Catatan ditampilkan kepada guru.',
     );
     if (!d) return;
     catatan = d.catatan.trim();
-    hari = Number(d.hari ?? 3);
   }
   const sukses = { aktif: 'Akun guru disetujui.', perbaikan: 'Permintaan perbaikan dikirim.', ditolak: 'Pengajuan ditolak.' }[keputusan];
-  const r = await jalankan('Menyimpan keputusan...', () => verifikasiAkunGuru(g.id, keputusan, catatan, hari), sukses);
+  const r = await jalankan('Menyimpan keputusan...', () => verifikasiAkunGuru(g.id, keputusan, catatan), sukses);
   if (r) guru.value = guru.value.filter((x) => x.id !== g.id);
 }
 
@@ -291,24 +280,21 @@ async function putuskanGuru(g: GuruMenunggu, keputusan: KeputusanGuru) {
 
 async function putuskanKarya(k: KaryaMenunggu, keputusan: KeputusanKarya) {
   let catatan = '';
-  let hari = 3;
   if (keputusan === 'valid') {
     const ok = await konfirmasi('Nyatakan berkas valid?', `"${k.judul}" akan diteruskan ke dewan juri.`, 'Valid');
     if (!ok) return;
   } else {
     const d = await mintaCatatan(
       keputusan === 'revisi' ? 'Minta Revisi Berkas' : 'Tolak Karya',
-      keputusan === 'revisi',
       keputusan === 'revisi'
-        ? 'Siswa / guru dapat mengunggah ulang berkas. Isian angka = batas waktu unggah ulang (hari).'
+        ? 'Siswa / guru dapat mengunggah ulang berkas setelah membaca catatan ini.'
         : 'Karya ditolak dan tidak akan dinilai.',
     );
     if (!d) return;
     catatan = d.catatan.trim();
-    hari = Number(d.hari ?? 3);
   }
   const sukses = { valid: 'Berkas karya dinyatakan valid.', revisi: 'Permintaan revisi dikirim.', ditolak: 'Karya ditolak.' }[keputusan];
-  const r = await jalankan('Menyimpan hasil validasi...', () => validasiKarya(k.id, keputusan, catatan, hari), sukses);
+  const r = await jalankan('Menyimpan hasil validasi...', () => validasiKarya(k.id, keputusan, catatan), sukses);
   if (r) karya.value = karya.value.filter((x) => x.id !== k.id);
 }
 

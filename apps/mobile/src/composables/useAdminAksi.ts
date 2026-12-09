@@ -4,6 +4,12 @@ import { keluarAdmin } from '../services/adminService';
 import { bukaMenuSamping } from './useMenuSamping';
 
 /**
+ * Id pengumuman yang detailnya dibuka saat halaman Kelola Pengumuman tampil berikutnya
+ * (diisi form setelah terbit / simpan draf / edit). 0 = tidak ada.
+ */
+export const detailPengumumanBerikut = { id: 0 };
+
+/**
  * Alamat halaman admin. SESUAIKAN dengan path di src/router/index.ts.
  * Halaman yang belum dibuat tetap aman: tombolnya menampilkan pesan "belum tersedia".
  */

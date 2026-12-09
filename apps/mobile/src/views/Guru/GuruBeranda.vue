@@ -154,9 +154,6 @@
         </div>
       </div>
 
-      <ion-fab slot="fixed" vertical="bottom" horizontal="end" class="fab">
-        <button class="fab__btn" type="button" @click="uploadKarya"><ion-icon :icon="addCircleOutline" /> Upload Karya</button>
-      </ion-fab>
     </ion-content>
 
     <GuruTabbar />
@@ -167,7 +164,7 @@
 import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed } from 'vue';
-import { IonPage, IonContent, IonFab, IonIcon, onIonViewWillEnter } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   shieldCheckmarkOutline,
   shieldCheckmark,
@@ -185,7 +182,6 @@ import {
   hourglassOutline,
   swapHorizontalOutline,
   clipboardOutline,
-  addCircleOutline,
   chevronForwardOutline,
   personAddOutline,
 } from 'ionicons/icons';
@@ -885,28 +881,6 @@ async function uploadKarya() {
   color: #737783;
 }
 
-/* Tombol melayang */
-.fab {
-  margin: 0 16px 16px 0;
-}
-
-.fab__btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 20px;
-  border-radius: 999px;
-  background: #003178 !important;
-  box-shadow: 0 6px 16px rgba(0, 49, 120, 0.35);
-  font-size: 15px;
-  font-weight: 700;
-  color: #fff !important;
-}
-
-.fab__btn ion-icon {
-  font-size: 24px;
-}
-
 /* ---------- Tambahan: tombol interaktif ---------- */
 .metric--btn,
 .admin--btn {
@@ -929,8 +903,7 @@ async function uploadKarya() {
 .metric--btn:active,
 .admin--btn:active,
 .menu__item:active,
-.hero__btn:active,
-.fab__btn:active {
+.hero__btn:active {
   transform: scale(0.98);
 }
 .profile,

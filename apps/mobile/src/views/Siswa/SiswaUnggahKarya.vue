@@ -10,9 +10,10 @@
           <!-- Tidak ada lomba yang sedang menerima karya -->
           <section v-if="tutup" class="tutup">
             <ion-icon :icon="calendarOutline" />
-            <h2>Belum ada periode unggah karya yang dibuka</h2>
+            <h2>{{ tutupJudul }}</h2>
             <p>{{ tutup }}</p>
-            <button type="button" class="tutup__btn" @click="ganti(SISWA_ROUTES.beranda)">Lihat Jadwal Lomba</button>
+            <button v-if="tutupKeKarya" type="button" class="tutup__btn" @click="ganti(SISWA_ROUTES.hasil)">Lihat Karya Saya</button>
+            <button v-else type="button" class="tutup__btn" @click="ganti(SISWA_ROUTES.beranda)">Lihat Jadwal Lomba</button>
           </section>
 
           <template v-else>
@@ -316,6 +317,14 @@ function rapikanAnggota() {
 const adaPilihanLain = ref(false);
 /** Pesan bila tidak ada lomba yang sedang menerima karya ('' = ada). */
 const tutup = ref('');
+const tutupJudul = ref('Belum ada periode unggah karya yang dibuka');
+/** Tombol di kartu tutup mengarah ke Karya Saya (karya untuk bidang ini sudah dikirim). */
+const tutupKeKarya = ref(false);
+function aturTutup(pesan: string, judul = 'Belum ada periode unggah karya yang dibuka', keKarya = false) {
+  tutup.value = pesan;
+  tutupJudul.value = judul;
+  tutupKeKarya.value = keKarya;
+}
 let jenjangSaya = '';
 const sekolah = ref('');
 const daftarGuru = ref<{ id: number; nama: string; mapel: string }[]>([]);
@@ -387,14 +396,51 @@ async function muatLomba(paksaPilih = false): Promise<boolean> {
     .map((l) => ({ ...l, bidang: l.bidang.filter((b) => !sudah.has(b.id)) }))
     .filter((l) => l.bidang.length);
   adaPilihanLain.value = daftar.reduce((n, l) => n + l.bidang.length, 0) > 1;
-  tutup.value = '';
+  aturTutup('');
+
+  // Dari tombol "Daftar" di beranda (?id=&bidang=): langsung ke lomba & bidang itu, tanpa memilih lagi.
+  const idBidangQ = paksaPilih ? 0 : Number(route.query.bidang ?? 0);
+  if (id && idBidangQ) {
+    const target = semua.find((l) => l.id === id);
+    const b = target?.bidang.find((x) => x.id === idBidangQ);
+    if (!target || !b) {
+      toast('Lomba atau bidang tersebut tidak ditemukan.', 'danger');
+      return false;
+    }
+    if (sudah.has(b.id)) {
+      aturTutup(
+        `Anda sudah mengirim karya untuk ${b.nama} (${target.nama}). Pantau status dan hasilnya di menu Karya Saya.`,
+        'Karya untuk bidang ini sudah dikirim',
+        true,
+      );
+      return true;
+    }
+    if (!sedangUnggah(target.jadwal)) {
+      aturTutup(
+        target.jadwal.mulaiUnggah && target.jadwal.mulaiUnggah > hariIniWita()
+          ? `Unggah karya ${target.nama} dibuka ${fmtTanggal(target.jadwal.mulaiUnggah)}.`
+          : `Periode unggah karya ${target.nama} sudah ditutup.`,
+        'Periode unggah lomba ini tidak sedang dibuka',
+      );
+      return true;
+    }
+    if (jenjangSaya && target.jenjang.length && !target.jenjang.includes(jenjangSaya)) {
+      aturTutup(`${target.nama} tidak dibuka untuk jenjang sekolah Anda.`, 'Lomba bukan untuk jenjang Anda');
+      return true;
+    }
+    terapkanBidang(target, b.id);
+    return true;
+  }
+
   if (!daftar.length) {
     const hari = hariIniWita();
     const berikut = semua
       .map((l) => ({ l, mulai: l.jadwal.mulaiUnggah || l.jadwal.mulaiDaftar }))
       .filter((x) => x.mulai && x.mulai > hari)
       .sort((a, b) => a.mulai.localeCompare(b.mulai))[0];
-    tutup.value = semua.some((l) => sedangUnggah(l.jadwal))
+    const semuaTerkirim = semua.some((l) => sedangUnggah(l.jadwal));
+    tutupKeKarya.value = semuaTerkirim;
+    tutup.value = semuaTerkirim
       ? 'Anda sudah mengirim karya untuk semua bidang lomba yang sedang dibuka. Pantau hasilnya di menu Karya Saya.'
       : berikut
         ? `Unggah karya berikutnya dibuka ${fmtTanggal(berikut.mulai)} untuk ${berikut.l.nama}.`

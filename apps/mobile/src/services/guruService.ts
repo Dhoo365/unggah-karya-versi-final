@@ -23,6 +23,8 @@ export interface SiswaRingkas {
   nisn: string;
   nama: string;
   kelas: string;
+  /** Jenjang sekolah siswa (untuk mencocokkan jenjang lomba). */
+  jenjang?: string;
 }
 
 export interface DataUploadKarya {
@@ -74,6 +76,9 @@ const PESAN_UMUM: Record<string, string> = {
   'Siswa sudah terdaftar': 'Siswa sudah terdaftar pada lomba ini.',
   'Catatan wajib diisi': 'Catatan wajib diisi (minimal 5 karakter) untuk audit.',
   'Status sama': 'Pilih status yang berbeda dari status sekarang.',
+  'Nama tim wajib diisi': 'Nama tim wajib diisi untuk lomba beregu.',
+  'Jumlah anggota tim kurang': 'Jumlah anggota tim kurang dari ketentuan lomba.',
+  'Jumlah anggota tim melebihi batas': 'Jumlah anggota tim melebihi ketentuan lomba.',
 };
 
 /** id Siswa dari NISN (dibatasi RLS ke sekolah guru). */
@@ -101,20 +106,22 @@ export async function ambilSiswaAktif(): Promise<SiswaRingkas[]> {
   const data = pastikan(
     await supabase
       .from('Siswa')
-      .select('id, nisn, kelas, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap)')
+      .select('id, nisn, kelas, jenjang, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap)')
       .eq('status_akun', 'aktif')
       .eq('status_siswa', 'aktif'),
     'Gagal memuat data siswa.',
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const daftar = (data as any[]).map((s) => ({ id: s.id, nisn: s.nisn ?? '', nama: s.Profil_Pengguna.nama_lengkap, kelas: s.kelas ?? '-' }));
+  const daftar = (data as any[]).map((s) => ({
+    id: s.id, nisn: s.nisn ?? '', nama: s.Profil_Pengguna.nama_lengkap, kelas: s.kelas ?? '-', jenjang: s.jenjang ?? '',
+  }));
   if (!daftar.length) throw new PesanError('Belum ada siswa aktif di sekolah Anda.');
   return daftar.sort((a, b) => a.nama.localeCompare(b.nama));
 }
 
 export interface RiwayatStatus {
   id: number;
-  jenis: 'status_siswa' | 'verifikasi_akun';
+  jenis: 'status_siswa' | 'verifikasi_akun' | 'ubah_data';
   statusLama: string | null;
   statusBaru: string;
   catatan: string | null;
@@ -195,6 +202,41 @@ export async function ubahStatusSiswa(nisn: string, status: StatusSiswa, catatan
   const { error } = await supabase.rpc('ubah_status_siswa', { p_id_siswa: id, p_status: status, p_catatan: catatan });
   if (error) pesanRpc(error, PESAN_UMUM, 'Gagal menyimpan status siswa.');
   return { ok: true, nisn, status, catatan, waktu: new Date() };
+}
+
+export interface DataRevisiSiswa {
+  nama: string;
+  nisn: string;
+  kelas: string;
+  jenjang: string;
+  /** Alasan revisi (wajib, untuk audit). */
+  catatan: string;
+}
+
+const PESAN_REVISI: Record<string, string> = {
+  ...PESAN_UMUM,
+  'Nama tidak valid': 'Nama lengkap minimal 3 karakter.',
+  'NISN tidak valid': 'NISN harus 10 digit angka.',
+  'Kelas wajib diisi': 'Kelas wajib diisi.',
+  'Jenjang tidak valid': 'Pilih jenjang yang tersedia.',
+  'NISN sudah dipakai': 'NISN tersebut sudah dipakai siswa lain.',
+  'Tidak ada perubahan': 'Belum ada data yang diubah.',
+};
+
+/** Guru merevisi data siswa binaan (RPC `revisi_data_siswa`, migrasi 30); tercatat di audit trail. */
+export async function revisiDataSiswa(idSiswa: number, data: DataRevisiSiswa) {
+  const { error } = await supabase.rpc('revisi_data_siswa', {
+    p_id_siswa: idSiswa, p_nama: data.nama, p_nisn: data.nisn, p_kelas: data.kelas,
+    p_jenjang: data.jenjang, p_catatan: data.catatan,
+  });
+  if (error) {
+    if (/revisi_data_siswa/i.test(error.message)) {
+      console.error(error);
+      throw new PesanError('Jalankan migrasi 20261213000030 terlebih dahulu.');
+    }
+    pesanRpc(error, PESAN_REVISI, 'Gagal menyimpan revisi data siswa.');
+  }
+  return { ok: true };
 }
 
 /* ---------- Lomba (untuk pilihan guru) ---------- */
@@ -742,32 +784,42 @@ export async function ambilPortofolioSiswa(nisn: string): Promise<LombaSiswaGuru
 
 /* ---------- Unggah karya (formulir lengkap) ---------- */
 
+/** Sama dengan formulir siswa: siswa terpilih = ketua tim, guru pengunggah = guru pembimbing. */
 export interface DataKaryaLengkap {
-  nisn: string;
+  idSiswa: number;
   idBidang: number;
-  cabang: string;
   judul: string;
   deskripsi: string;
-  tautan?: string;
+  /** Tautan video (wajib bila lomba berbasis video). */
+  tautan: string;
   berkasUtama: File | null;
-  suratOrisinalitas: File;
-  suratRekomendasi: File;
+  /** Berkas administrasi (PDF). */
+  berkas: { nama: string; file: File }[];
+  /** Lomba beregu: nama tim & anggota selain ketua. */
+  namaTim: string;
+  anggota: string[];
 }
 
 export async function kirimKaryaLengkap(data: DataKaryaLengkap) {
-  const idSiswa = await idSiswaDariNisn(data.nisn);
   const folder = `karya/${data.idBidang}`;
+  const pendukung = [];
+  for (const b of data.berkas) {
+    pendukung.push({ nama: b.nama, path: await unggahBerkas(folder, b.file), ukuran: b.file.size });
+  }
   const utama = data.berkasUtama ? await unggahBerkas(folder, data.berkasUtama) : null;
-  const pendukung = [
-    { nama: 'Surat Orisinalitas', path: await unggahBerkas(folder, data.suratOrisinalitas), ukuran: data.suratOrisinalitas.size },
-    { nama: 'Surat Rekomendasi', path: await unggahBerkas(folder, data.suratRekomendasi), ukuran: data.suratRekomendasi.size },
-  ];
   const { data: id, error } = await supabase.rpc('kirim_karya_guru', {
-    p_id_siswa: idSiswa, p_id_bidang: data.idBidang, p_judul: data.judul, p_deskripsi: data.deskripsi,
-    p_tautan: data.tautan ?? '', p_lokasi_berkas: utama, p_jenis_berkas: data.berkasUtama?.type ?? null,
+    p_id_siswa: data.idSiswa, p_id_bidang: data.idBidang, p_judul: data.judul, p_deskripsi: data.deskripsi,
+    p_tautan: data.tautan, p_lokasi_berkas: utama, p_jenis_berkas: data.berkasUtama?.type ?? null,
     p_ukuran: data.berkasUtama?.size ?? null, p_berkas: pendukung,
+    p_nama_tim: data.namaTim || null, p_anggota: data.anggota,
   });
-  if (error) pesanRpc(error, PESAN_UMUM, 'Gagal mengirim karya.');
+  if (error) {
+    if (/p_nama_tim|p_anggota|kirim_karya_guru/i.test(error.message)) {
+      console.error(error);
+      throw new PesanError('Jalankan migrasi 20261212000029 terlebih dahulu.');
+    }
+    pesanRpc(error, PESAN_UMUM, 'Gagal mengirim karya.');
+  }
   return { ok: true, id: Number(id) };
 }
 

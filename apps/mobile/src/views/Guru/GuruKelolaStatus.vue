@@ -217,9 +217,11 @@ const LABEL_AUDIT: Record<string, string> = {
 function keLog(r: RiwayatStatus) {
   return {
     waktu: formatWaktu(new Date(r.waktu)),
-    label: r.jenis === 'verifikasi_akun'
-      ? (r.statusBaru === 'aktif' ? 'Akun Disetujui' : `Akun ${LABEL_AUDIT[r.statusBaru] ?? r.statusBaru}`)
-      : LABEL_AUDIT[r.statusBaru] ?? r.statusBaru,
+    label: r.jenis === 'ubah_data'
+      ? 'Data Direvisi'
+      : r.jenis === 'verifikasi_akun'
+        ? (r.statusBaru === 'aktif' ? 'Akun Disetujui' : `Akun ${LABEL_AUDIT[r.statusBaru] ?? r.statusBaru}`)
+        : LABEL_AUDIT[r.statusBaru] ?? r.statusBaru,
     tone: r.jenis === 'verifikasi_akun' ? 'tone-blue' : r.statusBaru === 'aktif' ? 'tone-green' : 'tone-blue',
     isi: r.catatan ?? (r.jenis === 'verifikasi_akun' ? 'Verifikasi akun siswa.' : 'Perubahan status siswa.'),
     oleh: r.oleh

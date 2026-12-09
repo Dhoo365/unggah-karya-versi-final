@@ -301,7 +301,7 @@ function keteranganTahap(k: KaryaSaya): string {
     case 'verifikasi':
       return 'Berkas sedang diperiksa admin.';
     case 'revisi':
-      return `Perbaiki berkas${k.batasRevisi ? ` paling lambat ${fmtTanggal(k.batasRevisi)}` : ''}.${k.catatanValidasi ? ` Catatan admin: "${k.catatanValidasi}"` : ''}`;
+      return `Perbaiki lalu unggah ulang berkas.${k.catatanValidasi ? ` Catatan admin: "${k.catatanValidasi}"` : ''}`;
     case 'ditolak':
       return k.catatanValidasi ? `Catatan admin: "${k.catatanValidasi}"` : 'Karya tidak lolos verifikasi berkas.';
     case 'penjurian':

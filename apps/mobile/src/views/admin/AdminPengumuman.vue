@@ -134,7 +134,7 @@ import {
   closeOutline, videocamOutline, documentTextOutline, trashOutline, arrowUndoOutline, sendOutline, peopleOutline,
 } from 'ionicons/icons';
 import AppTopbar from '../../components/AppTopbar.vue';
-import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
+import { useAdminAksi, ADMIN_ROUTES, detailPengumumanBerikut } from '../../composables/useAdminAksi';
 import {
   ambilPengumumanAdmin, terbitkanPengumuman, tarikPengumuman, hapusPengumuman, labelPenerima, PENERIMA_PENGUMUMAN,
   type PengumumanAdmin, type PenerimaPengumuman,
@@ -185,13 +185,20 @@ const halamanIni = computed(() => tersaring.value.slice((halaman.value - 1) * PE
 watch([query, saring, untuk], () => (halaman.value = 1));
 watch(jumlahHalaman, (n) => { if (halaman.value > n) halaman.value = n; });
 
+/** ?id dari alamat hanya dibuka sekali (tidak muncul lagi setiap halaman dibuka ulang). */
+let idAlamatTerakhir = 0;
+
 async function muat() {
   memuat.value = true;
   try {
     semua.value = await ambilPengumumanAdmin(1000);
-    // Dibuka dari beranda dengan ?id=… → langsung tampilkan detailnya.
-    const id = Number(route.query.id);
-    if (id && !dipilih.value) {
+    // Baru disimpan dari form, atau dibuka dari beranda dengan ?id=… → langsung tampilkan detailnya.
+    const idForm = detailPengumumanBerikut.id;
+    detailPengumumanBerikut.id = 0;
+    const idAlamat = Number(route.query.id) || 0;
+    const id = idForm || (idAlamat !== idAlamatTerakhir ? idAlamat : 0);
+    idAlamatTerakhir = idAlamat;
+    if (id) {
       dipilih.value = semua.value.find((p) => p.id === id) ?? null;
     } else if (dipilih.value) {
       dipilih.value = semua.value.find((p) => p.id === dipilih.value!.id) ?? null;

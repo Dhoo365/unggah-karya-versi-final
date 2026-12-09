@@ -163,7 +163,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import { useRoute } from 'vue-router';
 import InputTanggal from '../../components/InputTanggal.vue';
 import {
@@ -172,7 +172,7 @@ import {
   briefcaseOutline, checkmarkCircle, ellipseOutline, closeCircleOutline, peopleOutline,
 } from 'ionicons/icons';
 import AppTopbar from '../../components/AppTopbar.vue';
-import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
+import { useAdminAksi, ADMIN_ROUTES, detailPengumumanBerikut } from '../../composables/useAdminAksi';
 import {
   rilisPengumuman, ambilPengumumanSatu, ubahPengumuman, terbitkanPengumuman, labelPenerima,
   type PengumumanAdmin, type PenerimaPengumuman,
@@ -182,6 +182,15 @@ import { hariIniWita, tambahHari } from '../../lib/tahapanLomba';
 import { fmtTanggal } from '../../lib/tanggal';
 
 const { kembali, jalankan, konfirmasi, toast, pilihBerkas } = useAdminAksi();
+const ionRouter = useIonRouter();
+
+/** Setelah disimpan: buka Kelola Pengumuman dengan detail pengumuman ini terbuka. */
+function keDetail(id: number) {
+  detailPengumumanBerikut.id = id;
+  const sebelum = window.history.state?.back;
+  if (typeof sebelum === 'string' && sebelum.split('?')[0] === ADMIN_ROUTES.pengumuman) kembali(ADMIN_ROUTES.pengumuman);
+  else ionRouter.navigate(ADMIN_ROUTES.pengumuman, 'forward', 'replace');
+}
 
 const hariIni = hariIniWita();
 const DURASI = [
@@ -323,7 +332,7 @@ async function simpan(draf: boolean) {
     );
     if (!r) return;
     bersihkan();
-    kembali(ADMIN_ROUTES.dashboard);
+    keDetail(r.id);
   } finally {
     menyimpan.value = false;
   }
@@ -358,7 +367,7 @@ async function simpanUbah(draf: boolean) {
       terbitkan ? 'Pengumuman berhasil diterbitkan.' : 'Perubahan pengumuman disimpan.',
     );
     if (!r) return;
-    kembali(ADMIN_ROUTES.pengumuman);
+    keDetail(p.id);
   } finally {
     menyimpan.value = false;
   }

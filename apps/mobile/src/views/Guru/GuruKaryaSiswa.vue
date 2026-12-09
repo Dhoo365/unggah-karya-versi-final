@@ -65,7 +65,6 @@
                 <ion-icon :icon="statusIcon[k.status]" /> {{ statusLabel[k.status] }}
               </span>
               <span v-if="k.status === 'menunggu'" class="date"><ion-icon :icon="timeOutline" /> {{ k.tanggal }}</span>
-              <span v-if="k.status === 'revisi'" class="deadline">Batas: {{ k.batas }}</span>
             </div>
 
             <!-- Judul + skor -->

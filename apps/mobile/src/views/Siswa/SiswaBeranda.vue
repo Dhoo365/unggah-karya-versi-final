@@ -234,8 +234,14 @@
                   </small>
                   <small class="bidang__peserta"><ion-icon :icon="peopleOutline" /> {{ ringkasan.pesertaBidang[b.id] ?? 0 }} peserta</small>
                 </div>
-                <button type="button" class="bidang__btn" :disabled="dipilih.belumBuka || !jenjangCocok(dipilih)" @click="daftarBidang(dipilih, b.id)">
-                  {{ dipilih.belumBuka ? 'Segera' : !jenjangCocok(dipilih) ? 'Bukan jenjang Anda' : 'Daftar' }}
+                <button
+                  type="button"
+                  class="bidang__btn"
+                  :class="{ 'bidang__btn--sudah': sudahKirim(b.id) }"
+                  :disabled="!sudahKirim(b.id) && (dipilih.belumBuka || !jenjangCocok(dipilih))"
+                  @click="daftarBidang(dipilih, b.id)"
+                >
+                  {{ sudahKirim(b.id) ? 'Lihat Karya' : dipilih.belumBuka ? 'Segera' : !jenjangCocok(dipilih) ? 'Bukan jenjang Anda' : 'Daftar' }}
                 </button>
               </div>
               <p v-if="!dipilih.data.bidang.length" class="empty">Bidang lomba belum ditentukan admin.</p>
@@ -507,7 +513,15 @@ function jenjangCocok(l: Lomba): boolean {
   return !j || !l.data.jenjang.length || l.data.jenjang.includes(j);
 }
 
+/** Bidang yang sudah dikirimi karya oleh siswa ini. */
+const sudahKirim = (idBidang: number) => karyaSaya.value.some((k) => k.idBidang === idBidang);
+
 function daftarBidang(l: Lomba, idBidang: number) {
+  if (sudahKirim(idBidang)) {
+    lembar.value = null;
+    ionRouter.navigate(SISWA_ROUTES.hasil, 'forward', 'push');
+    return;
+  }
   if (l.belumBuka) {
     info('Pendaftaran Belum Dibuka', `Pendaftaran lomba ini dibuka mulai ${fmtTanggal(l.data.mulai)}.`);
     return;
@@ -1701,6 +1715,11 @@ async function pilihUrutan() {
 
 .card__status--segera .card__dot {
   background: #f5b400 !important;
+}
+
+.bidang__btn--sudah {
+  background: #e8f5ee !important;
+  color: #047857 !important;
 }
 
 .bidang__btn:disabled {

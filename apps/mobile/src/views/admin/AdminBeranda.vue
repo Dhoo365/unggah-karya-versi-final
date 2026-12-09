@@ -126,9 +126,14 @@
           </section>
 
           <section class="card stack12">
-            <div class="between"><h2 class="lg">Pengumuman Portal</h2><span class="outline">Untuk siswa &amp; guru</span></div>
+            <div class="between">
+              <h2 class="lg">Pengumuman Portal</h2>
+              <a class="lihat-semua" href="#" @click.prevent="buka(ADMIN_ROUTES.pengumuman, 'Kelola pengumuman')">
+                Lihat semua<template v-if="jumlahPengumuman"> ({{ jumlahPengumuman }})</template> <ion-icon :icon="chevronForwardOutline" />
+              </a>
+            </div>
             <div class="stack8">
-              <p v-if="!pengumuman.length" class="muted">Belum ada pengumuman.</p>
+              <p v-if="!pengumuman.length" class="muted">Belum ada pengumuman. Pengumuman tampil di portal siswa &amp; guru.</p>
               <div v-for="p in pengumuman" :key="p.id" class="ann" :class="p.box" @click="aksiPengumuman(p)">
                 <div class="row gap12">
                   <div class="ann__ico" :class="p.tone"><ion-icon :icon="p.icon" /></div>
@@ -159,8 +164,8 @@ import { shieldCheckmarkOutline, notificationsOutline, ribbon, searchOutline, ch
 import AdminTabBar from './AdminTabBar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
-  aturStatusLomba, hapusLomba, terbitkanPengumuman,
-  ambilAkunAdmin, ambilStatistikAdmin, ambilDaftarLombaAdmin, ambilPengumumanAdmin,
+  aturStatusLomba, hapusLomba,
+  ambilAkunAdmin, ambilStatistikAdmin, ambilDaftarLombaAdmin, ambilPengumumanAdmin, hitungPengumumanAdmin,
   urlJuknis, urlDokumenLomba,
   JENJANG_LOMBA, type LombaAdmin, type StatusLomba, type AkunAdmin, type StatistikAdmin,
   type PengumumanAdmin,
@@ -201,6 +206,7 @@ const stat = reactive<StatistikAdmin>({
 });
 const lombaDb = ref<LombaAdmin[]>([]);
 const pengumumanDb = ref<PengumumanAdmin[]>([]);
+const jumlahPengumuman = ref(0);
 const memuat = ref(true);
 /** Poster yang sedang dilihat layar penuh. */
 const poster = ref({ src: '', judul: '' });
@@ -218,12 +224,13 @@ async function muat() {
       ambilAkunAdmin(),
       ambilStatistikAdmin(),
       ambilDaftarLombaAdmin(),
-      ambilPengumumanAdmin(),
+      ambilPengumumanAdmin(3),
     ]);
     akun.value = a;
     Object.assign(stat, s);
     lombaDb.value = l;
     pengumumanDb.value = p;
+    hitungPengumumanAdmin().then((n) => (jumlahPengumuman.value = n)).catch(() => undefined);
   } catch (e) {
     console.error(e);
     toast(e instanceof PesanError ? e.message : 'Gagal memuat data dashboard.', 'danger');
@@ -303,6 +310,7 @@ const pengumuman = computed(() =>
     status: p.status,
     title: p.judul,
     sub: (p.status === 'terbit' ? `Diterbitkan • ${fmtTgl(p.waktu)}` : `Draf • dibuat ${fmtTgl(p.waktu)}`)
+      + (p.diperbarui ? ' • diperbarui' : '')
       + (p.tampilSampai ? ` • tampil s.d. ${fmtTgl(p.tampilSampai)}` : ' • tampil tanpa batas'),
     badge: p.status !== 'terbit' ? 'Draf' : p.tampilSampai && p.tampilSampai < hariIniWita() ? 'Diarsipkan' : 'Diterbitkan',
     icon: p.status === 'terbit' ? megaphoneOutline : createOutline,
@@ -370,12 +378,9 @@ function rilis() {
   buka(ADMIN_ROUTES.pengumumanBaru, 'Buat pengumuman');
 }
 
-async function aksiPengumuman(p: (typeof pengumuman.value)[number]) {
-  if (p.status !== 'draf') return;
-  const ok = await konfirmasi('Terbitkan pengumuman?', `"${p.title}" akan langsung tampil di portal siswa & guru.`, 'Terbitkan');
-  if (!ok) return;
-  const r = await jalankan('Menerbitkan pengumuman...', () => terbitkanPengumuman(p.id), 'Pengumuman diterbitkan.');
-  if (r) pengumumanDb.value = await ambilPengumumanAdmin();
+/** Buka detail pengumuman di halaman Kelola Pengumuman. */
+function aksiPengumuman(p: (typeof pengumuman.value)[number]) {
+  ionRouter.navigate(`${ADMIN_ROUTES.pengumuman}?id=${p.id}`, 'forward');
 }
 </script>
 
@@ -461,6 +466,7 @@ h1, h2, h3, p {
   color: #434652;
 }
 
+.lihat-semua { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 700; color: #0d47a1; text-decoration: none; }
 .outline {
   font-size: 11px;
   color: #737783;

@@ -59,7 +59,7 @@
                   <ion-icon :icon="baru(item.waktu) ? pin : megaphoneOutline" />
                   {{ baru(item.waktu) ? 'Terbaru' : 'Pengumuman' }}
                 </span>
-                <time>{{ fmtTanggal(item.waktu) }}</time>
+                <time>{{ fmtTanggal(item.waktu) }}<template v-if="item.diperbarui"> • Diperbarui</template></time>
               </div>
 
               <h3>{{ item.judul }}</h3>

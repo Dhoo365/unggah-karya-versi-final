@@ -925,6 +925,8 @@ export interface PengumumanGuru {
   tautanRapat: string | null;
   /** YYYY-MM-DD; lewat dari tanggal ini → arsip. '' = tanpa batas. */
   tampilSampai: string;
+  /** Waktu isi diubah admin setelah terbit (null = belum pernah). */
+  diperbarui: string | null;
 }
 
 /** Pengumuman berstatus terbit, terbaru dulu (RLS: hanya yang terbit yang terbaca). */
@@ -949,5 +951,6 @@ export async function ambilPengumumanGuru(): Promise<PengumumanGuru[]> {
     namaLampiran: namaBerkas(p.lokasi_lampiran),
     tautanRapat: p.tautan_rapat,
     tampilSampai: p.tampil_sampai ?? '',
+    diperbarui: p.diperbarui_pada ?? null,
   }));
 }

@@ -52,7 +52,7 @@ function menuAdmin(): MenuPeran {
       {
         judul: 'Menu utama',
         menu: [
-          { label: 'Kelola Lomba', ket: 'Lomba, tahapan & pengumuman', icon: trophyOutline, to: ADMIN_ROUTES.dashboard, tab: true },
+          { label: 'Kelola Lomba', ket: 'Lomba, tahapan & penilaian', icon: trophyOutline, to: ADMIN_ROUTES.dashboard, tab: true },
           { label: 'Data Peserta', ket: 'Pendaftar, karya & sertifikat', icon: peopleOutline, to: ADMIN_ROUTES.peserta, tab: true },
           { label: 'Dewan Juri', ket: 'Akun & penugasan juri', icon: hammerOutline, to: ADMIN_ROUTES.juri, tab: true },
           { label: 'Verifikasi Data', ket: 'Akun guru, karya & sekolah', icon: shieldCheckmarkOutline, to: ADMIN_ROUTES.verifikasi, tab: true },
@@ -64,7 +64,7 @@ function menuAdmin(): MenuPeran {
         judul: 'Administrasi',
         menu: [
           { label: 'Tambah Juri Baru', ket: 'Buat akun & kirim undangan', icon: personAddOutline, to: ADMIN_ROUTES.juriBaru, warna: 'hijau' },
-          { label: 'Buat Pengumuman', ket: 'Info resmi untuk siswa & guru', icon: megaphoneOutline, to: ADMIN_ROUTES.pengumumanBaru, warna: 'hijau' },
+          { label: 'Kelola Pengumuman', ket: 'Buat, edit & arsip pengumuman', icon: megaphoneOutline, to: ADMIN_ROUTES.pengumuman, warna: 'hijau' },
           { label: 'Template Sertifikat', ket: 'Desain sertifikat juara & partisipasi', icon: medalOutline, to: ADMIN_ROUTES.sertifikat, warna: 'emas' },
           { label: 'Laporan Rekapitulasi', ket: 'Sekolah berprestasi & tren', icon: statsChartOutline, to: ADMIN_ROUTES.laporan, warna: 'emas' },
           notifikasi('Kabar terbaru untuk admin'),

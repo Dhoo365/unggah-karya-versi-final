@@ -104,8 +104,19 @@ const routes = [
     component: () => import('../views/admin/AdminJuriBaru.vue')
   },
   {
+    path: '/admin/pengumuman',
+    name: 'AdminPengumuman',
+    component: () => import('../views/admin/AdminPengumuman.vue')
+  },
+  {
     path: '/admin/pengumuman/baru',
     name: 'AdminPengumumanBaru',
+    component: () => import('../views/admin/AdminPengumumanBaru.vue')
+  },
+  {
+    // Ubah pengumuman (formulir yang sama dengan buat baru).
+    path: '/admin/pengumuman/:id(\\d+)',
+    name: 'AdminPengumumanUbah',
     component: () => import('../views/admin/AdminPengumumanBaru.vue')
   },
   {

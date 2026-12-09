@@ -737,28 +737,110 @@ export interface PengumumanAdmin {
   judul: string;
   ringkasan: string;
   status: 'draf' | 'terbit';
+  /** Waktu terbit (atau dibuat, untuk draf). */
   waktu: string;
+  dibuat: string;
+  diterbitkan: string | null;
+  /** Diisi bila isi diubah setelah dibuat (migrasi 27). */
+  diperbarui: string | null;
   /** YYYY-MM-DD; setelah tanggal ini pengumuman masuk arsip. '' = tanpa batas. */
   tampilSampai: string;
+  tautanRapat: string;
+  lampiranPath: string | null;
+  lampiranUrl: string | null;
+  namaLampiran: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const kePengumumanAdmin = (p: any): PengumumanAdmin => ({
+  id: p.id,
+  judul: p.judul,
+  ringkasan: (p.ringkasan || p.isi || '').trim(),
+  status: p.status === 'draf' ? 'draf' : 'terbit',
+  waktu: p.diterbitkan_pada ?? p.dibuat_pada,
+  dibuat: p.dibuat_pada,
+  diterbitkan: p.diterbitkan_pada ?? null,
+  diperbarui: p.diperbarui_pada ?? null,
+  tampilSampai: p.tampil_sampai ?? '',
+  tautanRapat: p.tautan_rapat ?? '',
+  lampiranPath: p.lokasi_lampiran ?? null,
+  lampiranUrl: p.lokasi_lampiran ? supabase.storage.from(BUCKET_DOKUMEN_LOMBA).getPublicUrl(p.lokasi_lampiran).data.publicUrl : null,
+  namaLampiran: namaBerkas(p.lokasi_lampiran),
+});
+
+/** Pengumuman terbaru (beranda: `batas` kecil; halaman kelola: semua). */
 export async function ambilPengumumanAdmin(batas = 5): Promise<PengumumanAdmin[]> {
   const data = pastikan(
     await supabase
       .from('Pengumuman')
-      .select('*') // '*' agar tetap jalan sebelum kolom tampil_sampai (migrasi 21) ada
+      .select('*') // '*' agar tetap jalan sebelum kolom tampil_sampai / diperbarui_pada ada
       .order('dibuat_pada', { ascending: false })
       .limit(batas),
     'Gagal memuat pengumuman.',
   );
-  return (data ?? []).map((p) => ({
-    id: p.id,
-    judul: p.judul,
-    ringkasan: p.ringkasan ?? '',
-    status: p.status === 'draf' ? 'draf' : 'terbit',
-    waktu: p.diterbitkan_pada ?? p.dibuat_pada,
-    tampilSampai: p.tampil_sampai ?? '',
-  }));
+  return (data ?? []).map(kePengumumanAdmin);
+}
+
+export async function ambilPengumumanSatu(id: number): Promise<PengumumanAdmin | null> {
+  const data = pastikan(await supabase.from('Pengumuman').select('*').eq('id', id).maybeSingle(), 'Gagal memuat pengumuman.');
+  return data ? kePengumumanAdmin(data) : null;
+}
+
+export async function hitungPengumumanAdmin(): Promise<number> {
+  const { count } = await supabase.from('Pengumuman').select('id', { count: 'exact', head: true });
+  return count ?? 0;
+}
+
+/**
+ * Ubah isi pengumuman. Tidak mengirim notifikasi/email ulang (trigger hanya berjalan saat status
+ * berubah menjadi terbit). `lampiran`: File baru = ganti, null = hapus, undefined = tetap.
+ */
+export async function ubahPengumuman(
+  id: number,
+  data: { judul: string; ringkasan: string; tautanRapat?: string; tampilSampai?: string; lampiran?: File | null },
+) {
+  const tautan = (data.tautanRapat ?? '').trim();
+  if (tautan && !/^https?:\/\/\S+$/i.test(tautan)) throw new PesanError('Tautan rapat harus diawali http:// atau https://');
+  const isi: Record<string, unknown> = {
+    judul: data.judul,
+    ringkasan: data.ringkasan || null,
+    tautan_rapat: tautan || null,
+    tampil_sampai: data.tampilSampai || null,
+    diperbarui_pada: new Date().toISOString(),
+  };
+  let lamaDihapus: string | null = null;
+  if (data.lampiran !== undefined) {
+    const lama = pastikan(await supabase.from('Pengumuman').select('lokasi_lampiran').eq('id', id).maybeSingle(), 'Gagal menyimpan pengumuman.');
+    lamaDihapus = lama?.lokasi_lampiran ?? null;
+    if (data.lampiran) {
+      if (data.lampiran.type !== 'application/pdf') throw new PesanError('Lampiran harus berformat PDF.');
+      isi.lokasi_lampiran = await unggahBerkas('pengumuman', data.lampiran, BUCKET_DOKUMEN_LOMBA);
+    } else {
+      isi.lokasi_lampiran = null;
+    }
+  }
+  const { error } = await supabase.from('Pengumuman').update(isi).eq('id', id);
+  if (error) {
+    console.error(error);
+    throw new PesanError(/diperbarui_pada/i.test(error.message)
+      ? 'Jalankan migrasi 20261210000027 terlebih dahulu.'
+      : 'Gagal menyimpan perubahan pengumuman.');
+  }
+  if (lamaDihapus) await supabase.storage.from(BUCKET_DOKUMEN_LOMBA).remove([lamaDihapus]);
+  return { ok: true };
+}
+
+/** Kembalikan pengumuman terbit menjadi draf (tidak tampil lagi di portal). */
+export async function tarikPengumuman(id: number) {
+  pastikan(await supabase.from('Pengumuman').update({ status: 'draf' }).eq('id', id), 'Gagal menarik pengumuman.');
+  return { ok: true };
+}
+
+export async function hapusPengumuman(id: number) {
+  const lama = pastikan(await supabase.from('Pengumuman').select('lokasi_lampiran').eq('id', id).maybeSingle(), 'Gagal menghapus pengumuman.');
+  pastikan(await supabase.from('Pengumuman').delete().eq('id', id), 'Gagal menghapus pengumuman.');
+  if (lama?.lokasi_lampiran) await supabase.storage.from(BUCKET_DOKUMEN_LOMBA).remove([lama.lokasi_lampiran]);
+  return { ok: true };
 }
 
 export async function rilisPengumuman(data: {

@@ -2,10 +2,19 @@
   <ion-page>
     <ion-content :fullscreen="true" class="pb-content">
       <div class="pb">
-        <AppTopbar judul="Buat Pengumuman" subjudul="Admin SIKARYA • Kota Manado" kembali @kembali="tutup" />
+        <AppTopbar :judul="idUbah ? 'Ubah Pengumuman' : 'Buat Pengumuman'" subjudul="Admin SIKARYA • Kota Manado" kembali @kembali="tutup" />
 
-        <form class="pb__body" novalidate @submit.prevent="simpan(false)">
-          <section class="info">
+        <p v-if="memuatData" class="pb__memuat">Memuat pengumuman...</p>
+
+        <form v-else class="pb__body" novalidate @submit.prevent="simpan(false)">
+          <section v-if="idUbah && asal?.status === 'terbit'" class="info info--ubah">
+            <ion-icon :icon="createOutline" />
+            <p>
+              Pengumuman ini <b>sudah terbit</b>. Perubahan langsung tampil di portal dengan label <b>"Diperbarui"</b>,
+              tanpa mengirim notifikasi atau email ulang.
+            </p>
+          </section>
+          <section v-else class="info">
             <ion-icon :icon="megaphoneOutline" />
             <p>
               Pengumuman yang diterbitkan langsung tampil di portal <b>siswa &amp; guru</b>, dan dikirim lewat
@@ -76,6 +85,11 @@
                 <span class="berkas__info"><b>{{ lampiran.name }}</b><small>{{ ukuran(lampiran.size) }}</small></span>
                 <button type="button" class="berkas__hapus" aria-label="Hapus lampiran" @click="lampiran = null"><ion-icon :icon="closeCircle" /></button>
               </div>
+              <div v-else-if="lampiranLama && !hapusLampiranLama" class="berkas">
+                <ion-icon class="berkas__ikon" :icon="documentTextOutline" />
+                <span class="berkas__info"><b>{{ asal?.namaLampiran || 'Lampiran PDF' }}</b><small>Lampiran saat ini • pilih berkas baru untuk mengganti</small></span>
+                <button type="button" class="berkas__hapus" aria-label="Hapus lampiran" @click="hapusLampiranLama = true"><ion-icon :icon="closeCircle" /></button>
+              </div>
               <button v-else type="button" class="unggah" @click="pilihLampiran">
                 <ion-icon :icon="cloudUploadOutline" /> Pilih berkas PDF <small>maks. 10 MB</small>
               </button>
@@ -91,18 +105,24 @@
                 <b class="pr__judul">{{ f.judul.trim() || 'Judul pengumuman' }}</b>
                 <p class="pr__teks">{{ f.ringkasan.trim() || 'Isi pengumuman akan tampil di sini.' }}</p>
                 <div class="pr__meta">
-                  <span>{{ fmtTanggal(hariIni) }}</span>
+                  <span>{{ fmtTanggal(asal?.diterbitkan?.slice(0, 10) || hariIni) }}</span>
+                  <span v-if="idUbah && asal?.status === 'terbit'">• Diperbarui</span>
                   <span v-if="f.sampai">• Berlaku s.d. {{ fmtTanggal(f.sampai) }}</span>
                 </div>
-                <div v-if="f.tautan.trim() || lampiran" class="pr__lampiran">
+                <div v-if="f.tautan.trim() || adaLampiran" class="pr__lampiran">
                   <span v-if="f.tautan.trim()"><ion-icon :icon="videocamOutline" /> Gabung rapat</span>
-                  <span v-if="lampiran"><ion-icon :icon="documentTextOutline" /> Lampiran PDF</span>
+                  <span v-if="adaLampiran"><ion-icon :icon="documentTextOutline" /> Lampiran PDF</span>
                 </div>
               </div>
             </article>
           </section>
 
-          <div class="aksi">
+          <div v-if="idUbah && asal?.status === 'terbit'" class="aksi">
+            <button type="button" class="btn btn--pri" :disabled="menyimpan" @click="simpan(false)">
+              <ion-icon :icon="saveOutline" /> {{ menyimpan ? 'Menyimpan...' : 'Simpan Perubahan' }}
+            </button>
+          </div>
+          <div v-else class="aksi">
             <button type="button" class="btn btn--line" :disabled="menyimpan" @click="simpan(true)"><ion-icon :icon="saveOutline" /> Simpan Draf</button>
             <button type="submit" class="btn btn--pri" :disabled="menyimpan"><ion-icon :icon="sendOutline" /> {{ menyimpan ? 'Menyimpan...' : 'Terbitkan' }}</button>
           </div>
@@ -114,15 +134,17 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
+import { useRoute } from 'vue-router';
 import InputTanggal from '../../components/InputTanggal.vue';
 import {
   megaphoneOutline, checkmarkOutline, videocamOutline, documentTextOutline, closeCircle, cloudUploadOutline,
-  eyeOutline, saveOutline, sendOutline,
+  eyeOutline, saveOutline, sendOutline, createOutline,
 } from 'ionicons/icons';
 import AppTopbar from '../../components/AppTopbar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
-import { rilisPengumuman } from '../../services/adminService';
+import { rilisPengumuman, ambilPengumumanSatu, ubahPengumuman, terbitkanPengumuman, type PengumumanAdmin } from '../../services/adminService';
+import { PesanError } from '../../lib/supabase';
 import { hariIniWita, tambahHari } from '../../lib/tahapanLomba';
 import { fmtTanggal } from '../../lib/tanggal';
 
@@ -142,6 +164,40 @@ const f = reactive(kosong());
 const galat = reactive({ judul: '', tautan: '', sampai: '' });
 const lampiran = ref<File | null>(null);
 const menyimpan = ref(false);
+
+/* ---------- Mode ubah (/admin/pengumuman/:id) ---------- */
+const route = useRoute();
+const idUbah = computed(() => (/^\d+$/.test(String(route.params.id ?? '')) ? Number(route.params.id) : 0));
+const asal = ref<PengumumanAdmin | null>(null);
+const memuatData = ref(false);
+const hapusLampiranLama = ref(false);
+const lampiranLama = computed(() => !!asal.value?.lampiranPath);
+const adaLampiran = computed(() => !!lampiran.value || (lampiranLama.value && !hapusLampiranLama.value));
+
+onIonViewWillEnter(async () => {
+  if (!idUbah.value) {
+    asal.value = null;
+    return;
+  }
+  memuatData.value = true;
+  try {
+    const p = await ambilPengumumanSatu(idUbah.value);
+    if (!p) {
+      toast('Pengumuman tidak ditemukan.', 'danger');
+      kembali(ADMIN_ROUTES.pengumuman);
+      return;
+    }
+    asal.value = p;
+    Object.assign(f, { judul: p.judul, ringkasan: p.ringkasan, tautan: p.tautanRapat, sampai: p.tampilSampai });
+    Object.assign(galat, { judul: '', tautan: '', sampai: '' });
+    lampiran.value = null;
+    hapusLampiranLama.value = false;
+  } catch (e) {
+    toast(e instanceof PesanError ? e.message : 'Gagal memuat pengumuman.', 'danger');
+  } finally {
+    memuatData.value = false;
+  }
+});
 
 const sisaHari = computed(() =>
   f.sampai ? Math.round((Date.parse(f.sampai) - Date.parse(hariIni)) / 86_400_000) : 0,
@@ -165,7 +221,9 @@ function periksa() {
   galat.judul = f.judul.trim().length >= 5 ? '' : 'Judul minimal 5 karakter.';
   const t = f.tautan.trim();
   galat.tautan = !t || /^https?:\/\/\S+$/i.test(t) ? '' : 'Tautan rapat harus diawali https://';
-  galat.sampai = !f.sampai || f.sampai >= hariIni ? '' : 'Tanggal tampil tidak boleh sebelum hari ini.';
+  // Saat mengubah, tanggal lama yang sudah lewat boleh dibiarkan.
+  galat.sampai = !f.sampai || f.sampai >= hariIni || (idUbah.value && f.sampai === asal.value?.tampilSampai)
+    ? '' : 'Tanggal tampil tidak boleh sebelum hari ini.';
   return !galat.judul && !galat.tautan && !galat.sampai;
 }
 
@@ -175,6 +233,7 @@ async function simpan(draf: boolean) {
     toast('Periksa kembali isian yang ditandai merah.', 'warning');
     return;
   }
+  if (idUbah.value) return simpanUbah(draf);
   if (!draf) {
     const ok = await konfirmasi(
       'Terbitkan pengumuman?',
@@ -201,6 +260,40 @@ async function simpan(draf: boolean) {
   }
 }
 
+/** Simpan perubahan; untuk draf, `draf=false` sekaligus menerbitkan (notifikasi terkirim saat terbit pertama). */
+async function simpanUbah(draf: boolean) {
+  const p = asal.value;
+  if (!p) return;
+  const terbitkan = p.status === 'draf' && !draf;
+  if (terbitkan) {
+    const ok = await konfirmasi(
+      'Terbitkan pengumuman?',
+      `"${f.judul.trim()}" langsung tampil di portal siswa & guru dan dikirim ke email sekolah.`,
+      'Terbitkan',
+    );
+    if (!ok) return;
+  }
+  menyimpan.value = true;
+  try {
+    const r = await jalankan(
+      terbitkan ? 'Menerbitkan pengumuman...' : 'Menyimpan perubahan...',
+      async () => {
+        await ubahPengumuman(p.id, {
+          judul: f.judul.trim(), ringkasan: f.ringkasan.trim(), tautanRapat: f.tautan, tampilSampai: f.sampai,
+          lampiran: lampiran.value ? lampiran.value : hapusLampiranLama.value ? null : undefined,
+        });
+        if (terbitkan) await terbitkanPengumuman(p.id);
+        return { ok: true };
+      },
+      terbitkan ? 'Pengumuman berhasil diterbitkan.' : 'Perubahan pengumuman disimpan.',
+    );
+    if (!r) return;
+    kembali(ADMIN_ROUTES.pengumuman);
+  } finally {
+    menyimpan.value = false;
+  }
+}
+
 function bersihkan() {
   Object.assign(f, kosong());
   Object.assign(galat, { judul: '', tautan: '', sampai: '' });
@@ -209,7 +302,22 @@ function bersihkan() {
 
 const adaIsian = () => !!(f.judul.trim() || f.ringkasan.trim() || f.tautan.trim() || lampiran.value);
 
+const adaPerubahan = () => {
+  const p = asal.value;
+  if (!p) return false;
+  return f.judul.trim() !== p.judul || f.ringkasan.trim() !== p.ringkasan || f.tautan.trim() !== p.tautanRapat
+    || f.sampai !== p.tampilSampai || !!lampiran.value || hapusLampiranLama.value;
+};
+
 async function tutup() {
+  if (idUbah.value) {
+    if (adaPerubahan()) {
+      const ok = await konfirmasi('Buang perubahan?', 'Perubahan yang belum disimpan akan hilang.', 'Buang', true);
+      if (!ok) return;
+    }
+    kembali(ADMIN_ROUTES.pengumuman);
+    return;
+  }
   if (adaIsian()) {
     const ok = await konfirmasi('Batalkan pengumuman?', 'Isian yang sudah diketik tidak disimpan. Pilih "Simpan Draf" bila ingin melanjutkan nanti.', 'Batalkan', true);
     if (!ok) return;
@@ -230,6 +338,9 @@ async function tutup() {
 
 .info { display: flex; gap: 10px; padding: 14px; border: 1px solid #c9d6f2; border-radius: 14px; background: #eef3fd; font-size: 12.5px; line-height: 19px; color: #0f2f6b; }
 .info ion-icon { margin-top: 1px; font-size: 20px; color: #003178; }
+.info--ubah { border-color: #f5d48a; background: #fff8e6; color: #6b4a00; }
+.info--ubah ion-icon { color: #b45309; }
+.pb__memuat { padding: 32px 16px; text-align: center; color: #64748b; }
 
 .kartu { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #e3e7ee; border-radius: 16px; background: #fff; }
 .kartu__judul { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; color: #003178; }

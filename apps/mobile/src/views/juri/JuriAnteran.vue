@@ -417,12 +417,16 @@ async function pilihUrutan() {
   if (p) urutan.value = p as typeof urutan.value;
 }
 
-// Dari Beranda / notifikasi: /antreanjuri?lomba=<idLomba> atau ?lomba=draft
+// Dari Beranda / notifikasi: /antreanjuri?lomba=<idLomba> atau ?lomba=draft.
+// Tanpa parameter, saringan & pencarian kembali ke "Semua" agar karya baru dari lomba lain
+// tidak tersembunyi oleh saringan dari kunjungan sebelumnya (Ionic menyimpan halaman tab).
 onIonViewWillEnter(async () => {
   await muat();
   const l = String(route.query.lomba ?? '');
+  query.value = '';
   if (l === 'draft' || l === 'done') active.value = l;
   else if (l && (antrean.value.some((a) => a.kategori === `l${l}`) || tugas.value.some((t) => String(t.idLomba) === l))) active.value = `l${l}`;
+  else active.value = 'semua';
 });
 
 /* ---------- Aksi kartu ---------- */

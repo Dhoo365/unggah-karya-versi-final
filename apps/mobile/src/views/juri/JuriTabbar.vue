@@ -13,7 +13,7 @@ import { JURI_ROUTES } from '../../composables/useJuriAksi';
 defineOptions({ inheritAttrs: false });
 
 const tabs: TabItem[] = [
-  { label: 'Lomba Tugas', svg: 'papan', to: JURI_ROUTES.beranda, icon: clipboardOutline, iconActive: clipboard },
+  { label: 'Lomba Tugas', svg: 'papan', to: JURI_ROUTES.beranda, icon: clipboardOutline, iconActive: clipboard, juga: ['/juripengumuman'] },
   { label: 'Antrean', svg: 'antrean', to: JURI_ROUTES.antrean, icon: playCircleOutline, iconActive: playCircle },
   { label: 'Riwayat', svg: 'riwayat', to: JURI_ROUTES.riwayat, icon: checkboxOutline, iconActive: checkbox },
   { label: 'Profil', svg: 'profil', to: JURI_ROUTES.profil, icon: personOutline, iconActive: person },

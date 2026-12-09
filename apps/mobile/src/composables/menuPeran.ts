@@ -99,6 +99,7 @@ function menuSiswa(): MenuPeran {
         judul: 'Prestasi',
         menu: [
           { label: 'Ajukan Prestasi', ket: 'Sertifikat prestasi dari luar SIKARYA', icon: medalOutline, to: SISWA_ROUTES.validasi, tab: true },
+          { label: 'Pengumuman', ket: 'Informasi resmi Dikda Sulut', icon: megaphoneOutline, to: '/siswapengumuman', warna: 'emas' },
           notifikasi('Kabar lomba & hasil penilaian'),
         ],
       },
@@ -168,6 +169,7 @@ function menuJuri(): MenuPeran {
       {
         judul: 'Informasi',
         menu: [
+          { label: 'Pengumuman', ket: 'Informasi resmi untuk juri', icon: megaphoneOutline, to: '/juripengumuman', warna: 'emas' },
           { label: 'Jadwal Penjurian', ket: 'Tanggal penilaian tiap lomba', icon: calendarOutline, aksi: a.bukaJadwal, warna: 'emas' },
           notifikasi('Permintaan & kabar penilaian'),
         ],
@@ -202,6 +204,7 @@ function menuPimpinan(): MenuPeran {
         menu: [
           { label: 'Laporan Prestasi', ket: 'Sekolah berprestasi & tren', icon: statsChartOutline, to: PIMPINAN_ROUTES.laporan, warna: 'emas' },
           { label: 'Agenda Lomba', ket: 'Jadwal kegiatan mendatang', icon: calendarOutline, aksi: a.bukaAgenda, warna: 'emas' },
+          { label: 'Pengumuman', ket: 'Informasi resmi Dikda Sulut', icon: megaphoneOutline, to: '/pimpinanpengumuman', warna: 'emas' },
           notifikasi('Kabar terbaru'),
         ],
       },

@@ -10,7 +10,7 @@ import { SISWA_ROUTES } from '../../composables/useSiswaAksi';
 defineOptions({ inheritAttrs: false });
 
 const tabs: TabItem[] = [
-  { label: 'Beranda', svg: 'beranda', to: SISWA_ROUTES.beranda, icon: homeOutline, iconActive: home },
+  { label: 'Beranda', svg: 'beranda', to: SISWA_ROUTES.beranda, icon: homeOutline, iconActive: home, juga: ['/siswapengumuman'] },
   { label: 'Daftar', svg: 'papan', to: SISWA_ROUTES.unggah, icon: clipboardOutline, iconActive: clipboard },
   { label: 'Karya Saya', svg: 'folder', to: SISWA_ROUTES.hasil, icon: folderOutline, iconActive: folder },
   { label: 'Prestasi', svg: 'medali', to: SISWA_ROUTES.validasi, icon: ribbonOutline, iconActive: ribbon, juga: ['/validasisertifikat'] },

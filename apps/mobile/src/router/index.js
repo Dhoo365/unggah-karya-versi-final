@@ -259,6 +259,10 @@ const routes = [
   name: 'GuruPengumuman',
   component: GuruPengumuman
  },
+ // Halaman pengumuman yang sama untuk peran lain (isi disaring RLS sesuai penerima).
+ { path: '/siswapengumuman', name: 'SiswaPengumuman', component: GuruPengumuman },
+ { path: '/juripengumuman', name: 'JuriPengumuman', component: GuruPengumuman },
+ { path: '/pimpinanpengumuman', name: 'PimpinanPengumuman', component: GuruPengumuman },
  {
   path: '/guruprofil',
   name: 'GuruProfil',

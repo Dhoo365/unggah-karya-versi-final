@@ -17,14 +17,43 @@
           <section v-else class="info">
             <ion-icon :icon="megaphoneOutline" />
             <p>
-              Pengumuman yang diterbitkan langsung tampil di portal <b>siswa &amp; guru</b>, dan dikirim lewat
-              <b>email</b> ke sekolah yang emailnya sudah terdaftar.
+              Pengumuman yang diterbitkan langsung tampil dan dikirim sebagai notifikasi ke <b>{{ teksPenerima }}</b>.
+              <template v-if="kirimEmailSekolah"> Salinannya juga dikirim lewat <b>email</b> ke sekolah yang emailnya sudah terdaftar.</template>
             </p>
           </section>
 
-          <!-- 1. Isi -->
+          <!-- 1. Penerima -->
           <section class="kartu">
-            <h2 class="kartu__judul"><span class="no">1</span> Isi Pengumuman</h2>
+            <h2 class="kartu__judul"><span class="no">1</span> Kirim ke <i class="wajib">*</i></h2>
+            <p class="kartu__sub">
+              {{ terkunci ? 'Penerima pengumuman yang sudah terbit tidak bisa diubah. Tarik ke draf terlebih dahulu bila ingin mengganti.' : 'Pilih satu atau lebih peran. Hanya peran yang dipilih yang menerima notifikasi dan bisa membaca pengumuman ini.' }}
+            </p>
+            <div class="penerima" :class="{ 'penerima--kunci': terkunci, 'penerima--galat': galat.penerima }">
+              <button
+                v-for="o in OPSI_PENERIMA"
+                :key="o.key"
+                type="button"
+                class="penerima__item"
+                :class="{ 'penerima__item--on': f.penerima.includes(o.key) }"
+                :disabled="terkunci"
+                :aria-pressed="f.penerima.includes(o.key)"
+                @click="togglePenerima(o.key)"
+              >
+                <span class="penerima__ikon"><ion-icon :icon="o.icon" /></span>
+                <span class="penerima__teks"><b>{{ o.label }}</b><small>{{ o.ket }}</small></span>
+                <ion-icon class="penerima__cek" :icon="f.penerima.includes(o.key) ? checkmarkCircle : ellipseOutline" />
+              </button>
+            </div>
+            <button v-if="!terkunci" type="button" class="penerima__semua" @click="pilihSemua">
+              <ion-icon :icon="semuaDipilih ? closeCircleOutline : peopleOutline" />
+              {{ semuaDipilih ? 'Kosongkan pilihan' : 'Pilih semua peran' }}
+            </button>
+            <small v-if="galat.penerima" class="galat">{{ galat.penerima }}</small>
+          </section>
+
+          <!-- 2. Isi -->
+          <section class="kartu">
+            <h2 class="kartu__judul"><span class="no">2</span> Isi Pengumuman</h2>
 
             <label class="field">
               <span class="field__label">Judul <i class="wajib">*</i></span>
@@ -42,7 +71,7 @@
 
           <!-- 2. Masa tampil -->
           <section class="kartu">
-            <h2 class="kartu__judul"><span class="no">2</span> Masa Tampil</h2>
+            <h2 class="kartu__judul"><span class="no">3</span> Masa Tampil</h2>
             <p class="kartu__sub">Setelah tanggal ini pengumuman otomatis pindah ke arsip, tetapi tetap bisa dibuka.</p>
             <div class="chips">
               <button
@@ -67,7 +96,7 @@
 
           <!-- 3. Pelengkap -->
           <section class="kartu">
-            <h2 class="kartu__judul"><span class="no">3</span> Tautan &amp; Lampiran <small class="opsional">opsional</small></h2>
+            <h2 class="kartu__judul"><span class="no">4</span> Tautan &amp; Lampiran <small class="opsional">opsional</small></h2>
 
             <label class="field">
               <span class="field__label">Tautan rapat daring</span>
@@ -98,7 +127,7 @@
 
           <!-- Pratinjau -->
           <section class="pratinjau">
-            <h3><ion-icon :icon="eyeOutline" /> Pratinjau di portal siswa &amp; guru</h3>
+            <h3><ion-icon :icon="eyeOutline" /> Pratinjau di portal {{ teksPenerima || 'penerima' }}</h3>
             <article class="pr">
               <span class="pr__ikon"><ion-icon :icon="megaphoneOutline" /></span>
               <div class="pr__isi">
@@ -139,11 +168,15 @@ import { useRoute } from 'vue-router';
 import InputTanggal from '../../components/InputTanggal.vue';
 import {
   megaphoneOutline, checkmarkOutline, videocamOutline, documentTextOutline, closeCircle, cloudUploadOutline,
-  eyeOutline, saveOutline, sendOutline, createOutline,
+  eyeOutline, saveOutline, sendOutline, createOutline, schoolOutline, personOutline, hammerOutline,
+  briefcaseOutline, checkmarkCircle, ellipseOutline, closeCircleOutline, peopleOutline,
 } from 'ionicons/icons';
 import AppTopbar from '../../components/AppTopbar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
-import { rilisPengumuman, ambilPengumumanSatu, ubahPengumuman, terbitkanPengumuman, type PengumumanAdmin } from '../../services/adminService';
+import {
+  rilisPengumuman, ambilPengumumanSatu, ubahPengumuman, terbitkanPengumuman, labelPenerima,
+  type PengumumanAdmin, type PenerimaPengumuman,
+} from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
 import { hariIniWita, tambahHari } from '../../lib/tahapanLomba';
 import { fmtTanggal } from '../../lib/tanggal';
@@ -159,9 +192,38 @@ const DURASI = [
   { label: 'Tanpa batas', hari: 0 },
 ];
 
-const kosong = () => ({ judul: '', ringkasan: '', tautan: '', sampai: tambahHari(hariIni, 30) });
+const OPSI_PENERIMA: { key: PenerimaPengumuman; label: string; ket: string; icon: string }[] = [
+  { key: 'siswa', label: 'Siswa', ket: 'Peserta lomba', icon: personOutline },
+  { key: 'guru', label: 'Guru', ket: 'Guru pembimbing', icon: schoolOutline },
+  { key: 'juri', label: 'Juri', ket: 'Dewan juri aktif', icon: hammerOutline },
+  { key: 'pimpinan', label: 'Pimpinan', ket: 'Pimpinan Dikda', icon: briefcaseOutline },
+];
+
+const kosong = () => ({
+  judul: '', ringkasan: '', tautan: '', sampai: tambahHari(hariIni, 30),
+  penerima: ['siswa', 'guru'] as PenerimaPengumuman[],
+});
 const f = reactive(kosong());
-const galat = reactive({ judul: '', tautan: '', sampai: '' });
+const galat = reactive({ judul: '', tautan: '', sampai: '', penerima: '' });
+
+const urutPenerima = (p: PenerimaPengumuman[]) => OPSI_PENERIMA.map((o) => o.key).filter((k) => p.includes(k));
+const semuaDipilih = computed(() => f.penerima.length === OPSI_PENERIMA.length);
+const teksPenerima = computed(() => {
+  const l = labelPenerima(f.penerima);
+  return l === 'Semua peran' ? 'semua peran (siswa, guru, juri & pimpinan)' : l.toLowerCase().replace(/ · /g, ', ');
+});
+/** Email kepala sekolah hanya untuk pengumuman yang menyasar sekolah (siswa/guru). */
+const kirimEmailSekolah = computed(() => f.penerima.includes('siswa') || f.penerima.includes('guru'));
+
+function togglePenerima(k: PenerimaPengumuman) {
+  if (terkunci.value) return;
+  f.penerima = urutPenerima(f.penerima.includes(k) ? f.penerima.filter((x) => x !== k) : [...f.penerima, k]);
+  galat.penerima = '';
+}
+function pilihSemua() {
+  f.penerima = semuaDipilih.value ? [] : OPSI_PENERIMA.map((o) => o.key);
+  galat.penerima = '';
+}
 const lampiran = ref<File | null>(null);
 const menyimpan = ref(false);
 
@@ -173,6 +235,8 @@ const memuatData = ref(false);
 const hapusLampiranLama = ref(false);
 const lampiranLama = computed(() => !!asal.value?.lampiranPath);
 const adaLampiran = computed(() => !!lampiran.value || (lampiranLama.value && !hapusLampiranLama.value));
+/** Penerima dikunci saat pengumuman sudah terbit (notifikasi sudah terkirim). */
+const terkunci = computed(() => !!idUbah.value && asal.value?.status === 'terbit');
 
 onIonViewWillEnter(async () => {
   if (!idUbah.value) {
@@ -188,8 +252,8 @@ onIonViewWillEnter(async () => {
       return;
     }
     asal.value = p;
-    Object.assign(f, { judul: p.judul, ringkasan: p.ringkasan, tautan: p.tautanRapat, sampai: p.tampilSampai });
-    Object.assign(galat, { judul: '', tautan: '', sampai: '' });
+    Object.assign(f, { judul: p.judul, ringkasan: p.ringkasan, tautan: p.tautanRapat, sampai: p.tampilSampai, penerima: [...p.penerima] });
+    Object.assign(galat, { judul: '', tautan: '', sampai: '', penerima: '' });
     lampiran.value = null;
     hapusLampiranLama.value = false;
   } catch (e) {
@@ -224,8 +288,13 @@ function periksa() {
   // Saat mengubah, tanggal lama yang sudah lewat boleh dibiarkan.
   galat.sampai = !f.sampai || f.sampai >= hariIni || (idUbah.value && f.sampai === asal.value?.tampilSampai)
     ? '' : 'Tanggal tampil tidak boleh sebelum hari ini.';
-  return !galat.judul && !galat.tautan && !galat.sampai;
+  galat.penerima = f.penerima.length ? '' : 'Pilih minimal satu penerima.';
+  return !galat.judul && !galat.tautan && !galat.sampai && !galat.penerima;
 }
+
+const pesanTerbit = () =>
+  `"${f.judul.trim()}" dikirim ke ${teksPenerima.value}${kirimEmailSekolah.value ? ' dan ke email sekolah' : ''}. `
+  + 'Penerima tidak bisa diubah setelah terbit.';
 
 async function simpan(draf: boolean) {
   if (menyimpan.value) return;
@@ -237,7 +306,7 @@ async function simpan(draf: boolean) {
   if (!draf) {
     const ok = await konfirmasi(
       'Terbitkan pengumuman?',
-      `"${f.judul.trim()}" langsung tampil di portal siswa & guru dan dikirim ke email sekolah.`,
+      pesanTerbit(),
       'Terbitkan',
     );
     if (!ok) return;
@@ -248,7 +317,7 @@ async function simpan(draf: boolean) {
       draf ? 'Menyimpan draf...' : 'Menerbitkan pengumuman...',
       () => rilisPengumuman({
         judul: f.judul.trim(), ringkasan: f.ringkasan.trim(), draf, tautanRapat: f.tautan,
-        lampiran: lampiran.value, tampilSampai: f.sampai,
+        lampiran: lampiran.value, tampilSampai: f.sampai, penerima: f.penerima,
       }),
       draf ? 'Draf pengumuman disimpan.' : 'Pengumuman berhasil diterbitkan.',
     );
@@ -268,7 +337,7 @@ async function simpanUbah(draf: boolean) {
   if (terbitkan) {
     const ok = await konfirmasi(
       'Terbitkan pengumuman?',
-      `"${f.judul.trim()}" langsung tampil di portal siswa & guru dan dikirim ke email sekolah.`,
+      pesanTerbit(),
       'Terbitkan',
     );
     if (!ok) return;
@@ -281,6 +350,7 @@ async function simpanUbah(draf: boolean) {
         await ubahPengumuman(p.id, {
           judul: f.judul.trim(), ringkasan: f.ringkasan.trim(), tautanRapat: f.tautan, tampilSampai: f.sampai,
           lampiran: lampiran.value ? lampiran.value : hapusLampiranLama.value ? null : undefined,
+          penerima: terkunci.value ? undefined : f.penerima,
         });
         if (terbitkan) await terbitkanPengumuman(p.id);
         return { ok: true };
@@ -296,7 +366,7 @@ async function simpanUbah(draf: boolean) {
 
 function bersihkan() {
   Object.assign(f, kosong());
-  Object.assign(galat, { judul: '', tautan: '', sampai: '' });
+  Object.assign(galat, { judul: '', tautan: '', sampai: '', penerima: '' });
   lampiran.value = null;
 }
 
@@ -306,7 +376,8 @@ const adaPerubahan = () => {
   const p = asal.value;
   if (!p) return false;
   return f.judul.trim() !== p.judul || f.ringkasan.trim() !== p.ringkasan || f.tautan.trim() !== p.tautanRapat
-    || f.sampai !== p.tampilSampai || !!lampiran.value || hapusLampiranLama.value;
+    || f.sampai !== p.tampilSampai || !!lampiran.value || hapusLampiranLama.value
+    || f.penerima.join() !== p.penerima.join();
 };
 
 async function tutup() {
@@ -364,6 +435,23 @@ async function tutup() {
 .input--ikon ion-icon { font-size: 18px; color: #64748b; }
 .input--ikon input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; font: inherit; font-size: 14px; outline: none; }
 .galat { font-size: 12px; font-weight: 600; color: #b42318; }
+
+/* Penerima */
+.penerima { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.penerima__item { position: relative; display: flex !important; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 11px 30px 11px 10px !important; border: 1.5px solid #dfe3ea !important; border-radius: 14px; background: #fff !important; text-align: left; transition: border-color 0.15s, background 0.15s; }
+.penerima__item--on { border-color: #003178 !important; background: #eef3fd !important; }
+.penerima__ikon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #f1f4f9; color: #475569; font-size: 18px; flex: none; }
+.penerima__item--on .penerima__ikon { background: #003178; color: #fff; }
+.penerima__teks { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.penerima__teks b { font-size: 13.5px; color: #191c1e; }
+.penerima__teks small { overflow: hidden; font-size: 11px; color: #64748b; text-overflow: ellipsis; white-space: nowrap; }
+.penerima__cek { position: absolute; top: 8px; right: 8px; font-size: 18px; color: #c3c6d4; }
+.penerima__item--on .penerima__cek { color: #003178; }
+.penerima--kunci .penerima__item { opacity: 1 !important; cursor: default !important; }
+.penerima--kunci .penerima__item:not(.penerima__item--on) { opacity: 0.45 !important; }
+.penerima--galat .penerima__item { border-color: #f1b4b4 !important; }
+.penerima__semua { display: inline-flex !important; align-self: flex-start; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #003178 !important; }
+.penerima__semua ion-icon { font-size: 16px; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex !important; align-items: center; gap: 6px; padding: 8px 14px !important; border: 1px solid #c9ced8 !important; border-radius: 999px; background: #fff !important; font-size: 13px; font-weight: 600; color: #334155; }

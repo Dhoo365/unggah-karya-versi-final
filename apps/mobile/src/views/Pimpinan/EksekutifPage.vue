@@ -46,6 +46,8 @@
             </div>
           </section>
 
+          <PengumumanTerbaru ke="/pimpinanpengumuman" />
+
           <!-- Ringkasan kinerja -->
           <section>
             <div class="section-head">
@@ -158,6 +160,7 @@
 </template>
 
 <script setup lang="ts">
+import PengumumanTerbaru from '../../components/PengumumanTerbaru.vue';
 import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed } from 'vue';

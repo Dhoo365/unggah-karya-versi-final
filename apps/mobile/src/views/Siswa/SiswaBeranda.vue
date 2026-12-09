@@ -53,6 +53,8 @@
             </div>
           </section>
 
+          <PengumumanTerbaru ke="/siswapengumuman" />
+
           <!-- Statistik: ketuk untuk melihat rinciannya -->
           <section class="stats">
             <button v-for="s in stats" :key="s.key" class="stat" type="button" @click="bukaLembar(s.key)">
@@ -257,6 +259,7 @@
 </template>
 
 <script setup lang="ts">
+import PengumumanTerbaru from '../../components/PengumumanTerbaru.vue';
 import AppTopbar from '../../components/AppTopbar.vue';
 import LihatGambar from '../../components/LihatGambar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';

@@ -60,6 +60,8 @@
             <span class="deadline__badge">{{ tenggat.badge }}</span>
           </section>
 
+          <PengumumanTerbaru ke="/juripengumuman" />
+
           <!-- Rekapitulasi -->
           <section>
             <div class="section-head">
@@ -84,6 +86,13 @@
               <h2 class="section-head__title">Cabang Lomba Ditugaskan</h2>
               <span class="section-head__note">{{ lombas.length }} Aktif</span>
             </div>
+            <label v-if="lombas.length" class="cari">
+              <ion-icon :icon="searchOutline" />
+              <input v-model="kataCari" type="search" placeholder="Cari lomba, bidang, atau jenjang" />
+              <button v-if="kataCari" type="button" class="cari__hapus" aria-label="Hapus pencarian" @click="kataCari = ''">
+                <ion-icon :icon="closeCircleOutline" />
+              </button>
+            </label>
             <div class="filters">
               <button
                 v-for="f in filters"
@@ -102,6 +111,7 @@
           <p v-if="!lombas.length" class="kosong">
             {{ permintaan.length ? 'Jawab permintaan di atas untuk mulai menilai.' : 'Belum ada lomba yang ditugaskan kepada Anda. Hubungi admin SIKARYA.' }}
           </p>
+          <p v-else-if="!tampil.length" class="kosong">Tidak ada lomba yang cocok dengan "{{ kataCari }}".</p>
           <article v-for="l in tampil" :key="l.title" class="lomba">
             <div class="lomba__top">
               <span class="lomba__tag" :class="'lomba__tag--' + l.tone"><ion-icon :icon="l.tagIcon" /> {{ l.tag }}</span>
@@ -156,6 +166,7 @@
 </template>
 
 <script setup lang="ts">
+import PengumumanTerbaru from '../../components/PengumumanTerbaru.vue';
 import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed, reactive } from 'vue';
@@ -181,6 +192,7 @@ import {
   mailOpenOutline,
   calendarOutline,
   closeCircleOutline,
+  searchOutline,
 } from 'ionicons/icons';
 
 import JuriTabbar from './JuriTabbar.vue';
@@ -341,7 +353,15 @@ const lombas = computed(() => {
 
 const filters = computed(() => [{ key: 'semua', label: 'Semua Lomba' }, ...lombas.value.map((l) => ({ key: l.key, label: l.filter }))]);
 const active = ref('semua');
-const tampil = computed(() => (active.value === 'semua' ? lombas.value : lombas.value.filter((l) => l.key === active.value)));
+const kataCari = ref('');
+const tampil = computed(() => {
+  const q = kataCari.value.trim().toLowerCase();
+  return lombas.value.filter(
+    (l) =>
+      (active.value === 'semua' || l.key === active.value) &&
+      (!q || [l.title, l.tag, l.doc, l.line, l.status].join(' ').toLowerCase().includes(q)),
+  );
+});
 
 const percent = (l: { done: number; total: number }) => (l.total ? Math.round((l.done / l.total) * 100) : 0);
 
@@ -721,6 +741,14 @@ function bukaRekap(to: string) {
   font-size: 12px;
   color: #434652;
 }
+
+/* Pencarian */
+.cari { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 0 12px; height: 44px; border: 1px solid #c3c6d4; border-radius: 12px; background: #fff; }
+.cari:focus-within { border-color: #003178; box-shadow: 0 0 0 3px rgba(0, 49, 120, 0.12); }
+.cari > ion-icon { flex: none; font-size: 18px; color: #737783; }
+.cari input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14px; color: #191c1e; }
+.cari input::-webkit-search-cancel-button { display: none; }
+.cari__hapus { display: flex; padding: 0; border: 0 !important; background: transparent !important; color: #737783; font-size: 18px; }
 
 /* Filters */
 .filters {

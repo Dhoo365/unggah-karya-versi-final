@@ -3,7 +3,7 @@
     <ion-content :fullscreen="true" class="peserta-content">
       <div class="page">
 
-        <AppTopbar judul="Pengumuman" subjudul="Informasi resmi Dikda Sulut" kembali @kembali="kembali()">
+        <AppTopbar judul="Pengumuman" subjudul="Informasi resmi Dikda Sulut" kembali @kembali="kembali(peran.beranda)">
           <button class="app-topbar__btn" type="button" aria-label="Filter" @click="pilihKategori"><ion-icon :icon="optionsOutline" /></button>
         </AppTopbar>
 
@@ -13,15 +13,15 @@
             <ion-icon :icon="megaphoneOutline" class="hero__watermark" />
 
             <div class="hero__icon">
-              <ion-icon :icon="schoolOutline" />
+              <ion-icon :icon="peran.icon" />
             </div>
 
             <div class="hero__text">
-              <span>KHUSUS GURU PEMBIMBING</span>
+              <span>{{ peran.label }}</span>
               <h1>Pengumuman Lomba Tingkat Kota Manado</h1>
               <p>
-                Edaran, jadwal, dan hasil lomba yang diterbitkan Admin Dikda Sulut tampil di sini
-                secara otomatis.
+                Edaran, jadwal, dan informasi yang diterbitkan Admin Dikda Sulut untuk {{ peran.untuk }}
+                tampil di sini secara otomatis.
               </p>
             </div>
           </section>
@@ -50,9 +50,10 @@
             <article
               v-for="(item, i) in tampil"
               v-else
+              :id="'pengumuman-' + item.id"
               :key="item.id"
               class="news-card"
-              :class="{ 'news-card--pinned': i === 0 && kategori === 'semua' }"
+              :class="{ 'news-card--pinned': i === 0 && kategori === 'semua', 'news-card--sorot': sorot === item.id }"
             >
               <div class="news-head">
                 <span class="status" :class="baru(item.waktu) ? 'status-info' : 'status-muted'">
@@ -104,7 +105,7 @@
       </div>
     </ion-content>
 
-    <GuruTabbar active="/guru/beranda" />
+    <component :is="peran.tabbar" />
   </ion-page>
 </template>
 
@@ -112,7 +113,8 @@
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import {
   optionsOutline,
@@ -126,16 +128,42 @@ import {
   videocamOutline,
   documentAttachOutline,
   archiveOutline,
+  personOutline,
+  hammerOutline,
+  briefcaseOutline,
 } from 'ionicons/icons';
 
 import GuruTabbar from './GuruTabbar.vue';
-import { useGuruAksi } from '../../composables/useGuruAksi';
+import SiswaTabbar from '../Siswa/SiswaTabbar.vue';
+import JuriTabbar from '../juri/JuriTabbar.vue';
+import PimpinanTabbar from '../Pimpinan/PimpinanTabbar.vue';
+import { useGuruAksi, GURU_ROUTES } from '../../composables/useGuruAksi';
+import { SISWA_ROUTES } from '../../composables/useSiswaAksi';
+import { JURI_ROUTES } from '../../composables/useJuriAksi';
+import { PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
 import { ambilPengumumanGuru, type PengumumanGuru } from '../../services/guruService';
 import { PesanError } from '../../lib/supabase';
 import { fmtTanggal } from '../../lib/tanggal';
 import { hariIniWita } from '../../lib/tahapanLomba';
 
+/*
+ * Halaman baca pengumuman untuk semua peran (guru, siswa, juri, pimpinan).
+ * RLS hanya mengembalikan pengumuman terbit yang ditujukan ke peran pembaca (migrasi 28).
+ */
 const { kembali, pilihMenu, bukaUrl, toast } = useGuruAksi();
+const route = useRoute();
+
+const PERAN = {
+  guru: { label: 'KHUSUS GURU PEMBIMBING', untuk: 'guru pembimbing', icon: schoolOutline, tabbar: GuruTabbar, beranda: GURU_ROUTES.beranda },
+  siswa: { label: 'UNTUK SISWA', untuk: 'siswa', icon: personOutline, tabbar: SiswaTabbar, beranda: SISWA_ROUTES.beranda },
+  juri: { label: 'UNTUK DEWAN JURI', untuk: 'dewan juri', icon: hammerOutline, tabbar: JuriTabbar, beranda: JURI_ROUTES.beranda },
+  pimpinan: { label: 'UNTUK PIMPINAN', untuk: 'pimpinan', icon: briefcaseOutline, tabbar: PimpinanTabbar, beranda: PIMPINAN_ROUTES.eksekutif },
+};
+/** Peran dibaca dari alamat: /gurupengumuman, /siswapengumuman, /juripengumuman, /pimpinanpengumuman. */
+const peran = PERAN[(/^\/(siswa|juri|pimpinan)/.exec(route.path)?.[1] ?? 'guru') as keyof typeof PERAN];
+
+/** Pengumuman yang dibuka dari notifikasi (?id=…) disorot sebentar. */
+const sorot = ref(0);
 
 const kategori = ref('semua');
 const kategoriList = [
@@ -167,6 +195,7 @@ const tampil = computed(() => {
 async function muat() {
   try {
     semua.value = await ambilPengumumanGuru();
+    sorotDariAlamat();
   } catch (e) {
     toast(e instanceof PesanError ? e.message : 'Gagal memuat pengumuman.', 'danger');
   } finally {
@@ -177,6 +206,17 @@ async function muat() {
 onMounted(muat);
 // Halaman disimpan Ionic: muat ulang setiap kali dibuka agar pengumuman baru langsung tampil.
 onIonViewWillEnter(() => { if (!memuat.value) muat(); });
+
+async function sorotDariAlamat() {
+  const id = Number(route.query.id);
+  const p = id ? semua.value.find((x) => x.id === id) : null;
+  if (!p) return;
+  kategori.value = kedaluwarsa(p) ? 'arsip' : 'semua';
+  sorot.value = id;
+  await nextTick();
+  document.getElementById('pengumuman-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => { if (sorot.value === id) sorot.value = 0; }, 2500);
+}
 
 async function pilihKategori() {
   const p = await pilihMenu('Tampilkan Pengumuman', kategoriList.map((k) => ({ text: k.label, value: k.key })));
@@ -459,6 +499,11 @@ p {
   background: #fff;
   border: 1px solid #dfe2e8;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+}
+
+.news-card--sorot {
+  box-shadow: 0 0 0 3px #38a3f1, 0 8px 24px rgba(0, 49, 120, 0.18) !important;
+  transition: box-shadow 0.3s;
 }
 
 .news-card--pinned {

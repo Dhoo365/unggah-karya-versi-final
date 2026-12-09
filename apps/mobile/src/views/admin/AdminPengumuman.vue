@@ -30,6 +30,20 @@
             </button>
           </div>
 
+          <div class="saring saring--kecil" role="group" aria-label="Saring penerima">
+            <span class="saring__judul"><ion-icon :icon="peopleOutline" /> Penerima</span>
+            <button
+              v-for="o in SARING_PENERIMA"
+              :key="o.key"
+              type="button"
+              class="saring__item"
+              :class="{ 'saring__item--on': untuk === o.key }"
+              @click="untuk = o.key"
+            >
+              {{ o.label }}
+            </button>
+          </div>
+
           <p v-if="memuat && !semua.length" class="kosong">Memuat pengumuman...</p>
           <p v-else-if="!semua.length" class="kosong">Belum ada pengumuman. Tekan "Buat Pengumuman Baru".</p>
           <p v-else-if="!tersaring.length" class="kosong">Tidak ada pengumuman yang cocok.</p>
@@ -39,6 +53,7 @@
             <span class="item__teks">
               <b>{{ p.judul }}</b>
               <small class="item__isi">{{ p.ringkasan || 'Tanpa isi' }}</small>
+              <small class="item__untuk"><ion-icon :icon="peopleOutline" /> {{ labelPenerima(p.penerima) }}</small>
               <small class="item__meta">
                 {{ p.status === 'terbit' ? `Terbit ${fmtTgl(p.waktu)}` : `Draf • dibuat ${fmtTgl(p.dibuat)}` }}
                 <template v-if="p.diperbarui"> • diperbarui {{ fmtTgl(p.diperbarui) }}</template>
@@ -84,6 +99,7 @@
             </a>
 
             <dl class="dp__meta">
+              <div><dt>Dikirim ke</dt><dd>{{ labelPenerima(dipilih.penerima) }}</dd></div>
               <div><dt>Status</dt><dd>{{ dipilih.status === 'terbit' ? 'Terbit' : 'Draf (belum tampil di portal)' }}</dd></div>
               <div><dt>Dibuat</dt><dd>{{ fmtWaktu(dipilih.dibuat) }}</dd></div>
               <div v-if="dipilih.diterbitkan"><dt>Diterbitkan</dt><dd>{{ fmtWaktu(dipilih.diterbitkan) }}</dd></div>
@@ -115,12 +131,13 @@ import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter, useIonRouter } from '@ionic/vue';
 import {
   addCircleOutline, searchOutline, closeCircle, megaphoneOutline, createOutline, chevronBackOutline, chevronForwardOutline,
-  closeOutline, videocamOutline, documentTextOutline, trashOutline, arrowUndoOutline, sendOutline,
+  closeOutline, videocamOutline, documentTextOutline, trashOutline, arrowUndoOutline, sendOutline, peopleOutline,
 } from 'ionicons/icons';
 import AppTopbar from '../../components/AppTopbar.vue';
 import { useAdminAksi, ADMIN_ROUTES } from '../../composables/useAdminAksi';
 import {
-  ambilPengumumanAdmin, terbitkanPengumuman, tarikPengumuman, hapusPengumuman, type PengumumanAdmin,
+  ambilPengumumanAdmin, terbitkanPengumuman, tarikPengumuman, hapusPengumuman, labelPenerima, PENERIMA_PENGUMUMAN,
+  type PengumumanAdmin, type PenerimaPengumuman,
 } from '../../services/adminService';
 import { PesanError } from '../../lib/supabase';
 import { hariIniWita } from '../../lib/tahapanLomba';
@@ -139,6 +156,11 @@ const SARING: { key: Saring; label: string }[] = [
 ];
 const LABEL: Record<Jenis, string> = { terbit: 'Terbit', draf: 'Draf', arsip: 'Diarsipkan' };
 const PER_HALAMAN = 10;
+const SARING_PENERIMA: { key: 'semua' | PenerimaPengumuman; label: string }[] = [
+  { key: 'semua', label: 'Semua' },
+  ...PENERIMA_PENGUMUMAN,
+];
+const untuk = ref<'semua' | PenerimaPengumuman>('semua');
 
 const semua = ref<PengumumanAdmin[]>([]);
 const memuat = ref(false);
@@ -153,13 +175,14 @@ const jenis = (p: PengumumanAdmin): Jenis =>
 
 const cocokCari = (p: PengumumanAdmin) => {
   const q = query.value.trim().toLowerCase();
-  return !q || `${p.judul} ${p.ringkasan}`.toLowerCase().includes(q);
+  return (!q || `${p.judul} ${p.ringkasan}`.toLowerCase().includes(q))
+    && (untuk.value === 'semua' || p.penerima.includes(untuk.value));
 };
 const hitung = (s: Saring) => semua.value.filter((p) => cocokCari(p) && (s === 'semua' || jenis(p) === s)).length;
 const tersaring = computed(() => semua.value.filter((p) => cocokCari(p) && (saring.value === 'semua' || jenis(p) === saring.value)));
 const jumlahHalaman = computed(() => Math.max(1, Math.ceil(tersaring.value.length / PER_HALAMAN)));
 const halamanIni = computed(() => tersaring.value.slice((halaman.value - 1) * PER_HALAMAN, halaman.value * PER_HALAMAN));
-watch([query, saring], () => (halaman.value = 1));
+watch([query, saring, untuk], () => (halaman.value = 1));
 watch(jumlahHalaman, (n) => { if (halaman.value > n) halaman.value = n; });
 
 async function muat() {
@@ -197,7 +220,12 @@ function ubah(p: PengumumanAdmin) {
 }
 
 async function terbitkan(p: PengumumanAdmin) {
-  const ok = await konfirmasi('Terbitkan pengumuman?', `"${p.judul}" langsung tampil di portal siswa & guru dan dikirim ke email sekolah.`, 'Terbitkan');
+  const sekolah = p.penerima.includes('siswa') || p.penerima.includes('guru');
+  const ok = await konfirmasi(
+    'Terbitkan pengumuman?',
+    `"${p.judul}" dikirim ke ${labelPenerima(p.penerima)}${sekolah ? ' dan ke email sekolah' : ''}.`,
+    'Terbitkan',
+  );
   if (!ok) return;
   const r = await jalankan('Menerbitkan...', () => terbitkanPengumuman(p.id), 'Pengumuman diterbitkan.');
   if (r) await muat();
@@ -206,7 +234,7 @@ async function terbitkan(p: PengumumanAdmin) {
 async function tarik(p: PengumumanAdmin) {
   const ok = await konfirmasi(
     'Tarik ke draf?',
-    `"${p.judul}" tidak lagi tampil di portal siswa & guru. Bila diterbitkan lagi nanti, notifikasi akan terkirim kembali.`,
+    `"${p.judul}" tidak lagi tampil di portal ${labelPenerima(p.penerima)}. Penerima bisa diubah selama draf. Bila diterbitkan lagi nanti, notifikasi akan terkirim kembali.`,
     'Tarik',
     true,
   );
@@ -267,6 +295,10 @@ async function hapus(p: PengumumanAdmin) {
   display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   font-size: 12px; line-height: 1.45; color: #475569;
 }
+.saring--kecil { align-items: center; margin-top: -4px; }
+.saring--kecil .saring__item { padding-top: 5px; padding-bottom: 5px; font-size: 12px; }
+.saring__judul { display: inline-flex; flex: none; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; color: #64748b; }
+.item__untuk { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #003178; }
 .item__meta { font-size: 11px; color: #94a3b8; }
 .lencana { flex: none; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; }
 .lencana--terbit { background: #e7f6ee; color: #047857; }

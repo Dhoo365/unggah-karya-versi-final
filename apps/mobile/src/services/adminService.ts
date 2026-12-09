@@ -1312,7 +1312,7 @@ const keSertifikat = (s: any): SertifikatAdmin => ({
 export async function ambilSertifikatAdmin() {
   const [menunggu, valid, jml] = await Promise.all([
     supabase.from('Sertifikat_Prestasi').select(KOLOM_SERTIFIKAT).eq('status_validasi', 'menunggu').order('diunggah_pada', { ascending: false }),
-    supabase.from('Sertifikat_Prestasi').select(KOLOM_SERTIFIKAT).eq('status_validasi', 'valid').order('diperbarui_pada', { ascending: false }).limit(20),
+    supabase.from('Sertifikat_Prestasi').select(KOLOM_SERTIFIKAT).eq('status_validasi', 'valid').order('diperbarui_pada', { ascending: false }).limit(50),
     Promise.all([
       supabase.from('Sertifikat_Prestasi').select('id', { count: 'exact', head: true }).eq('status_validasi', 'valid'),
       supabase.from('Sertifikat_Pemenang').select('id', { count: 'exact', head: true }),

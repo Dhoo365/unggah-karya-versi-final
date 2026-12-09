@@ -10,7 +10,6 @@ import PilihLoginPage from '../views/PilihLoginPage.vue';
 // Halaman admin
 import AdminLogin from '../views/admin/AdminLogin.vue';
 import AdminBeranda from '@/views/admin/AdminBeranda.vue';  
-import AdminPeserta from '@/views/admin/AdminPeserta.vue';
 import AdminJuri from '@/views/admin/AdminJuri.vue';
 import AdminKriteria from '@/views/admin/AdminKriteria.vue';
 import AdminTalenta from '@/views/admin/AdminTalenta.vue';
@@ -104,6 +103,11 @@ const routes = [
     component: () => import('../views/admin/AdminJuriBaru.vue')
   },
   {
+    path: '/admin/sekolah',
+    name: 'AdminSekolah',
+    component: () => import('../views/admin/AdminSekolah.vue')
+  },
+  {
     path: '/admin/pengumuman',
     name: 'AdminPengumuman',
     component: () => import('../views/admin/AdminPengumuman.vue')
@@ -172,9 +176,9 @@ const routes = [
     component: () => import('../views/admin/AdminFormLomba.vue')
   },
   {
+    // Validasi sertifikat kini bagian dari Verifikasi Data (tautan lama, mis. notifikasi, tetap jalan).
     path: '/peserta',
-    name: 'Peserta', 
-    component: AdminPeserta 
+    redirect: '/adminverifikasi?tab=sertifikat'
   },
   { 
     path: '/juri', 

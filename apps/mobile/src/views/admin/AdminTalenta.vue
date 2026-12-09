@@ -84,7 +84,7 @@
 
           <p v-if="memuat && !prestasi.length" class="empty">Memuat data prestasi...</p>
           <p v-else-if="!prestasi.length" class="empty">
-            Belum ada sertifikat prestasi yang divalidasi. Validasi sertifikat siswa di tab Peserta, lalu siswanya akan muncul di sini.
+            Belum ada sertifikat prestasi yang divalidasi. Validasi sertifikat siswa di Verifikasi › Sertifikat, lalu siswanya akan muncul di sini.
           </p>
           <p v-else-if="!tampil.length" class="empty">Tidak ada siswa yang cocok dengan pencarian / bidang ini.</p>
         </div>

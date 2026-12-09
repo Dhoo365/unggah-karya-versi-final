@@ -3,7 +3,7 @@
  * sehingga hanya composable peran yang bersangkutan yang dijalankan.
  */
 import {
-  trophyOutline, peopleOutline, hammerOutline, clipboardOutline, ribbonOutline, shieldCheckmarkOutline,
+  trophyOutline, peopleOutline, schoolOutline, hammerOutline, clipboardOutline, ribbonOutline, shieldCheckmarkOutline,
   addCircleOutline, statsChartOutline, notificationsOutline, settingsOutline, helpCircleOutline, personAddOutline,
   megaphoneOutline, homeOutline, cloudUploadOutline, folderOutline, medalOutline, keyOutline,
   personOutline, folderOpenOutline, checkmarkDoneOutline, callOutline, bookOutline, playCircleOutline,
@@ -53,9 +53,8 @@ function menuAdmin(): MenuPeran {
         judul: 'Menu utama',
         menu: [
           { label: 'Kelola Lomba', ket: 'Lomba, tahapan & penilaian', icon: trophyOutline, to: ADMIN_ROUTES.dashboard, tab: true },
-          { label: 'Data Peserta', ket: 'Pendaftar, karya & sertifikat', icon: peopleOutline, to: ADMIN_ROUTES.peserta, tab: true },
           { label: 'Dewan Juri', ket: 'Akun & penugasan juri', icon: hammerOutline, to: ADMIN_ROUTES.juri, tab: true },
-          { label: 'Verifikasi Data', ket: 'Akun guru, karya & sekolah', icon: shieldCheckmarkOutline, to: ADMIN_ROUTES.verifikasi, tab: true },
+          { label: 'Verifikasi Data', ket: 'Akun guru, karya & sertifikat', icon: shieldCheckmarkOutline, to: ADMIN_ROUTES.verifikasi, tab: true },
           { label: 'Buat Lomba Baru', ket: 'Jadwal, bidang, kriteria & juri', icon: addCircleOutline, to: ADMIN_ROUTES.lombaBaru, tab: true },
           { label: 'Kurasi Talenta', ket: 'Database talenta daerah', icon: ribbonOutline, to: ADMIN_ROUTES.talenta, tab: true },
         ],
@@ -64,6 +63,7 @@ function menuAdmin(): MenuPeran {
         judul: 'Administrasi',
         menu: [
           { label: 'Tambah Juri Baru', ket: 'Buat akun & kirim undangan', icon: personAddOutline, to: ADMIN_ROUTES.juriBaru, warna: 'hijau' },
+          { label: 'Data Sekolah', ket: 'Daftar sekolah & email resmi', icon: schoolOutline, to: ADMIN_ROUTES.sekolah, warna: 'hijau' },
           { label: 'Kelola Pengumuman', ket: 'Buat, edit & arsip pengumuman', icon: megaphoneOutline, to: ADMIN_ROUTES.pengumuman, warna: 'hijau' },
           { label: 'Template Sertifikat', ket: 'Desain sertifikat juara & partisipasi', icon: medalOutline, to: ADMIN_ROUTES.sertifikat, warna: 'emas' },
           { label: 'Laporan Rekapitulasi', ket: 'Sekolah berprestasi & tren', icon: statsChartOutline, to: ADMIN_ROUTES.laporan, warna: 'emas' },

@@ -206,41 +206,73 @@
     </ion-content>
     <PimpinanTabbar />
 
-    <!-- Panel pantau juri -->
-    <Teleport to="body">
-      <div v-if="panelId !== null" class="panel-juri" role="dialog" aria-modal="true" aria-label="Pantau juri" @click.self="panelId = null">
-        <div class="pj">
-          <div class="pj__head">
-            <div>
-              <h2 class="pj__judul">Pantau Juri</h2>
-              <p class="pj__sub">Progres penilaian tiap juri</p>
-            </div>
-            <button type="button" class="pj__tutup" aria-label="Tutup" @click="panelId = null"><ion-icon :icon="closeOutline" /></button>
-          </div>
-          <div class="pj__pilih">
-            <button
-              v-for="l in lombaJuri" :key="l.id" type="button" class="pj__chip"
-              :class="{ aktif: l.id === panelId }" @click="panelId = l.id"
-            >{{ l.nama }}</button>
-          </div>
-          <div v-if="panelLomba" class="pj__isi">
-            <div class="pj__ringkas">
-              <span><b>{{ panelLomba.juri.length }}</b> juri</span>
-              <span><b>{{ panelLomba.dinilai }}/{{ panelLomba.valid }}</b> karya bernilai akhir</span>
-              <span><b>{{ progresLomba(panelLomba) }}%</b> tuntas</span>
-            </div>
-            <div v-for="j in panelLomba.juri" :key="j.nama" class="pj__juri">
-              <div class="pj__baris">
-                <b class="pj__nama">{{ j.nama }}</b>
-                <span class="pj__status" :class="'pj__status--' + statusJuri(j).nada">{{ statusJuri(j).teks }}</span>
-              </div>
-              <div class="pj__trek"><div class="pj__isian" :style="{ width: (j.total ? (j.selesai / j.total) * 100 : 0) + '%' }"></div></div>
-              <small class="pj__ket">{{ j.total ? `${j.selesai} dari ${j.total} karya sudah dinilai` : 'Belum ada karya valid untuk dinilai' }}</small>
-            </div>
-          </div>
+    <!-- Popup pantau juri -->
+    <PanelBawah :model-value="panelId !== null" judul="Pantau Juri" sub="Progres penilaian tiap juri" @update:model-value="panelId = null">
+      <template #atas>
+        <div class="pb-pilih">
+          <button
+            v-for="l in lombaJuri" :key="l.id" type="button" class="pb-chip"
+            :class="{ aktif: l.id === panelId }" @click="panelId = l.id"
+          >{{ l.nama }}</button>
         </div>
-      </div>
-    </Teleport>
+      </template>
+      <template v-if="panelLomba">
+        <div class="pb-grid">
+          <div class="pb-angka"><b>{{ panelLomba.juri.length }}</b><small>Juri</small></div>
+          <div class="pb-angka"><b>{{ panelLomba.dinilai }}/{{ panelLomba.valid }}</b><small>Karya bernilai akhir</small></div>
+          <div class="pb-angka"><b>{{ progresLomba(panelLomba) }}%</b><small>Tuntas</small></div>
+        </div>
+        <div v-for="j in panelLomba.juri" :key="j.nama" class="pb-baris" style="display:block">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+            <b style="text-align:left">{{ j.nama }}</b>
+            <span class="pb-status" :class="'pb-status--' + statusJuri(j).nada">{{ statusJuri(j).teks }}</span>
+          </div>
+          <div class="pb-trek"><div class="pb-isian" :style="{ width: (j.total ? (j.selesai / j.total) * 100 : 0) + '%' }"></div></div>
+          <small class="pb-ket">{{ j.total ? `${j.selesai} dari ${j.total} karya sudah dinilai` : 'Belum ada karya valid untuk dinilai' }}</small>
+        </div>
+      </template>
+    </PanelBawah>
+
+    <!-- Popup ringkasan lomba -->
+    <PanelBawah
+      :model-value="rekap !== null" :judul="rekap?.nama ?? ''" :label="rekap ? labelStatus(rekap) : ''"
+      :sub="rekap?.tingkat" @update:model-value="rekap = null"
+    >
+      <template v-if="rekap">
+        <h3 class="pb-bagian">Peserta &amp; Karya</h3>
+        <div class="pb-grid">
+          <div class="pb-angka"><b>{{ rekap.peserta }}</b><small>Peserta</small></div>
+          <div class="pb-angka"><b>{{ rekap.sekolah }}</b><small>Sekolah</small></div>
+          <div class="pb-angka"><b>{{ rekap.karya }}</b><small>Karya masuk</small></div>
+          <div class="pb-angka pb-angka--hijau"><b>{{ rekap.valid }}</b><small>Lolos validasi</small></div>
+          <div class="pb-angka"><b>{{ rekap.menunggu }}</b><small>Menunggu validasi</small></div>
+          <div class="pb-angka pb-angka--merah"><b>{{ rekap.bermasalah }}</b><small>Revisi / ditolak</small></div>
+        </div>
+
+        <h3 class="pb-bagian">Penilaian</h3>
+        <div class="pb-kartu">
+          <div style="display:flex;justify-content:space-between;font-size:13px"><span>Karya bernilai akhir</span><b>{{ rekap.dinilai }} dari {{ rekap.valid }} ({{ rekap.progres }}%)</b></div>
+          <div class="pb-trek"><div class="pb-isian" :style="{ width: rekap.progres + '%' }"></div></div>
+        </div>
+        <div class="pb-baris"><span>Rata-rata nilai</span><b>{{ rekap.rata ?? '-' }}</b></div>
+        <div class="pb-baris"><span>Peserta peringkat 1–3</span><b>{{ rekap.juara }}</b></div>
+        <div class="pb-baris"><span>Juri tuntas menilai</span><b>{{ rekap.juriSelesai }} dari {{ rekap.juri.length }}</b></div>
+
+        <h3 class="pb-bagian">Jadwal &amp; Pengumuman</h3>
+        <div class="pb-baris"><span>Batas pengumpulan</span><b>{{ rekap.batas ? fmtTanggal(rekap.batas) : '-' }}</b></div>
+        <div class="pb-baris"><span>Tanggal pengumuman</span><b>{{ rekap.pengumuman ? fmtTanggal(rekap.pengumuman) : 'Belum diatur' }}</b></div>
+        <div class="pb-baris">
+          <span>Status hasil</span>
+          <span class="pb-status" :class="rekap.diumumkan ? 'pb-status--hijau' : 'pb-status--abu'">
+            {{ rekap.diumumkan ? `${rekap.diumumkan} hasil diumumkan` : 'Belum diumumkan' }}
+          </span>
+        </div>
+
+        <button v-if="rekap.juri.length" type="button" class="pb-tombol" @click="dariRekapKeJuri">
+          <ion-icon :icon="eyeOutline" /> Pantau Juri Lomba Ini
+        </button>
+      </template>
+    </PanelBawah>
   </ion-page>
 </template>
 
@@ -271,9 +303,9 @@ import {
   informationCircleOutline,
   chevronDownOutline,
   flaskOutline,
-  closeOutline,
 } from 'ionicons/icons';
 import PimpinanTabbar from './PimpinanTabbar.vue';
+import PanelBawah from '../../components/PanelBawah.vue';
 import { usePimpinanAksi } from '../../composables/usePimpinanAksi';
 import { ambilDasbor, progresLomba, fmtTanggal, type Dasbor, type LombaPantau, type JuriPantau } from '../../services/pimpinanService';
 import { PesanError } from '../../lib/supabase';
@@ -411,19 +443,23 @@ const belumIkut = computed(() => sekolahTampil.value.filter((x) => x.karya === 0
 
 /* ---------- Aksi (baca-saja) ---------- */
 
+const rekap = ref<KartuLomba | null>(null);
+
+function labelStatus(l: KartuLomba) {
+  if (l.status === 'selesai') return 'Selesai • hasil diumumkan';
+  if (l.tahap === 'final') return 'Penilaian tuntas';
+  if (l.tahap === 'penjurian') return 'Penjurian berjalan';
+  return l.status === 'ditutup' ? 'Pendaftaran ditutup' : 'Pendaftaran dibuka';
+}
+
 function tinjauRekap(l: KartuLomba) {
-  const juri = l.juri.length
-    ? l.juri.map((j) => `${j.nama} ${j.selesai}/${j.total}`).join(', ')
-    : 'belum ada juri ditugaskan';
-  info(
-    l.nama,
-    [
-      `${l.peserta} peserta dari ${l.sekolah} sekolah; ${l.karya} karya terunggah, ${l.valid} valid, ${l.menunggu} menunggu validasi, ${l.bermasalah} revisi/ditolak.`,
-      `${l.dinilai} karya bernilai akhir (rata-rata ${l.rata ?? '-'}), ${l.juara} peserta peringkat 1–3.`,
-      `Juri: ${juri}.`,
-      l.diumumkan ? `${l.diumumkan} hasil sudah diumumkan.` : 'Hasil belum diumumkan.',
-    ].join(' '),
-  );
+  rekap.value = l;
+}
+
+function dariRekapKeJuri() {
+  const id = rekap.value?.id;
+  rekap.value = null;
+  if (id !== undefined) pantauJuri(id);
 }
 
 /* ---------- Panel pantau juri ---------- */
@@ -466,48 +502,6 @@ async function bukaBeritaAcara() {
 }
 
 </script>
-
-<style>
-/* Panel pantau juri (di-teleport ke body, jadi tidak scoped) */
-.panel-juri {
-  position: fixed; inset: 0; z-index: 30000; display: flex; align-items: flex-end; justify-content: center;
-  background: rgba(15, 23, 42, 0.45); font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #191c1e;
-}
-.panel-juri .pj {
-  width: 100%; max-width: 560px; max-height: 85vh; display: flex; flex-direction: column;
-  padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 18px); border-radius: 22px 22px 0 0; background: #fff;
-}
-.panel-juri .pj__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.panel-juri .pj__judul { margin: 0; font-size: 18px; font-weight: 800; color: #0b2a5b; }
-.panel-juri .pj__sub { margin: 2px 0 0; font-size: 12px; color: #64748b; }
-.panel-juri .pj__tutup {
-  display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none;
-  border: 0; border-radius: 50%; background: #eef2f7; font-size: 22px; color: #334155; cursor: pointer;
-}
-.panel-juri .pj__pilih { display: flex; gap: 8px; overflow-x: auto; margin: 14px 0 4px; padding-bottom: 4px; scrollbar-width: none; }
-.panel-juri .pj__chip {
-  flex: none; padding: 8px 14px; border: 1px solid #d5dbe5; border-radius: 999px; background: #fff;
-  font: inherit; font-size: 12px; font-weight: 700; color: #434652; white-space: nowrap; cursor: pointer;
-}
-.panel-juri .pj__chip.aktif { border-color: #0b2a5b; background: #0b2a5b; color: #fff; }
-.panel-juri .pj__isi { overflow-y: auto; }
-.panel-juri .pj__ringkas {
-  display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px;
-  background: #f4f6f9; font-size: 12px; color: #475569;
-}
-.panel-juri .pj__ringkas b { color: #003178; }
-.panel-juri .pj__juri { padding: 12px 0; border-bottom: 1px solid #eef1f5; }
-.panel-juri .pj__juri:last-child { border-bottom: 0; }
-.panel-juri .pj__baris { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.panel-juri .pj__nama { font-size: 14px; }
-.panel-juri .pj__status { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-.panel-juri .pj__status--hijau { background: #d1fae5; color: #047857; }
-.panel-juri .pj__status--kuning { background: #fdeab8; color: #7a4f00; }
-.panel-juri .pj__status--abu { background: #eef2f7; color: #475569; }
-.panel-juri .pj__trek { height: 8px; margin-top: 8px; border-radius: 999px; overflow: hidden; background: #e2e6ec; }
-.panel-juri .pj__isian { height: 100%; border-radius: 999px; background: #00639a; }
-.panel-juri .pj__ket { display: block; margin-top: 5px; font-size: 11px; color: #64748b; }
-</style>
 
 <style scoped>
 .pantau-content {

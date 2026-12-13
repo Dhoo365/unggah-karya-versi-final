@@ -140,6 +140,79 @@
       </div>
     </ion-content>
     <PimpinanTabbar />
+
+    <!-- Popup daftar semua siswa berprestasi -->
+    <PanelBawah v-model="semuaBuka" label="Bank Talenta" :judul="`${siswa.length} Siswa Berprestasi`" sub="Ketuk nama siswa untuk melihat detail">
+      <p v-if="!siswa.length" class="pb-kosong">Belum ada siswa pada filter ini.</p>
+      <button
+        v-for="(s, i) in siswa" :key="s.data.idSiswa" type="button" class="pb-baris pb-siswa"
+        @click="bukaDossier(s)"
+      >
+        <span class="pb-siswa__no">{{ i + 1 }}</span>
+        <span class="pb-siswa__isi"><b>{{ s.name }}</b><small>{{ s.school }}</small></span>
+        <b class="pb-siswa__skor">{{ s.score }}</b>
+        <ion-icon :icon="chevronForwardOutline" />
+      </button>
+      <button v-if="siswa.length" type="button" class="pb-tombol" @click="ekspor"><ion-icon :icon="downloadOutline" /> Unduh Daftar (Excel)</button>
+    </PanelBawah>
+
+    <!-- Popup detail prestasi siswa -->
+    <PanelBawah
+      :model-value="detailBuka" label="Detail Prestasi" :judul="detail?.nama ?? pilihan?.name ?? ''"
+      :sub="detail ? [detail.sekolah, detail.kelas && `Kelas ${detail.kelas}`, detail.nisn && `NISN ${detail.nisn}`].filter(Boolean).join(' • ') : pilihan?.school"
+      @update:model-value="detailBuka = false"
+    >
+      <p v-if="memuatDetail" class="pb-kosong">Memuat detail prestasi…</p>
+      <p v-else-if="galatDetail" class="pb-kosong">{{ galatDetail }}</p>
+      <template v-else-if="detail">
+        <div class="pb-grid">
+          <div class="pb-angka"><b>{{ detail.lomba.length }}</b><small>Lomba diikuti</small></div>
+          <div class="pb-angka pb-angka--hijau"><b>{{ ringkasDetail.juara }}</b><small>Kali juara (1–3)</small></div>
+          <div class="pb-angka"><b>{{ ringkasDetail.tertinggi }}</b><small>Nilai tertinggi</small></div>
+        </div>
+
+        <h3 class="pb-bagian">Status Kurasi Talenta</h3>
+        <div class="pb-kartu">
+          <span class="pb-status" :class="'pb-status--' + kurasiDetail.nada">{{ kurasiDetail.teks }}</span>
+          <p v-if="detail.kurasi?.catatan" class="dt-catatan">“{{ detail.kurasi.catatan }}”</p>
+          <small class="pb-ket">{{ kurasiDetail.ket }}</small>
+        </div>
+
+        <h3 class="pb-bagian">Riwayat Lomba</h3>
+        <p v-if="!detail.lomba.length" class="pb-kosong">Belum pernah mengikuti lomba di SIKARYA.</p>
+        <div v-for="(l, i) in detail.lomba" :key="i" class="pb-kartu">
+          <div class="dt-atas">
+            <div class="dt-judul">
+              <b>{{ l.lomba }}</b>
+              <small>{{ [l.bidang, l.kategori].filter(Boolean).join(' • ') }}</small>
+            </div>
+            <span class="pb-status" :class="'pb-status--' + hasilLomba(l).nada">{{ hasilLomba(l).teks }}</span>
+          </div>
+          <div v-if="l.judul" class="pb-baris"><span>Judul karya</span><b>{{ l.judul }}</b></div>
+          <div v-if="l.tim" class="pb-baris"><span>Tim</span><b>{{ l.tim }}</b></div>
+          <div class="pb-baris"><span>Guru pembimbing</span><b>{{ l.pembimbing || '-' }}</b></div>
+          <div class="pb-baris"><span>Berkas karya</span><b>{{ LABEL_KARYA[l.statusKarya] ?? (l.statusKarya || 'Belum diunggah') }}</b></div>
+          <div class="pb-baris"><span>Nilai akhir</span><b>{{ l.nilai !== null ? l.nilai.toFixed(1) + (l.diumumkan ? '' : ' (sementara)') : '-' }}</b></div>
+          <div v-if="l.nomorSertifikat" class="pb-baris"><span>No. sertifikat</span><b>{{ l.nomorSertifikat }}</b></div>
+          <div v-if="l.tanggalUmum" class="pb-baris"><span>Diumumkan</span><b>{{ fmtTanggal(l.tanggalUmum) }}</b></div>
+        </div>
+
+        <h3 class="pb-bagian">Sertifikat Prestasi Lain</h3>
+        <p v-if="!detail.sertifikat.length" class="pb-kosong">Siswa belum mengunggah sertifikat prestasi dari luar SIKARYA.</p>
+        <div v-for="(c, i) in detail.sertifikat" :key="'s' + i" class="pb-kartu">
+          <div class="dt-atas">
+            <div class="dt-judul">
+              <b>{{ c.judul || c.peringkat || 'Sertifikat prestasi' }}</b>
+              <small>{{ [c.lomba, c.tingkat && `Tingkat ${c.tingkat}`].filter(Boolean).join(' • ') }}</small>
+            </div>
+            <span class="pb-status" :class="'pb-status--' + (c.status === 'valid' ? 'hijau' : c.status === 'ditolak' ? 'merah' : 'kuning')">
+              {{ c.status === 'valid' ? 'Terverifikasi' : c.status === 'ditolak' ? 'Ditolak' : 'Menunggu verifikasi' }}
+            </span>
+          </div>
+          <small class="pb-ket">{{ [c.penyelenggara, c.tanggal && fmtTanggal(c.tanggal)].filter(Boolean).join(' • ') }}</small>
+        </div>
+      </template>
+    </PanelBawah>
   </ion-page>
 </template>
 
@@ -184,13 +257,15 @@ import {
 } from 'ionicons/icons';
 
 import PimpinanTabbar from './PimpinanTabbar.vue';
+import PanelBawah from '../../components/PanelBawah.vue';
 import { usePimpinanAksi, PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
 import {
-  ambilDasbor, ambilTalentaPimpinan, buatCsv, unduhBerkas, inisialNama, type Dasbor, type TalentaPimpinan,
+  ambilDasbor, ambilTalentaPimpinan, ambilDetailTalenta, buatCsv, unduhBerkas, inisialNama, fmtTanggal,
+  type Dasbor, type TalentaPimpinan, type DetailTalenta, type LombaSiswa,
 } from '../../services/pimpinanService';
 import { PesanError } from '../../lib/supabase';
 
-const { bukaAgenda, bukaNotifikasi, bukaMenuAkun, pilihMenu, info, toast, buka } = usePimpinanAksi();
+const { toast, buka } = usePimpinanAksi();
 
 const dasbor = ref<Dasbor | null>(null);
 const talenta = ref<TalentaPimpinan[]>([]);
@@ -310,30 +385,67 @@ type KartuSiswa = (typeof siswa.value)[number];
 
 const tampil = computed(() => siswa.value.slice(0, 3));
 
-function bukaDossier(s: KartuSiswa) {
-  const t = s.data;
-  info(
-    t.nama,
-    [
-      `${t.sekolah}.`,
-      t.lomba ? `Nilai tertinggi ${t.skor?.toFixed(1) ?? '-'} pada ${t.lomba}${t.bidang ? ` — ${t.bidang}` : ''}${t.peringkat ? ` (peringkat ${t.peringkat})` : ''}.` : 'Belum ada nilai lomba.',
-      `${t.jumlahJuara} kali juara, ${t.sertifikatValid} sertifikat prestasi valid.`,
-      `Status kurasi: ${s.status}.`,
-      t.catatan ? `Catatan admin: ${t.catatan}` : '',
-    ].filter(Boolean).join(' '),
-  );
+/* ---------- Popup detail prestasi ---------- */
+
+const detailBuka = ref(false);
+const pilihan = ref<KartuSiswa | null>(null);
+const detail = ref<DetailTalenta | null>(null);
+const memuatDetail = ref(false);
+const galatDetail = ref('');
+
+async function bukaDossier(s: KartuSiswa) {
+  pilihan.value = s;
+  detail.value = null;
+  galatDetail.value = '';
+  semuaBuka.value = false;
+  detailBuka.value = true;
+  memuatDetail.value = true;
+  try {
+    const d = await ambilDetailTalenta(s.data.idSiswa);
+    // Abaikan jawaban lama bila pengguna sudah membuka siswa lain.
+    if (pilihan.value?.data.idSiswa === s.data.idSiswa) detail.value = d;
+  } catch (e) {
+    galatDetail.value = e instanceof PesanError ? e.message : 'Gagal memuat detail prestasi.';
+  } finally {
+    memuatDetail.value = false;
+  }
 }
 
-async function lihatSemua() {
+const ringkasDetail = computed(() => {
+  const l = detail.value?.lomba ?? [];
+  const nilai = l.map((x) => x.nilai).filter((x): x is number => x !== null);
+  return {
+    juara: l.filter((x) => x.diumumkan && x.peringkat !== null && x.peringkat <= 3).length,
+    tertinggi: nilai.length ? Math.max(...nilai).toFixed(1) : '-',
+  };
+});
+
+const kurasiDetail = computed(() => {
+  const k = detail.value?.kurasi;
+  if (!k) return { teks: 'Belum dikurasi', nada: 'abu', ket: 'Admin belum memberi keputusan kurasi untuk siswa ini.' };
+  const ket = k.finalPada ? `Keputusan final sejak ${fmtTanggal(k.finalPada)}.` : k.sistem ? 'Diusulkan otomatis oleh sistem, menunggu finalisasi admin.' : 'Keputusan admin, belum difinalisasi.';
+  if (k.status === 'direkomendasikan') return { teks: 'Direkomendasikan ke Provinsi', nada: 'hijau', ket };
+  if (k.status === 'tidak_direkomendasikan') return { teks: 'Tidak direkomendasikan', nada: 'abu', ket };
+  return { teks: 'Kandidat talenta', nada: 'biru', ket };
+});
+
+const LABEL_KARYA: Record<string, string> = { valid: 'Lolos validasi', menunggu: 'Menunggu validasi', revisi: 'Perlu revisi', ditolak: 'Ditolak' };
+
+function hasilLomba(l: LombaSiswa) {
+  if (l.diumumkan && l.peringkat !== null && l.peringkat <= 3) return { teks: `Juara ${l.peringkat}`, nada: 'hijau' };
+  if (l.diumumkan && l.peringkat !== null && l.peringkat <= 6) return { teks: `Harapan ${l.peringkat - 3}`, nada: 'biru' };
+  if (l.diumumkan) return { teks: 'Peserta', nada: 'biru' };
+  if (l.nilai !== null) return { teks: 'Belum diumumkan', nada: 'kuning' };
+  return { teks: l.statusLomba === 'selesai' ? 'Tidak dinilai' : 'Belum dinilai', nada: 'abu' };
+}
+
+/* ---------- Popup semua siswa ---------- */
+
+const semuaBuka = ref(false);
+
+function lihatSemua() {
   if (!siswa.value.length) return toast('Belum ada talenta pada filter ini.');
-  const p = await pilihMenu(`Bank Talenta (${siswa.value.length} Siswa)`, [
-    ...siswa.value.slice(0, 30).map((s, i) => ({ text: `${i + 1}. ${s.name} — ${s.score}`, value: String(s.data.idSiswa) })),
-    { text: 'Unduh daftar lengkap (Excel/CSV)', value: '__csv' },
-  ]);
-  if (!p) return;
-  if (p === '__csv') return ekspor();
-  const s = siswa.value.find((x) => String(x.data.idSiswa) === p);
-  if (s) bukaDossier(s);
+  semuaBuka.value = true;
 }
 
 function lihatRekomendasi() {
@@ -354,6 +466,25 @@ function ekspor() {
   unduhBerkas(url, `Bank-Talenta-${new Date().toISOString().slice(0, 10)}.csv`);
 }
 </script>
+
+<style>
+/* Isi popup Prestasi (di-teleport ke body) */
+.pb .pb-siswa { width: 100%; border: 0; border-bottom: 1px solid #eef1f5; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; justify-content: flex-start; }
+.pb .pb-siswa__no {
+  display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none;
+  border-radius: 50%; background: #eef2f7; font-size: 12px; font-weight: 800; color: #434652;
+}
+.pb .pb-siswa .pb-siswa__isi { flex: 1; min-width: 0; color: #191c1e; }
+.pb .pb-siswa__isi b, .pb .pb-siswa__isi small { display: block; text-align: left; }
+.pb .pb-siswa .pb-siswa__isi small { font-size: 11px; color: #64748b; }
+.pb .pb-siswa__skor { flex: none; color: #003178; }
+.pb .pb-siswa ion-icon { flex: none; color: #94a3b8; }
+.pb .dt-atas { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.pb .dt-judul { min-width: 0; }
+.pb .dt-judul b { display: block; font-size: 14px; }
+.pb .dt-judul small { display: block; margin-top: 1px; font-size: 11px; color: #64748b; }
+.pb .dt-catatan { margin: 8px 0 0; font-size: 13px; font-style: italic; color: #334155; }
+</style>
 
 <style scoped>
 .prestasi-content {

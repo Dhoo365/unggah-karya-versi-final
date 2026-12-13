@@ -281,6 +281,68 @@ export async function ambilTalentaPimpinan(): Promise<TalentaPimpinan[]> {
   }));
 }
 
+/* ---------- Detail prestasi satu siswa ---------- */
+
+export interface LombaSiswa {
+  lomba: string;
+  bidang: string;
+  kategori: string;
+  statusLomba: string;
+  judul: string;
+  statusKarya: string;
+  pembimbing: string;
+  tim: string;
+  nilai: number | null;
+  peringkat: number | null;
+  diumumkan: boolean;
+  tanggalUmum: string | null;
+  nomorSertifikat: string;
+  jenisSertifikat: string;
+}
+
+export interface DetailTalenta {
+  nama: string;
+  nisn: string;
+  kelas: string;
+  jenjang: string;
+  jenisKelamin: string;
+  sekolah: string;
+  lomba: LombaSiswa[];
+  sertifikat: { judul: string; lomba: string; tingkat: string; peringkat: string; tanggal: string | null; penyelenggara: string; status: string }[];
+  kurasi: { status: string; catatan: string; sistem: boolean; finalPada: string | null } | null;
+}
+
+export async function ambilDetailTalenta(idSiswa: number): Promise<DetailTalenta> {
+  const { data, error } = await supabase.rpc('detail_talenta', { p_id_siswa: idSiswa });
+  if (error) {
+    throw error.code === 'PGRST202'
+      ? new PesanError('Detail prestasi belum aktif. Jalankan migrasi 20261217000034 di Supabase.')
+      : new PesanError('Gagal memuat detail prestasi.');
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = data as any;
+  if (!d) throw new PesanError('Data siswa tidak ditemukan atau Anda tidak memiliki akses.');
+  return {
+    nama: d.nama ?? '-', nisn: d.nisn ?? '', kelas: d.kelas ?? '', jenjang: d.jenjang ?? '',
+    jenisKelamin: d.jenis_kelamin ?? '', sekolah: d.sekolah ?? '-',
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    lomba: ((d.lomba ?? []) as any[]).map((l) => ({
+      lomba: l.lomba ?? '-', bidang: l.bidang ?? '', kategori: l.kategori ?? '', statusLomba: l.status_lomba ?? '',
+      judul: l.judul ?? '', statusKarya: l.status_karya ?? '', pembimbing: l.pembimbing ?? '', tim: l.tim ?? '',
+      nilai: nn(l.nilai), peringkat: nn(l.peringkat), diumumkan: l.status_pengumuman === 'diumumkan',
+      tanggalUmum: l.diumumkan_pada ?? null, nomorSertifikat: l.nomor_sertifikat ?? '', jenisSertifikat: l.jenis_sertifikat ?? '',
+    })),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    sertifikat: ((d.sertifikat ?? []) as any[]).map((s) => ({
+      judul: s.judul ?? '', lomba: s.lomba ?? '', tingkat: s.tingkat ?? '', peringkat: s.peringkat ?? '',
+      tanggal: s.tanggal ?? null, penyelenggara: s.penyelenggara ?? '', status: s.status ?? '',
+    })),
+    kurasi: d.kurasi
+      ? { status: d.kurasi.status ?? 'kandidat', catatan: d.kurasi.catatan ?? '', sistem: d.kurasi.sistem === true, finalPada: d.kurasi.final_pada ?? null }
+      : null,
+  };
+}
+
 /* ---------- Ekspor (CSV, dibuka di Excel) ---------- */
 
 /** Buat berkas CSV dari baris data dan kembalikan object URL-nya. */

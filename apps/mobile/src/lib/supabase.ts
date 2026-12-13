@@ -89,8 +89,11 @@ export async function panggilFungsi<T>(nama: string, body: Record<string, string
   if (error) {
     let pesan = 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
     try {
-      const isi = await (error as { context?: Response }).context?.json();
+      const respons = (error as { context?: Response }).context;
+      const isi = await respons?.json();
       if (isi?.error) pesan = isi.error;
+      // Server terjangkau, tetapi Edge Function belum di-deploy: jangan salahkan koneksi pengguna.
+      else if (respons?.status === 404 && isi?.code === 'NOT_FOUND') pesan = 'Layanan ini belum diaktifkan di server. Hubungi pengelola sistem SIKARYA.';
     } catch {
       /* abaikan */
     }

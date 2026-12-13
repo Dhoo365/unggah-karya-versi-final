@@ -1164,7 +1164,16 @@ export async function ambilStatusEmail(): Promise<StatusEmail> {
 
 /** Jalankan pengiriman antrean sekarang (Edge Function `kirim-email`). */
 export async function kirimEmailSekarang() {
-  return panggilFungsi<{ terkirim: number; gagal: number; sisa: number }>('kirim-email', {});
+  try {
+    return await panggilFungsi<{ terkirim: number; gagal: number; sisa: number }>('kirim-email', {});
+  } catch (e) {
+    if (e instanceof PesanError && e.message.startsWith('Layanan ini belum diaktifkan')) {
+      throw new PesanError(
+        'Pengiriman email belum diaktifkan di server. Email tetap tersimpan di antrean dan akan terkirim setelah layanan email dipasang.',
+      );
+    }
+    throw e;
+  }
 }
 
 /** Dipanggil setelah aksi yang memicu email; kegagalan diabaikan (antrean tetap tersimpan). */

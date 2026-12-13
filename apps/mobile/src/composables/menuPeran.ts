@@ -91,7 +91,7 @@ function menuSiswa(): MenuPeran {
         judul: 'Menu utama',
         menu: [
           { label: 'Beranda', ket: 'Lomba yang dibuka & segera dibuka', icon: homeOutline, to: SISWA_ROUTES.beranda, tab: true },
-          { label: 'Daftar Lomba', ket: 'Daftar & kirim karya lomba', icon: clipboardOutline, to: SISWA_ROUTES.unggah, tab: true },
+          { label: 'Lomba', ket: 'Pilih lomba, lalu daftar & kirim karya', icon: trophyOutline, to: SISWA_ROUTES.lomba, tab: true },
           { label: 'Karya Saya', ket: 'Status karya, hasil & sertifikat', icon: folderOutline, to: SISWA_ROUTES.hasil, tab: true },
         ],
       },

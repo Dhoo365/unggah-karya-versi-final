@@ -56,7 +56,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', tombol));
   display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none;
   border: 0; border-radius: 50%; background: #eef2f7; font-size: 22px; color: #334155; cursor: pointer;
 }
-.pb__isi { overflow-y: auto; margin-top: 6px; }
+.pb__isi { overflow-y: auto; margin-top: 6px; padding-right: 6px; scrollbar-gutter: stable; }
 
 /* Unsur isi yang dipakai bersama */
 .pb .pb-pilih { display: flex; gap: 8px; overflow-x: auto; margin: 14px 0 4px; padding-bottom: 4px; scrollbar-width: none; }
@@ -75,7 +75,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', tombol));
 .pb .pb-baris { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #eef1f5; font-size: 13px; }
 .pb .pb-baris:last-child { border-bottom: 0; }
 .pb .pb-baris span { color: #64748b; }
-.pb .pb-baris b { text-align: right; }
+.pb .pb-baris b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .pb .pb-trek { height: 8px; margin-top: 8px; border-radius: 999px; overflow: hidden; background: #e2e6ec; }
 .pb .pb-isian { height: 100%; border-radius: 999px; background: #00639a; }
 .pb .pb-ket { display: block; margin-top: 5px; font-size: 11px; color: #64748b; }

@@ -356,6 +356,12 @@ const routes = [
   component: SiswaStatusAkunDitolak
  },
  {
+  // Tab Lomba siswa: katalog lomba, lalu formulir unggah (/unggahkarya?id=…&bidang=…).
+  path: '/siswalomba',
+  name: 'SiswaLomba',
+  component: () => import('../views/Siswa/SiswaLombaPage.vue')
+ },
+ {
   path: '/siswavalidasi',
   name: 'SiswaValidasi',
   component: SiswaValidasiSertifikat

@@ -21,6 +21,8 @@ export const SISWA_ROUTES = {
   statusPerbaikan: '/siswastatusperbaikan',
   statusDitolak: '/siswastatusakunditolak',
   beranda: '/berandasiswa',
+  /** Tab Lomba: katalog lomba sebelum formulir unggah. */
+  lomba: '/siswalomba',
   unggah: '/unggahkarya',
   hasil: '/siswahasil', // tab "Karya Saya"
   validasi: '/siswavalidasi',
@@ -57,7 +59,7 @@ export function useSiswaAksi() {
   async function bukaMenu() {
     const p = await g.pilihMenu('Menu Siswa', [
       { text: 'Beranda Lomba', value: SISWA_ROUTES.beranda },
-      { text: 'Unggah Karya', value: SISWA_ROUTES.unggah },
+      { text: 'Lomba (Daftar & Unggah Karya)', value: SISWA_ROUTES.lomba },
       { text: 'Karya Saya & Hasil Lomba', value: SISWA_ROUTES.hasil },
       { text: 'Validasi Sertifikat Prestasi', value: SISWA_ROUTES.validasi },
       { text: 'Profil', value: SISWA_ROUTES.profil },

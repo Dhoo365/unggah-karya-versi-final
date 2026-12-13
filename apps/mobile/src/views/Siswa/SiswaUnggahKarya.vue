@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="unggah-content">
       <div class="unggah">
-        <AppTopbar peran="siswa" judul="Daftar Lomba" subjudul="Portal Siswa • Kota Manado">
+        <AppTopbar peran="siswa" judul="Daftar & Unggah Karya" subjudul="Portal Siswa • Kota Manado" kembali @kembali="kembali(SISWA_ROUTES.lomba)">
           <template #akhir><AvatarAkun peran="siswa" /></template>
         </AppTopbar>
 
@@ -13,7 +13,7 @@
             <h2>{{ tutupJudul }}</h2>
             <p>{{ tutup }}</p>
             <button v-if="tutupKeKarya" type="button" class="tutup__btn" @click="ganti(SISWA_ROUTES.hasil)">Lihat Karya Saya</button>
-            <button v-else type="button" class="tutup__btn" @click="ganti(SISWA_ROUTES.beranda)">Lihat Jadwal Lomba</button>
+            <button v-else type="button" class="tutup__btn" @click="ganti(SISWA_ROUTES.lomba)">Lihat Daftar Lomba</button>
           </section>
 
           <template v-else>
@@ -280,7 +280,7 @@ import {
 import SiswaTabbar from './SiswaTabbar.vue';
 
 const route = useRoute();
-const { bukaMenu, ganti, jalankan, toast, konfirmasi, pilihRadio } = useSiswaAksi();
+const { bukaMenu, ganti, kembali, jalankan, toast, konfirmasi, pilihRadio } = useSiswaAksi();
 
 const IKON_JENIS: Record<JenisKarya, string> = { dokumen: documentTextOutline, gambar: imageOutline, video: videocamOutline };
 const maxKata = 200;

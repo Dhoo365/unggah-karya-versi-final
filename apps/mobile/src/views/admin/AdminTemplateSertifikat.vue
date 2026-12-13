@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="ts-content">
       <div class="ts">
-        <AppTopbar judul="Template Sertifikat" subjudul="Admin SIKARYA • Kota Manado" kembali @kembali="tutup" />
+        <AppTopbar judul="Sertifikat" subjudul="Admin SIKARYA • Kota Manado" kembali @kembali="tutup" />
 
         <main class="ts__body">
           <!-- Penjelasan alur -->

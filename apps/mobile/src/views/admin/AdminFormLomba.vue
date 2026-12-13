@@ -386,8 +386,8 @@
               Unggah desain sertifikat juara &amp; partisipasi buatan dinas. Nama siswa ditempel otomatis saat diunduh.
               Tanpa template, siswa mendapat sertifikat bawaan SIKARYA.
             </p>
-            <button type="button" class="btn btn--line" :disabled="!idLomba" @click="buka(`${ADMIN_ROUTES.sertifikat}?lomba=${idLomba}`, 'Template sertifikat')">
-              <ion-icon :icon="ribbonOutline" /> {{ idLomba ? 'Atur template sertifikat' : 'Simpan lomba terlebih dahulu' }}
+            <button type="button" class="btn btn--line" :disabled="!idLomba" @click="buka(`${ADMIN_ROUTES.sertifikat}?lomba=${idLomba}`, 'Sertifikat')">
+              <ion-icon :icon="ribbonOutline" /> {{ idLomba ? 'Atur sertifikat' : 'Simpan lomba terlebih dahulu' }}
             </button>
           </section>
 

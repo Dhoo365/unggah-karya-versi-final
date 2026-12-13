@@ -99,8 +99,8 @@
                 <ion-icon :icon="megaphoneOutline" /> Umumkan Hasil Lomba
               </button>
             </template>
-            <button type="button" class="btn btn--line" @click="buka(`${ADMIN_ROUTES.sertifikat}?lomba=${idLomba}`, 'Template sertifikat')">
-              <ion-icon :icon="ribbonOutline" /> Atur template sertifikat
+            <button type="button" class="btn btn--line" @click="buka(`${ADMIN_ROUTES.sertifikat}?lomba=${idLomba}`, 'Sertifikat')">
+              <ion-icon :icon="ribbonOutline" /> Atur sertifikat
             </button>
           </section>
         </div>

@@ -5,8 +5,6 @@ import {
   keluarPimpinan,
   ambilAgendaPimpinan,
   ambilUrlDokumenPimpinan,
-  ambilDasbor,
-  progresLomba,
   ambilAkunPimpinan,
   inisialNama,
 } from '../services/pimpinanService';
@@ -88,21 +86,5 @@ export function usePimpinanAksi() {
     else if (p === 'keluar') keluar();
   }
 
-  /** Tampilkan progres penilaian tiap juri untuk satu lomba (baca-saja). */
-  async function pantauJuri(idLomba: number) {
-    const d = await g.jalankan('Memuat status juri...', () => ambilDasbor());
-    if (!d) return;
-    const l = d.lomba.find((x) => x.id === idLomba);
-    if (!l) return g.toast('Lomba tidak ditemukan.', 'warning');
-    if (!l.juri.length) return g.info(`Dewan Juri • ${l.nama}`, 'Belum ada juri yang ditugaskan untuk lomba ini.');
-    await g.pilihMenu(
-      `Dewan Juri • ${l.nama} (${progresLomba(l)}% karya tuntas)`,
-      l.juri.map((j) => ({
-        text: `${j.nama} — ${j.total ? `${j.selesai}/${j.total} karya dikunci` : 'belum ada karya valid'}`,
-        value: '',
-      })),
-    );
-  }
-
-  return { ...g, kembali, bukaNotifikasi, bukaAgenda, bukaDokumen, keluar, bukaMenuAkun, pantauJuri, inisialAkun };
+  return { ...g, kembali, bukaNotifikasi, bukaAgenda, bukaDokumen, keluar, bukaMenuAkun, inisialAkun };
 }

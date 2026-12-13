@@ -205,6 +205,42 @@
       </div>
     </ion-content>
     <PimpinanTabbar />
+
+    <!-- Panel pantau juri -->
+    <Teleport to="body">
+      <div v-if="panelId !== null" class="panel-juri" role="dialog" aria-modal="true" aria-label="Pantau juri" @click.self="panelId = null">
+        <div class="pj">
+          <div class="pj__head">
+            <div>
+              <h2 class="pj__judul">Pantau Juri</h2>
+              <p class="pj__sub">Progres penilaian tiap juri</p>
+            </div>
+            <button type="button" class="pj__tutup" aria-label="Tutup" @click="panelId = null"><ion-icon :icon="closeOutline" /></button>
+          </div>
+          <div class="pj__pilih">
+            <button
+              v-for="l in lombaJuri" :key="l.id" type="button" class="pj__chip"
+              :class="{ aktif: l.id === panelId }" @click="panelId = l.id"
+            >{{ l.nama }}</button>
+          </div>
+          <div v-if="panelLomba" class="pj__isi">
+            <div class="pj__ringkas">
+              <span><b>{{ panelLomba.juri.length }}</b> juri</span>
+              <span><b>{{ panelLomba.dinilai }}/{{ panelLomba.valid }}</b> karya bernilai akhir</span>
+              <span><b>{{ progresLomba(panelLomba) }}%</b> tuntas</span>
+            </div>
+            <div v-for="j in panelLomba.juri" :key="j.nama" class="pj__juri">
+              <div class="pj__baris">
+                <b class="pj__nama">{{ j.nama }}</b>
+                <span class="pj__status" :class="'pj__status--' + statusJuri(j).nada">{{ statusJuri(j).teks }}</span>
+              </div>
+              <div class="pj__trek"><div class="pj__isian" :style="{ width: (j.total ? (j.selesai / j.total) * 100 : 0) + '%' }"></div></div>
+              <small class="pj__ket">{{ j.total ? `${j.selesai} dari ${j.total} karya sudah dinilai` : 'Belum ada karya valid untuk dinilai' }}</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </ion-page>
 </template>
 
@@ -235,14 +271,15 @@ import {
   informationCircleOutline,
   chevronDownOutline,
   flaskOutline,
+  closeOutline,
 } from 'ionicons/icons';
 import PimpinanTabbar from './PimpinanTabbar.vue';
 import { usePimpinanAksi } from '../../composables/usePimpinanAksi';
-import { ambilDasbor, progresLomba, fmtTanggal, type Dasbor, type LombaPantau } from '../../services/pimpinanService';
+import { ambilDasbor, progresLomba, fmtTanggal, type Dasbor, type LombaPantau, type JuriPantau } from '../../services/pimpinanService';
 import { PesanError } from '../../lib/supabase';
 
 const {
-  bukaAgenda, bukaNotifikasi, bukaMenuAkun, pilihMenu, pilihRadio, toast, info, pantauJuri,
+  bukaAgenda, bukaNotifikasi, bukaMenuAkun, pilihMenu, pilihRadio, toast, info,
 } = usePimpinanAksi();
 
 const dasbor = ref<Dasbor | null>(null);
@@ -389,11 +426,35 @@ function tinjauRekap(l: KartuLomba) {
   );
 }
 
-async function pilihLombaUntukJuri() {
-  const daftar = (dasbor.value?.lomba ?? []).filter((l) => l.status !== 'selesai');
-  if (!daftar.length) return toast('Tidak ada lomba yang sedang berjalan.');
-  const p = await pilihMenu('Pantau Juri Lomba', daftar.map((l) => ({ text: `${l.nama} (${progresLomba(l)}%)`, value: String(l.id) })));
-  if (p) pantauJuri(Number(p));
+/* ---------- Panel pantau juri ---------- */
+
+/** Lomba (bukan draf) yang sudah punya juri: yang masih dinilai lebih dulu, yang selesai terakhir. */
+const urutJuri = (l: LombaPantau) => (l.status === 'selesai' ? 2 : l.valid > l.dinilai ? 0 : 1);
+const lombaJuri = computed(() =>
+  (dasbor.value?.lomba ?? [])
+    .filter((l) => l.status !== 'draf' && l.juri.length)
+    .sort((a, b) => urutJuri(a) - urutJuri(b)),
+);
+const panelId = ref<number | null>(null);
+const panelLomba = computed(() => lombaJuri.value.find((l) => l.id === panelId.value) ?? null);
+
+function statusJuri(j: JuriPantau) {
+  if (!j.total) return { teks: 'Menunggu karya', nada: 'abu' };
+  if (j.selesai >= j.total) return { teks: 'Selesai', nada: 'hijau' };
+  return { teks: 'Sedang menilai', nada: 'kuning' };
+}
+
+function pantauJuri(idLomba: number) {
+  if (!dasbor.value) return toast('Data lomba belum dimuat. Coba muat ulang.', 'warning');
+  if (!lombaJuri.value.some((l) => l.id === idLomba)) return info('Pantau Juri', 'Belum ada juri yang ditugaskan untuk lomba ini.');
+  panelId.value = idLomba;
+}
+
+function pilihLombaUntukJuri() {
+  const pertama = lombaJuri.value[0];
+  if (!dasbor.value) return toast('Data lomba belum dimuat. Coba muat ulang.', 'warning');
+  if (!pertama) return info('Pantau Juri', 'Belum ada juri yang ditugaskan ke lomba mana pun.');
+  pantauJuri(pertama.id);
 }
 
 async function bukaBeritaAcara() {
@@ -405,6 +466,48 @@ async function bukaBeritaAcara() {
 }
 
 </script>
+
+<style>
+/* Panel pantau juri (di-teleport ke body, jadi tidak scoped) */
+.panel-juri {
+  position: fixed; inset: 0; z-index: 30000; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(15, 23, 42, 0.45); font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #191c1e;
+}
+.panel-juri .pj {
+  width: 100%; max-width: 560px; max-height: 85vh; display: flex; flex-direction: column;
+  padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 18px); border-radius: 22px 22px 0 0; background: #fff;
+}
+.panel-juri .pj__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.panel-juri .pj__judul { margin: 0; font-size: 18px; font-weight: 800; color: #0b2a5b; }
+.panel-juri .pj__sub { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+.panel-juri .pj__tutup {
+  display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none;
+  border: 0; border-radius: 50%; background: #eef2f7; font-size: 22px; color: #334155; cursor: pointer;
+}
+.panel-juri .pj__pilih { display: flex; gap: 8px; overflow-x: auto; margin: 14px 0 4px; padding-bottom: 4px; scrollbar-width: none; }
+.panel-juri .pj__chip {
+  flex: none; padding: 8px 14px; border: 1px solid #d5dbe5; border-radius: 999px; background: #fff;
+  font: inherit; font-size: 12px; font-weight: 700; color: #434652; white-space: nowrap; cursor: pointer;
+}
+.panel-juri .pj__chip.aktif { border-color: #0b2a5b; background: #0b2a5b; color: #fff; }
+.panel-juri .pj__isi { overflow-y: auto; }
+.panel-juri .pj__ringkas {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px;
+  background: #f4f6f9; font-size: 12px; color: #475569;
+}
+.panel-juri .pj__ringkas b { color: #003178; }
+.panel-juri .pj__juri { padding: 12px 0; border-bottom: 1px solid #eef1f5; }
+.panel-juri .pj__juri:last-child { border-bottom: 0; }
+.panel-juri .pj__baris { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel-juri .pj__nama { font-size: 14px; }
+.panel-juri .pj__status { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.panel-juri .pj__status--hijau { background: #d1fae5; color: #047857; }
+.panel-juri .pj__status--kuning { background: #fdeab8; color: #7a4f00; }
+.panel-juri .pj__status--abu { background: #eef2f7; color: #475569; }
+.panel-juri .pj__trek { height: 8px; margin-top: 8px; border-radius: 999px; overflow: hidden; background: #e2e6ec; }
+.panel-juri .pj__isian { height: 100%; border-radius: 999px; background: #00639a; }
+.panel-juri .pj__ket { display: block; margin-top: 5px; font-size: 11px; color: #64748b; }
+</style>
 
 <style scoped>
 .pantau-content {

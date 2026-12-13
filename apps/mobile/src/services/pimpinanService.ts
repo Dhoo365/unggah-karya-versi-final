@@ -170,6 +170,39 @@ export async function ambilDasbor(paksa = false): Promise<Dasbor> {
   return cache;
 }
 
+/* ---------- Ringkasan sederhana: peserta per sekolah & dewan juri ---------- */
+
+export interface Ringkasan {
+  lomba: { id: number; nama: string; status: string }[];
+  peserta: { idLomba: number; idSiswa: number; idSekolah: number; sekolah: string; jenjang: string }[];
+  juri: { idJuri: number; nama: string; instansi: string; keahlian: string; idLomba: number; bidang: string; diterima: boolean }[];
+}
+
+export async function ambilRingkasan(): Promise<Ringkasan> {
+  const { data, error } = await supabase.rpc('ringkasan_pimpinan');
+  if (error) {
+    throw error.code === 'PGRST202'
+      ? new PesanError('Ringkasan belum aktif. Jalankan migrasi 20261216000033 di Supabase.')
+      : new PesanError('Gagal memuat ringkasan.');
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = data as any;
+  if (!d) throw new PesanError('Akun ini tidak memiliki akses pemantauan.');
+  return {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    lomba: ((d.lomba ?? []) as any[]).map((l) => ({ id: n(l.id), nama: l.nama ?? '-', status: l.status ?? '' })),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    peserta: ((d.peserta ?? []) as any[]).map((p) => ({
+      idLomba: n(p.id_lomba), idSiswa: n(p.id_siswa), idSekolah: n(p.id_sekolah), sekolah: p.sekolah ?? '-', jenjang: p.jenjang ?? '',
+    })),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    juri: ((d.juri ?? []) as any[]).map((j) => ({
+      idJuri: n(j.id_juri), nama: j.nama ?? '-', instansi: j.instansi ?? '', keahlian: j.keahlian ?? '',
+      idLomba: n(j.id_lomba), bidang: j.bidang ?? '', diterima: j.diterima === true,
+    })),
+  };
+}
+
 /** Lomba yang sedang berjalan (belum selesai & bukan draf). */
 export const lombaBerjalan = (d: Dasbor) => d.lomba.filter((l) => l.status === 'dibuka' || l.status === 'ditutup');
 

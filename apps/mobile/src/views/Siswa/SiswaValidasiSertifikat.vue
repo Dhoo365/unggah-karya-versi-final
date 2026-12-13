@@ -266,7 +266,7 @@
                   <small>Tervalidasi Admin Dikda Sulut</small>
                 </div>
 
-                <button type="button" class="btn-mini" @click="lihatSertifikat(item)">
+                <button v-if="item.namaFile" type="button" class="btn-mini" @click="lihatSertifikat(item)">
                   <ion-icon :icon="eyeOutline" />
                   Lihat
                 </button>
@@ -277,10 +277,23 @@
                 <ion-icon :icon="timeOutline" />
                 <span class="review-box__est">{{ item.estimasi }}</span>
                 <span class="review-box__file">{{ item.namaFile }}</span>
+                <button v-if="item.namaFile" type="button" class="btn-mini" @click="lihatSertifikat(item)">
+                  <ion-icon :icon="eyeOutline" />
+                  Lihat
+                </button>
               </div>
 
               <!-- Kondisi 3: Perlu Perbaikan -->
               <template v-else-if="item.status === 'revision' || item.status === 'rejected'">
+                <div class="berkas-row">
+                  <ion-icon :icon="documentTextOutline" />
+                  <span class="berkas-row__nama">{{ item.namaFile || 'Berkas belum tersedia' }}</span>
+                  <button v-if="item.namaFile" type="button" class="btn-mini" @click="lihatSertifikat(item)">
+                    <ion-icon :icon="eyeOutline" />
+                    Lihat
+                  </button>
+                </div>
+
                 <div class="revision-box">
                   <div class="revision-box__head">
                     <ion-icon :icon="chatboxEllipsesOutline" />
@@ -306,6 +319,7 @@
       </div>
     </ion-content>
     <SiswaTabbar />
+    <LihatGambar :src="gambar.src" :judul="gambar.judul" @tutup="gambar = { src: '', judul: '' }" />
   </ion-page>
 </template>
 
@@ -338,12 +352,13 @@ import {
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
-import { kirimSertifikat, unggahUlangSkSertifikat, ambilSertifikatPrestasi } from '../../services/siswaService';
+import { kirimSertifikat, unggahUlangSkSertifikat, ambilSertifikatPrestasi, ambilUrlDokumenSiswa } from '../../services/siswaService';
 import type { SertifikatPrestasi } from '../../services/siswaService';
 import SiswaTabbar from './SiswaTabbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
+import LihatGambar from '../../components/LihatGambar.vue';
 
-const { ganti, jalankan, info, pilihBerkas, bukaDokumen, hubungiOperator, toast } = useSiswaAksi();
+const { ganti, jalankan, info, pilihBerkas, bukaUrl, hubungiOperator, toast } = useSiswaAksi();
 const tabAktif = ref<'unggah' | 'riwayat'>('unggah');
 const riwayatSection = ref<HTMLElement | null>(null);
 
@@ -560,8 +575,17 @@ async function kirim() {
   }
 }
 
-function lihatSertifikat(item: PengajuanItem) {
-  bukaDokumen('sertifikat-prestasi', item.id);
+/** Sertifikat yang diunggah siswa: gambar tampil di dalam aplikasi, PDF dibuka di penampil PDF. */
+const gambar = ref({ src: '', judul: '' });
+
+async function lihatSertifikat(item: PengajuanItem) {
+  const url = await jalankan('Membuka sertifikat...', () => ambilUrlDokumenSiswa('sertifikat-prestasi', item.id));
+  if (!url) return;
+  if (/\.(jpe?g|png|webp|gif)$/i.test(item.namaFile ?? '') || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(url)) {
+    gambar.value = { src: url, judul: item.judul };
+  } else {
+    bukaUrl(url);
+  }
 }
 
 function detailCatatan(item: PengajuanItem) {
@@ -1303,6 +1327,32 @@ b {
 }
 
 /* Review Box (Sedang Ditinjau) */
+
+.berkas-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #f4f6f9;
+  border: 1px solid #e2e6ec;
+  font-size: 11.5px;
+}
+
+.berkas-row ion-icon {
+  font-size: 15px;
+  color: #003178;
+}
+
+.berkas-row__nama {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #434652;
+}
 
 .review-box {
   display: flex;

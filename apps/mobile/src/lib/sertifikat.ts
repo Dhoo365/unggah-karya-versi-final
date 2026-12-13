@@ -5,6 +5,7 @@
  * yang siap dicetak / disimpan sebagai PDF.
  */
 import { supabase, PesanError } from './supabase';
+import { bukaLapisanHalaman } from './tampilHalaman';
 import {
   ambilTemplateUntuk, ISIAN, type JenisSertifikat, type KodeIsian, type TemplateSertifikat,
 } from '../services/sertifikatService';
@@ -156,35 +157,26 @@ function halamanTemplate(t: TemplateSertifikat, teks: Record<KodeIsian, string>,
 </body></html>`;
 }
 
-/** Pratinjau template untuk admin dengan data contoh. */
+/** Pratinjau template untuk admin dengan data contoh (tampil di dalam aplikasi). */
 export function bukaContohTemplate(t: TemplateSertifikat, jenis: JenisSertifikat) {
-  const w = window.open('', '_blank');
-  if (!w) throw new PesanError('Jendela pratinjau diblokir browser. Izinkan pop-up lalu coba lagi.');
+  if (!t.url) throw new PesanError('Unggah gambar template terlebih dahulu.');
   const teks = Object.fromEntries(ISIAN.map((i) => [i.kode, i.contoh])) as Record<KodeIsian, string>;
   if (jenis === 'partisipasi') teks.predikat = 'Peserta';
-  w.document.open();
-  w.document.write(halamanTemplate(t, teks, 'Contoh sertifikat'));
-  w.document.close();
+  bukaLapisanHalaman('Contoh sertifikat', halamanTemplate(t, teks, 'Contoh sertifikat'));
 }
 
-/**
- * Buka sertifikat di jendela baru. Jendela dibuka lebih dulu (sinkron dengan klik)
- * agar tidak diblokir browser, lalu diisi setelah data selesai dimuat.
- */
+/** Buka sertifikat di dalam aplikasi; lapisan tampil dulu, isinya menyusul setelah data dimuat. */
 export async function bukaSertifikat(idSertifikat: number | string): Promise<void> {
-  const w = window.open('', '_blank');
-  if (!w) throw new PesanError('Jendela sertifikat diblokir browser. Izinkan pop-up lalu coba lagi.');
-  w.document.write('<p style="font-family:sans-serif;padding:24px;color:#475569">Menyiapkan sertifikat…</p>');
-
-  const { data, error } = await supabase.rpc('data_sertifikat', { p_id: Number(idSertifikat) });
-  if (error || !data) {
-    w.close();
-    throw new PesanError('Sertifikat tidak ditemukan atau hasil lomba belum diumumkan.');
+  const lapisan = bukaLapisanHalaman('Sertifikat');
+  try {
+    const { data, error } = await supabase.rpc('data_sertifikat', { p_id: Number(idSertifikat) });
+    if (error || !data) throw new PesanError('Sertifikat tidak ditemukan atau hasil lomba belum diumumkan.');
+    const d = data as DataSertifikat;
+    // Pakai template buatan admin bila lomba ini punya; selain itu sertifikat bawaan.
+    const t = d.id_lomba ? await ambilTemplateUntuk(d.id_lomba, d.jenis) : null;
+    lapisan.isi(t ? halamanTemplate(t, teksIsian(d), `Sertifikat ${d.nama} - ${d.nomor}`) : halaman(d));
+  } catch (e) {
+    lapisan.tutup();
+    throw e;
   }
-  const d = data as DataSertifikat;
-  // Pakai template buatan admin bila lomba ini punya; selain itu sertifikat bawaan.
-  const t = d.id_lomba ? await ambilTemplateUntuk(d.id_lomba, d.jenis) : null;
-  w.document.open();
-  w.document.write(t ? halamanTemplate(t, teksIsian(d), `Sertifikat ${d.nama} - ${d.nomor}`) : halaman(d));
-  w.document.close();
 }

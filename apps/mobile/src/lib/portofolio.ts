@@ -4,6 +4,7 @@
  * Data diambil dari karya & sertifikat prestasi milik siswa sendiri (sudah dibatasi RLS).
  */
 import { PesanError } from './supabase';
+import { bukaLapisanHalaman } from './tampilHalaman';
 
 export interface BarisKarya {
   judulKarya: string;
@@ -43,9 +44,6 @@ export function cetakPortofolio(
   if (!karya.length && !prestasi.length) {
     throw new PesanError('Belum ada karya atau prestasi untuk dicetak.');
   }
-  const w = window.open('', '_blank');
-  if (!w) throw new PesanError('Jendela cetak diblokir browser. Izinkan pop-up lalu coba lagi.');
-
   const tanggal = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   const barisKarya = karya
     .map(
@@ -60,7 +58,7 @@ export function cetakPortofolio(
     )
     .join('');
 
-  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8">
+  bukaLapisanHalaman(`Portofolio ${siswa.nama}`, `<!doctype html><html lang="id"><head><meta charset="utf-8">
 <title>Portofolio ${esc(siswa.nama)} - SIKARYA</title>
 <style>
   *{box-sizing:border-box} body{font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;margin:32px;font-size:12px}
@@ -82,7 +80,5 @@ ${karya.length ? `<table><thead><tr><th>#</th><th>Karya</th><th>Lomba</th><th>Ta
 <h2>Prestasi Terverifikasi Admin</h2>
 ${prestasi.length ? `<table><thead><tr><th>#</th><th>Prestasi</th><th>Tingkat</th><th>Penyelenggara</th><th>Tahun</th></tr></thead><tbody>${barisPrestasi}</tbody></table>` : '<p class="kosong">Belum ada sertifikat prestasi yang terverifikasi.</p>'}
 <footer>Dokumen ini dibuat otomatis dari data SIKARYA. Keaslian hasil lomba dapat dikonfirmasi ke Admin Dikda Sulut.</footer>
-<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script>
 </body></html>`);
-  w.document.close();
 }

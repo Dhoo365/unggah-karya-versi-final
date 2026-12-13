@@ -42,10 +42,12 @@
           </div>
         </div>
 
+        <KotakCari v-if="daftar.length" v-model="cari" placeholder="Cari nama, NISN, atau kelas siswa..." class="cari" />
+
         <p v-if="memuat" class="empty sk-memuat">Memuat pendaftar...</p>
 
         <TransitionGroup name="list">
-          <article v-for="s in daftar" :key="s.id" class="card" :class="{ 'card--ulang': s.pernahDiperbaiki }">
+          <article v-for="s in daftarTampil" :key="s.id" class="card" :class="{ 'card--ulang': s.pernahDiperbaiki }">
             <div class="card__status">
               <span class="pill" :class="s.pernahDiperbaiki ? 'pill--ulang' : 'pill--menunggu'">
                 <ion-icon :icon="s.pernahDiperbaiki ? refreshOutline : hourglassOutline" />
@@ -92,6 +94,9 @@
           </article>
         </TransitionGroup>
 
+        <p v-if="!memuat && daftar.length && !daftarTampil.length" class="empty">
+          Tidak ada pendaftar yang cocok dengan “{{ cari.trim() }}”.
+        </p>
         <p v-if="!memuat && guruAktif && !daftar.length" class="empty">
           Tidak ada pendaftar yang menunggu verifikasi. 🎉
         </p>
@@ -108,6 +113,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import KotakCari from '../../components/KotakCari.vue';
 import {
   IonPage, IonHeader, IonToolbar, IonContent, IonButtons, IonButton, IonIcon,
   IonRefresher, IonRefresherContent, onIonViewWillEnter,
@@ -126,6 +132,11 @@ import {
 const { kembali, konfirmasi, formAlert, jalankan, toast, bukaUrl } = useGuruAksi();
 
 const daftar = ref<PendaftarSiswa[]>([]);
+const cari = ref('');
+const daftarTampil = computed(() => {
+  const q = cari.value.trim().toLowerCase();
+  return daftar.value.filter((s) => !q || [s.nama, s.nisn, s.kelas, s.jenjang, s.email].some((x) => (x ?? '').toLowerCase().includes(q)));
+});
 const sekolah = ref('');
 const guruAktif = ref(true);
 const memuat = ref(true);
@@ -212,6 +223,7 @@ async function tolak(s: PendaftarSiswa) {
 </script>
 
 <style scoped>
+.cari { margin: 14px 0 4px; }
 .ion-page {
   color: var(--ink);
   color-scheme: light;

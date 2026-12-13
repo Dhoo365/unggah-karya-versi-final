@@ -47,6 +47,8 @@
             </div>
           </section>
 
+          <KotakCari v-model="cari" placeholder="Cari judul karya, lomba, atau bidang..." />
+
           <!-- Filter Tab -->
           <div class="filter-tabs" role="tablist" aria-label="Filter karya">
             <button
@@ -80,7 +82,7 @@
           <div class="achievement-list">
             <p v-if="memuat" class="ach-card__desc sk-memuat">Memuat karya Anda...</p>
             <p v-else-if="!karyaFilter.length" class="ach-card__desc">
-              {{ karya.length ? 'Tidak ada karya pada pilihan ini.' : 'Belum ada karya yang dikirim. Unggah karya pertama Anda dari menu Daftar Lomba.' }}
+              {{ cari.trim() ? `Tidak ada karya yang cocok dengan “${cari.trim()}”.` : karya.length ? 'Tidak ada karya pada pilihan ini.' : 'Belum ada karya yang dikirim. Pilih lomba dan unggah karya pertama Anda dari tab Lomba.' }}
             </p>
 
             <article
@@ -194,7 +196,8 @@ import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { cetakPortofolio as cetakPortofolioPdf } from '../../lib/portofolio';
 import { bukaSertifikat } from '../../lib/sertifikat';
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
+import KotakCari from '../../components/KotakCari.vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { ambilAkunSiswa, ambilKaryaSaya, laporKesalahanSertifikat } from '../../services/siswaService';
 import type { KaryaSaya, TahapKarya } from '../../services/siswaService';
@@ -274,12 +277,19 @@ const juaraTahunIni = computed(() => karya.value.filter((k) => k.tahap === 'dium
 const daftarTahun = computed(() => [...new Set(karya.value.map((k) => k.tahun).filter(Boolean))].sort().reverse());
 
 const cocokTab = (k: KaryaSaya, t: Tab) => (t === 'semua' ? true : t === 'berjalan' ? k.tahap !== 'diumumkan' : k.tahap === 'diumumkan');
-const jumlahTab = (t: Tab) => karya.value.filter((k) => cocokTab(k, t)).length;
+const cari = ref('');
+const cocokCari = (k: KaryaSaya) => {
+  const q = cari.value.trim().toLowerCase();
+  return !q || [k.judulKarya, k.lomba, k.bidang, k.kategori, k.tahun].some((x) => (x ?? '').toLowerCase().includes(q));
+};
+watch(cari, () => { halaman.value = 1; });
+
+const jumlahTab = (t: Tab) => karya.value.filter((k) => cocokCari(k) && cocokTab(k, t)).length;
 
 /** Terbaru di atas (tanggal unggah), sesuai tab & tahun. */
 const karyaFilter = computed(() =>
   karya.value
-    .filter((k) => cocokTab(k, filterAktif.value) && (tahunAktif.value === 'semua' || k.tahun === tahunAktif.value))
+    .filter((k) => cocokCari(k) && cocokTab(k, filterAktif.value) && (tahunAktif.value === 'semua' || k.tahun === tahunAktif.value))
     .sort((a, b) => (b.diunggah || '').localeCompare(a.diunggah || '')),
 );
 const jumlahHalaman = computed(() => Math.max(1, Math.ceil(karyaFilter.value.length / PER_HALAMAN)));

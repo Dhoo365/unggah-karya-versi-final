@@ -35,6 +35,8 @@
           </button>
         </section>
 
+        <KotakCari v-model="cari" placeholder="Cari judul karya, nama siswa, NISN, atau kelas..." class="cari" />
+
         <!-- Filter -->
         <div class="chips" role="tablist">
           <button
@@ -127,7 +129,7 @@
         </TransitionGroup>
 
         <p v-if="memuat" class="empty sk-memuat">Memuat karya siswa...</p>
-        <p v-else-if="!filtered.length" class="empty">Belum ada karya pada kategori ini.</p>
+        <p v-else-if="!filtered.length" class="empty">{{ cari.trim() ? `Tidak ada karya yang cocok dengan “${cari.trim()}”.` : 'Belum ada karya pada kategori ini.' }}</p>
 
         <p class="note">
           <ion-icon :icon="informationCircleOutline" />
@@ -143,6 +145,7 @@
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
+import KotakCari from '../../components/KotakCari.vue';
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
@@ -228,8 +231,14 @@ watch(
   { immediate: true },
 );
 
+const cari = ref('');
+const cocokCari = (k: Karya) => {
+  const q = cari.value.trim().toLowerCase();
+  return !q || [k.judul, k.siswa, k.nisn, k.kelas, k.kategori].some((x) => (x ?? '').toLowerCase().includes(q));
+};
+
 const cocok = (k: Karya, f: Filter) =>
-  f === 'semua' || (f === 'diterima' ? k.status === 'dinilai' : k.status === f);
+  cocokCari(k) && (f === 'semua' || (f === 'diterima' ? k.status === 'dinilai' : k.status === f));
 
 const filters = computed(() =>
   ([
@@ -370,7 +379,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--navy); outline-
 .hero__btn ion-icon { font-size: 22px; }
 
 /* Chips */
-.chips { display: flex; gap: 8px; margin: 16px -14px 0; padding: 0 14px 2px; overflow-x: auto; scrollbar-width: none; }
+.cari { margin-top: 16px; }
+.chips { display: flex; gap: 8px; margin: 12px -14px 0; padding: 0 14px 2px; overflow-x: auto; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 12px; border: 1px solid #aeb9cb; background: #fff; color: #334155; font-size: 12.5px; font-weight: 600; }
 .chip__count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #e6ebf3; font-size: 11.5px; font-weight: 700; text-align: center; }

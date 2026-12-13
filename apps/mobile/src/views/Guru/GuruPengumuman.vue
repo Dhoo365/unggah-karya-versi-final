@@ -26,6 +26,8 @@
             </div>
           </section>
 
+          <KotakCari v-model="cari" placeholder="Cari judul atau isi pengumuman..." />
+
           <section class="content-tabs" role="tablist">
             <button
               v-for="k in kategoriList"
@@ -103,7 +105,7 @@
             </article>
 
             <p v-if="!memuat && !tampil.length" class="empty">
-              {{ semua.length ? 'Belum ada pengumuman pada kategori ini.' : 'Belum ada pengumuman yang diterbitkan admin.' }}
+              {{ cari.trim() ? `Tidak ada pengumuman yang cocok dengan “${cari.trim()}”.` : semua.length ? 'Belum ada pengumuman pada kategori ini.' : 'Belum ada pengumuman yang diterbitkan admin.' }}
             </p>
 
           </section>
@@ -161,6 +163,7 @@
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
 import PanelBawah from '../../components/PanelBawah.vue';
+import KotakCari from '../../components/KotakCari.vue';
 
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -231,9 +234,16 @@ const baru = (iso: string) => Date.now() - new Date(iso).getTime() < 7 * 24 * 36
 
 /** Pengumuman yang masa tampilnya sudah lewat pindah ke Arsip (tetap bisa dibaca). */
 const kedaluwarsa = (p: PengumumanGuru) => !!p.tampilSampai && p.tampilSampai < hariIniWita();
+const cari = ref('');
+const cocokCari = (p: PengumumanGuru) => {
+  const q = cari.value.trim().toLowerCase();
+  return !q || [p.judul, p.isi, p.ringkasan, p.namaLampiran].some((x) => (x ?? '').toLowerCase().includes(q));
+};
+
 const tampil = computed(() => {
-  if (kategori.value === 'arsip') return semua.value.filter(kedaluwarsa);
-  const aktif = semua.value.filter((p) => !kedaluwarsa(p));
+  const daftar = semua.value.filter(cocokCari);
+  if (kategori.value === 'arsip') return daftar.filter(kedaluwarsa);
+  const aktif = daftar.filter((p) => !kedaluwarsa(p));
   switch (kategori.value) {
     case 'baru': return aktif.filter((p) => baru(p.waktu));
     case 'lampiran': return aktif.filter((p) => p.lampiran);

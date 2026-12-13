@@ -35,6 +35,8 @@
             </div>
           </section>
 
+          <KotakCari v-model="cari" placeholder="Cari kode karya, judul, atau lomba..." />
+
           <!-- Filter -->
           <div class="filters">
             <button
@@ -51,7 +53,7 @@
           </div>
 
           <!-- Kartu riwayat -->
-          <p v-if="!tampil.length" class="kosong">{{ memuat ? 'Memuat riwayat...' : 'Belum ada nilai final. Kunci nilai karya di menu Antrean.' }}</p>
+          <p v-if="!tampil.length" class="kosong">{{ memuat ? 'Memuat riwayat...' : cari.trim() ? `Tidak ada riwayat yang cocok dengan “${cari.trim()}”.` : 'Belum ada nilai final. Kunci nilai karya di menu Antrean.' }}</p>
           <article v-for="r in tampil" :key="r.code" class="card">
             <div class="card__top">
               <span class="card__code">{{ r.code }}</span>
@@ -125,6 +127,7 @@
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import KotakCari from '../../components/KotakCari.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
@@ -221,7 +224,13 @@ const riwayat = computed<Riwayat[]>(() => {
   }));
 });
 
-const tampil = computed(() => (active.value === 'semua' ? riwayat.value : riwayat.value.filter((r) => r.kategori === active.value)));
+const cari = ref('');
+const tampil = computed(() => {
+  const q = cari.value.trim().toLowerCase();
+  return riwayat.value
+    .filter((r) => active.value === 'semua' || r.kategori === active.value)
+    .filter((r) => !q || [r.code, r.title, r.lomba, r.kategori].some((x) => (x ?? '').toLowerCase().includes(q)));
+});
 
 function unduhCsv(daftar: RiwayatJuri[], nama: string) {
   if (!daftar.length) return toast('Belum ada nilai final untuk direkap.', 'warning');

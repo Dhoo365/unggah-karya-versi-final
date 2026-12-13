@@ -24,6 +24,11 @@
         </nav>
 
         <div class="body">
+          <KotakCari
+            v-if="tab !== 'sertifikat'" v-model="cari"
+            :placeholder="tab === 'guru' ? 'Cari nama guru, NUPTK, atau sekolah...' : 'Cari nama siswa, NISN, sekolah, judul, atau lomba...'"
+          />
+          <p v-if="cari.trim() && tab !== 'sertifikat' && !hasilCari" class="empty">Tidak ada data yang cocok dengan “{{ cari.trim() }}”.</p>
           <PanelValidasiSertifikat v-show="tab === 'sertifikat'" ref="panelSertifikat" @jumlah="jumlahSertifikat = $event" />
           <!-- ===== Akun guru ===== -->
           <template v-if="tab === 'guru'">
@@ -34,7 +39,7 @@
             <p v-if="memuat && !guru.length" class="empty">Memuat pengajuan...</p>
             <p v-else-if="!guru.length" class="empty">Tidak ada pengajuan akun guru yang menunggu.</p>
 
-            <article v-for="g in guru" :key="g.id" class="card">
+            <article v-for="g in guruTampil" :key="g.id" class="card">
               <div class="card__top">
                 <div class="avatar">{{ inisial(g.nama) }}</div>
                 <div class="card__who">
@@ -74,7 +79,7 @@
             <p v-if="memuat && !pengajuan.length" class="empty">Memuat pengajuan...</p>
             <p v-else-if="!pengajuan.length" class="empty">Tidak ada pengajuan perubahan data karya.</p>
 
-            <article v-for="p in pengajuan" :key="p.id" class="card">
+            <article v-for="p in pengajuanTampil" :key="p.id" class="card">
               <div class="card__top">
                 <div class="avatar">{{ inisial(p.nama) }}</div>
                 <div class="card__who">
@@ -111,7 +116,7 @@
             <p v-if="memuat && !karya.length" class="empty">Memuat berkas karya...</p>
             <p v-else-if="!karya.length" class="empty">Tidak ada berkas karya yang menunggu validasi.</p>
 
-            <article v-for="k in karya" :key="k.id" class="card">
+            <article v-for="k in karyaTampil" :key="k.id" class="card">
               <div class="card__top">
                 <div class="avatar avatar--blue"><ion-icon :icon="layersOutline" /></div>
                 <div class="card__who">
@@ -161,6 +166,7 @@ import { useRoute } from 'vue-router';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
+import KotakCari from '../../components/KotakCari.vue';
 import {
   personOutline, layersOutline, ribbonOutline, informationCircleOutline,
   documentTextOutline, checkmarkOutline, createOutline, closeOutline, videocamOutline,
@@ -193,6 +199,20 @@ const memuat = ref(false);
 const guru = ref<GuruMenunggu[]>([]);
 const karya = ref<KaryaMenunggu[]>([]);
 const pengajuan = ref<PengajuanEditAdmin[]>([]);
+
+/* Pencarian (tab sertifikat punya pencarian sendiri) */
+const cari = ref('');
+const cocok = (...teks: (string | undefined | null)[]) => {
+  const q = cari.value.trim().toLowerCase();
+  return !q || teks.some((x) => (x ?? '').toLowerCase().includes(q));
+};
+const guruTampil = computed(() => guru.value.filter((g) => cocok(g.nama, g.nuptk, g.sekolah, g.mapel, g.email)));
+const pengajuanTampil = computed(() => pengajuan.value.filter((p) => cocok(p.nama, p.nisn, p.sekolah, p.judulKarya, p.lomba, p.bidang)));
+const karyaTampil = computed(() => karya.value.filter((k) => cocok(k.judul, k.siswa, k.nisn, k.sekolah, k.lomba, k.bidang, k.namaTim)));
+/** Ada hasil pada tab aktif? (dipakai untuk pesan "tidak cocok") */
+const hasilCari = computed(() =>
+  tab.value === 'guru' ? guruTampil.value.length : tab.value === 'edit' ? pengajuanTampil.value.length : karyaTampil.value.length,
+);
 
 const jumlah = computed<Record<Tab, number>>(() => ({
   guru: guru.value.length,

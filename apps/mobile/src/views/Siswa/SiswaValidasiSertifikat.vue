@@ -237,12 +237,20 @@
               <small>{{ daftarPengajuan.length }} Berkas Tercatat</small>
             </div>
 
+            <KotakCari v-if="daftarPengajuan.length" v-model="cariSert" placeholder="Cari nama prestasi, tingkat, atau penyelenggara..." class="history__cari" />
+
             <p v-if="!daftarPengajuan.length" class="sub-card__meta">Belum ada pengajuan sertifikat.</p>
+            <p v-else-if="!pengajuanTampil.length" class="sub-card__meta">Tidak ada sertifikat yang cocok dengan “{{ cariSert.trim() }}”.</p>
 
             <article
-              v-for="item in daftarPengajuan"
+              v-for="item in pengajuanTampil"
               :key="item.id"
-              class="sub-card"
+              class="sub-card sub-card--klik"
+              role="button"
+              tabindex="0"
+              :aria-label="`Lihat detail sertifikat ${item.judul}`"
+              @click="detailSert = item"
+              @keydown.enter="detailSert = item"
             >
               <div class="sub-card__top">
                 <span class="status" :class="`status-${item.badgeColor}`">
@@ -254,6 +262,7 @@
 
               <h3>{{ item.judul }}</h3>
               <p class="sub-card__meta">{{ item.tingkat }} • {{ item.penyelenggara }}</p>
+              <span class="sub-card__detail">Lihat detail <ion-icon :icon="chevronForwardOutline" /></span>
 
               <!-- Kondisi 1: Disetujui -->
               <div v-if="item.status === 'approved'" class="bsre-box">
@@ -266,7 +275,7 @@
                   <small>Tervalidasi Admin Dikda Sulut</small>
                 </div>
 
-                <button v-if="item.namaFile" type="button" class="btn-mini" @click="lihatSertifikat(item)">
+                <button v-if="item.namaFile" type="button" class="btn-mini" @click.stop="lihatSertifikat(item)">
                   <ion-icon :icon="eyeOutline" />
                   Lihat
                 </button>
@@ -277,7 +286,7 @@
                 <ion-icon :icon="timeOutline" />
                 <span class="review-box__est">{{ item.estimasi }}</span>
                 <span class="review-box__file">{{ item.namaFile }}</span>
-                <button v-if="item.namaFile" type="button" class="btn-mini" @click="lihatSertifikat(item)">
+                <button v-if="item.namaFile" type="button" class="btn-mini" @click.stop="lihatSertifikat(item)">
                   <ion-icon :icon="eyeOutline" />
                   Lihat
                 </button>
@@ -288,7 +297,7 @@
                 <div class="berkas-row">
                   <ion-icon :icon="documentTextOutline" />
                   <span class="berkas-row__nama">{{ item.namaFile || 'Berkas belum tersedia' }}</span>
-                  <button v-if="item.namaFile" type="button" class="btn-mini" @click="lihatSertifikat(item)">
+                  <button v-if="item.namaFile" type="button" class="btn-mini" @click.stop="lihatSertifikat(item)">
                     <ion-icon :icon="eyeOutline" />
                     Lihat
                   </button>
@@ -303,10 +312,10 @@
                 </div>
 
                 <div v-if="item.status === 'revision'" class="revision-actions">
-                  <button type="button" class="btn-ghost" @click="detailCatatan(item)">
+                  <button type="button" class="btn-ghost" @click.stop="detailCatatan(item)">
                     Detail Catatan
                   </button>
-                  <button type="button" class="btn-primary-sm" @click="unggahUlangSk(item)">
+                  <button type="button" class="btn-primary-sm" @click.stop="unggahUlangSk(item)">
                     <ion-icon :icon="documentAttachOutline" />
                     Unggah Ulang SK
                   </button>
@@ -319,6 +328,45 @@
       </div>
     </ion-content>
     <SiswaTabbar />
+    <!-- Popup detail sertifikat yang diunggah -->
+    <PanelBawah
+      :model-value="detailSert !== null" label="Detail Sertifikat Prestasi" :judul="detailSert?.judul ?? ''"
+      :sub="detailSert ? `${detailSert.tingkat} • ${detailSert.penyelenggara}` : ''" @update:model-value="detailSert = null"
+    >
+      <template v-if="detailSert">
+        <div class="pb-baris">
+          <span>Status</span>
+          <span class="pb-status" :class="NADA_STATUS[detailSert.status]">{{ detailSert.statusLabel }}</span>
+        </div>
+        <div class="pb-baris"><span>Nama prestasi</span><b>{{ detailSert.judul }}</b></div>
+        <div class="pb-baris"><span>Tingkat</span><b>{{ detailSert.tingkat }}</b></div>
+        <div class="pb-baris"><span>Penyelenggara</span><b>{{ detailSert.penyelenggara || '-' }}</b></div>
+        <div class="pb-baris"><span>Tahun prestasi</span><b>{{ detailSert.tahun || '-' }}</b></div>
+        <div class="pb-baris"><span>Diunggah</span><b>{{ detailSert.diunggahLengkap || '-' }}</b></div>
+        <div v-if="detailSert.nomorBsre" class="pb-baris"><span>Nomor validasi</span><b>{{ detailSert.nomorBsre }}</b></div>
+
+        <h3 class="pb-bagian">Berkas Sertifikat</h3>
+        <div class="pb-kartu ds-berkas">
+          <ion-icon :icon="documentTextOutline" />
+          <span>{{ detailSert.namaFile || 'Berkas belum tersedia' }}</span>
+        </div>
+
+        <template v-if="detailSert.status === 'revision' || detailSert.status === 'rejected'">
+          <h3 class="pb-bagian">Catatan Validator</h3>
+          <p class="ds-catatan">{{ detailSert.catatan || 'Tidak ada catatan.' }}</p>
+        </template>
+        <p v-else-if="detailSert.status === 'review'" class="ds-info">Sertifikat sedang ditinjau admin Dikda Sulut. {{ detailSert.estimasi }}</p>
+        <p v-else class="ds-info">Sertifikat sudah divalidasi dan tercatat sebagai prestasi Anda.</p>
+
+        <button v-if="detailSert.namaFile" type="button" class="pb-tombol" @click="lihatSertifikat(detailSert)">
+          <ion-icon :icon="eyeOutline" /> Lihat Berkas Sertifikat
+        </button>
+        <button v-if="detailSert.status === 'revision'" type="button" class="pb-tombol ds-ulang" @click="ulangDariDetail(detailSert)">
+          <ion-icon :icon="documentAttachOutline" /> Unggah Ulang Berkas
+        </button>
+      </template>
+    </PanelBawah>
+
     <LihatGambar :src="gambar.src" :judul="gambar.judul" @tutup="gambar = { src: '', judul: '' }" />
   </ion-page>
 </template>
@@ -348,7 +396,8 @@ import {
   documentAttachOutline,
   folder,
   personOutline,
-  hourglassOutline
+  hourglassOutline,
+  chevronForwardOutline,
 } from 'ionicons/icons';
 
 import { useSiswaAksi, SISWA_ROUTES } from '../../composables/useSiswaAksi';
@@ -357,6 +406,8 @@ import type { SertifikatPrestasi } from '../../services/siswaService';
 import SiswaTabbar from './SiswaTabbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import LihatGambar from '../../components/LihatGambar.vue';
+import PanelBawah from '../../components/PanelBawah.vue';
+import KotakCari from '../../components/KotakCari.vue';
 
 const { ganti, jalankan, info, pilihBerkas, bukaUrl, hubungiOperator, toast } = useSiswaAksi();
 const tabAktif = ref<'unggah' | 'riwayat'>('unggah');
@@ -471,9 +522,26 @@ interface PengajuanItem {
   estimasi?: string;
   namaFile?: string;
   catatan?: string;
+  tahun?: string;
+  diunggahLengkap?: string;
 }
 
 const daftarPengajuan = ref<PengajuanItem[]>([]);
+
+/* Pencarian & popup detail sertifikat */
+const cariSert = ref('');
+const pengajuanTampil = computed(() => {
+  const q = cariSert.value.trim().toLowerCase();
+  return daftarPengajuan.value.filter((p) => !q || [p.judul, p.tingkat, p.penyelenggara, p.statusLabel, p.tahun ?? ''].some((x) => x.toLowerCase().includes(q)));
+});
+const detailSert = ref<PengajuanItem | null>(null);
+const NADA_STATUS: Record<PengajuanItem['status'], string> = {
+  approved: 'pb-status--hijau', review: 'pb-status--kuning', revision: 'pb-status--merah', rejected: 'pb-status--merah',
+};
+function ulangDariDetail(item: PengajuanItem) {
+  detailSert.value = null;
+  unggahUlangSk(item);
+}
 
 const NAMA_TINGKAT: Record<string, string> = Object.fromEntries(daftarTingkat.map((t) => [t.value, t.label]));
 
@@ -495,6 +563,10 @@ function keItem(s: SertifikatPrestasi): PengajuanItem {
     penyelenggara: s.penyelenggara,
     namaFile: s.namaFile,
     catatan: s.catatan ?? undefined,
+    tahun: s.tahun,
+    diunggahLengkap: s.diunggahPada
+      ? new Date(s.diunggahPada).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA'
+      : '',
   };
   switch (s.status) {
     case 'valid':
@@ -1328,6 +1400,24 @@ b {
 
 /* Review Box (Sedang Ditinjau) */
 
+.history__cari {
+  margin-bottom: 10px;
+}
+
+.sub-card--klik {
+  cursor: pointer;
+}
+
+.sub-card__detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #00639a;
+}
+
 .berkas-row {
   display: flex;
   align-items: center;
@@ -1449,4 +1539,14 @@ b {
 
 /* === Perbaikan ukuran tombol (otomatis) === */
 .btn-mini { min-height: 34px; }
+</style>
+
+<style>
+/* Isi popup detail sertifikat (di-teleport ke body) */
+.pb .pb-baris b { color: #0f172a; font-weight: 600; }
+.pb .ds-berkas { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.pb .ds-berkas ion-icon { font-size: 18px; color: #003178; }
+.pb .ds-catatan { margin: 0; padding: 10px 12px; border-left: 3px solid #b91c1c; border-radius: 6px; background: #fef2f2; font-size: 13px; line-height: 19px; color: #7f1d1d; }
+.pb .ds-info { margin: 14px 0 0; font-size: 12.5px; line-height: 18px; color: #475569; }
+.pb .ds-ulang { background: #fff; border: 1px solid #003178; color: #003178; }
 </style>

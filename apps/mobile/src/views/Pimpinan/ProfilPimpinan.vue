@@ -197,7 +197,7 @@ const stats = computed(() => {
   return [
     { value: String(d?.lombaTotal ?? 0), label: 'Lomba Terpantau', icon: documentOutline, tone: 'blue', to: PIMPINAN_ROUTES.lomba },
     { value: String((d?.sertifikatValid ?? 0) + (d?.sertifikatPemenang ?? 0)), label: 'Sertifikat', icon: trophyOutline, tone: 'amber', to: PIMPINAN_ROUTES.prestasi },
-    { value: s.length ? `${Math.round((ikut / s.length) * 100)}%` : '0%', label: 'Sekolah Berkarya', icon: schoolOutline, tone: 'sky', to: PIMPINAN_ROUTES.lomba },
+    { value: `${ikut}/${s.length}`, label: 'Sekolah Peserta', icon: schoolOutline, tone: 'sky', to: PIMPINAN_ROUTES.lomba },
   ];
 });
 

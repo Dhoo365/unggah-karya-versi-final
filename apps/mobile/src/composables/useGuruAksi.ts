@@ -28,8 +28,6 @@ export const GURU_ROUTES = {
   profil: '/guruprofil',
   pengumuman: '/gurupengumuman',
   notifikasi: '/notifikasi',
-  riwayat: '/guru/riwayat',
-  sertifikat: '/guru/sertifikat',
   keamanan: '/gurukatasandi',
   kontak: '/gurukontak',
   panduan: '/gurupanduan',

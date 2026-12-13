@@ -113,7 +113,7 @@
           <section>
             <div class="section-head">
               <h2 class="section-head__title">Feed Aktivitas &amp; Audit Trail Terkini</h2>
-              <a class="section-head__link" href="#" @click.prevent="buka(GURU_ROUTES.riwayat, 'Riwayat lengkap')">Riwayat Lengkap</a>
+              <a class="section-head__link" href="#" @click.prevent="gantiRiwayatLengkap">{{ riwayatLengkap ? 'Ringkas' : 'Riwayat Lengkap' }}</a>
             </div>
             <div class="feed">
               <article
@@ -252,9 +252,17 @@ function waktuRelatif(iso: string) {
   return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/** Beranda menampilkan 5 aktivitas; "Riwayat Lengkap" membuka hingga 50 di tempat. */
+const riwayatLengkap = ref(false);
+
+function gantiRiwayatLengkap() {
+  riwayatLengkap.value = !riwayatLengkap.value;
+  muatFeed();
+}
+
 async function muatFeed() {
   try {
-    const a = await ambilAktivitasTerbaru(5);
+    const a = await ambilAktivitasTerbaru(riwayatLengkap.value ? 50 : 5);
     feed.value = a.map((x) => ({
       tag: x.jenis === 'verifikasi_akun' ? 'Verifikasi Akun' : 'Audit Status',
       icon: x.jenis === 'verifikasi_akun' ? hourglassOutline : swapHorizontalOutline,

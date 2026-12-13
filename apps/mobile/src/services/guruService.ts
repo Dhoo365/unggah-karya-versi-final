@@ -971,6 +971,8 @@ export interface PengumumanGuru {
   id: number;
   judul: string;
   isi: string;
+  /** Ringkasan singkat dari admin (bisa sama dengan isi). */
+  ringkasan: string;
   waktu: string;
   lampiran: string | null; // URL publik PDF lampiran
   namaLampiran: string;
@@ -996,6 +998,7 @@ export async function ambilPengumumanGuru(): Promise<PengumumanGuru[]> {
     id: p.id,
     judul: p.judul,
     isi: (p.isi || p.ringkasan || '').trim(),
+    ringkasan: (p.ringkasan || '').trim(),
     waktu: p.diterbitkan_pada ?? p.dibuat_pada,
     lampiran: p.lokasi_lampiran
       ? supabase.storage.from(BUCKET_DOKUMEN_LOMBA).getPublicUrl(p.lokasi_lampiran).data.publicUrl

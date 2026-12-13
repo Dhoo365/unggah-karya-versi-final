@@ -54,6 +54,11 @@
               :key="item.id"
               class="news-card"
               :class="{ 'news-card--pinned': i === 0 && kategori === 'semua', 'news-card--sorot': sorot === item.id }"
+              role="button"
+              tabindex="0"
+              :aria-label="`Lihat detail pengumuman ${item.judul}`"
+              @click="bukaDetail(item)"
+              @keydown.enter="bukaDetail(item)"
             >
               <div class="news-head">
                 <span class="status" :class="baru(item.waktu) ? 'status-info' : 'status-muted'">
@@ -81,14 +86,16 @@
                   <strong>{{ item.namaLampiran || 'Lampiran pengumuman' }}</strong>
                   <small>Lampiran resmi</small>
                 </div>
-                <button type="button" class="btn-validate" @click="bukaUrl(item.lampiran)">
+                <button type="button" class="btn-validate" @click.stop="bukaUrl(item.lampiran)">
                   <ion-icon :icon="downloadOutline" />
                   Unduh
                 </button>
               </div>
 
+              <span class="news-detail">Lihat detail <ion-icon :icon="chevronForwardOutline" /></span>
+
               <div v-if="item.tautanRapat" class="actions">
-                <button type="button" class="btn-teal" @click="bukaUrl(item.tautanRapat)">
+                <button type="button" class="btn-teal" @click.stop="bukaUrl(item.tautanRapat)">
                   <ion-icon :icon="videocamOutline" />
                   Buka Tautan Rapat
                 </button>
@@ -106,12 +113,54 @@
     </ion-content>
 
     <component :is="peran.tabbar" />
+
+    <!-- Popup detail pengumuman -->
+    <PanelBawah
+      :model-value="detail !== null" label="Detail Pengumuman" :judul="detail?.judul ?? ''"
+      sub="Diterbitkan oleh Admin Dikda Sulut" @update:model-value="detail = null"
+    >
+      <template v-if="detail">
+        <div class="pb-baris"><span>Diterbitkan</span><b>{{ fmtWaktu(detail.waktu) }}</b></div>
+        <div v-if="detail.diperbarui" class="pb-baris"><span>Terakhir diperbarui</span><b>{{ fmtWaktu(detail.diperbarui) }}</b></div>
+        <div class="pb-baris">
+          <span>Masa tampil</span>
+          <b v-if="!detail.tampilSampai">Tanpa batas</b>
+          <span v-else class="pb-status" :class="kedaluwarsa(detail) ? 'pb-status--abu' : 'pb-status--hijau'">
+            {{ kedaluwarsa(detail) ? 'Diarsipkan' : 'Berlaku' }} s.d. {{ fmtTanggal(detail.tampilSampai) }}
+          </span>
+        </div>
+        <div class="pb-baris"><span>Ditujukan untuk</span><b>{{ peran.untuk.charAt(0).toUpperCase() + peran.untuk.slice(1) }}</b></div>
+
+        <template v-if="detail.ringkasan && detail.ringkasan !== detail.isi">
+          <h3 class="pb-bagian">Ringkasan</h3>
+          <p class="dp-teks dp-teks--ringkas">{{ detail.ringkasan }}</p>
+        </template>
+
+        <h3 class="pb-bagian">Isi Pengumuman</h3>
+        <p class="dp-teks">{{ detail.isi || 'Tidak ada isi tambahan.' }}</p>
+
+        <template v-if="detail.lampiran || detail.tautanRapat">
+          <h3 class="pb-bagian">Lampiran &amp; Tautan</h3>
+          <div v-if="detail.lampiran" class="pb-kartu dp-berkas">
+            <ion-icon :icon="documentAttachOutline" />
+            <span>{{ detail.namaLampiran || 'Lampiran pengumuman' }}</span>
+          </div>
+          <button v-if="detail.lampiran" type="button" class="pb-tombol" @click="bukaUrl(detail.lampiran)">
+            <ion-icon :icon="downloadOutline" /> Unduh Lampiran
+          </button>
+          <button v-if="detail.tautanRapat" type="button" class="pb-tombol dp-rapat" @click="bukaUrl(detail.tautanRapat)">
+            <ion-icon :icon="videocamOutline" /> Buka Tautan Rapat
+          </button>
+        </template>
+      </template>
+    </PanelBawah>
   </ion-page>
 </template>
 
 
 <script setup lang="ts">
 import AppTopbar from '../../components/AppTopbar.vue';
+import PanelBawah from '../../components/PanelBawah.vue';
 
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -131,6 +180,7 @@ import {
   personOutline,
   hammerOutline,
   briefcaseOutline,
+  chevronForwardOutline,
 } from 'ionicons/icons';
 
 import GuruTabbar from './GuruTabbar.vue';
@@ -207,6 +257,15 @@ onMounted(muat);
 // Halaman disimpan Ionic: muat ulang setiap kali dibuka agar pengumuman baru langsung tampil.
 onIonViewWillEnter(() => { if (!memuat.value) muat(); });
 
+/* ---------- Popup detail ---------- */
+
+const detail = ref<PengumumanGuru | null>(null);
+function bukaDetail(p: PengumumanGuru) {
+  detail.value = p;
+}
+const fmtWaktu = (iso: string) =>
+  new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' }) + ' WITA';
+
 async function sorotDariAlamat() {
   const id = Number(route.query.id);
   const p = id ? semua.value.find((x) => x.id === id) : null;
@@ -216,6 +275,8 @@ async function sorotDariAlamat() {
   await nextTick();
   document.getElementById('pengumuman-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   setTimeout(() => { if (sorot.value === id) sorot.value = 0; }, 2500);
+  // Dibuka dari notifikasi: langsung tampilkan detailnya.
+  setTimeout(() => bukaDetail(p), 600);
 }
 
 async function pilihKategori() {
@@ -562,6 +623,29 @@ p {
   font-size: 12px;
   line-height: 18px;
   color: #50545d;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.news-card {
+  cursor: pointer;
+}
+
+.news-card:active {
+  transform: scale(0.99);
+}
+
+.news-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #00639a;
 }
 
 .highlight {
@@ -773,4 +857,13 @@ p {
 }
 
 .news-sampai { display: block; margin-top: 2px; font-size: 11px; font-weight: 600; color: #64748b; }
+</style>
+
+<style>
+/* Isi popup detail pengumuman (di-teleport ke body) */
+.pb .dp-teks { margin: 0; font-size: 14px; line-height: 22px; color: #1f2937; white-space: pre-line; }
+.pb .dp-teks--ringkas { padding: 10px 12px; border-left: 3px solid #00639a; border-radius: 6px; background: #f0f7fc; font-size: 13px; }
+.pb .dp-berkas { display: flex; align-items: center; gap: 8px; margin-bottom: 0; font-size: 13px; }
+.pb .dp-berkas ion-icon { font-size: 18px; color: #003178; }
+.pb .dp-rapat { background: #0f766e; }
 </style>

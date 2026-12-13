@@ -2,7 +2,7 @@
   <ion-page>
     <ion-content :fullscreen="true" class="eks-content">
       <div class="eks">
-        <AppTopbar peran="pimpinan" judul="Ringkasan Lomba" subjudul="Portal Pimpinan • Kota Manado">
+        <AppTopbar peran="pimpinan" judul="Beranda" subjudul="Portal Pimpinan • Kota Manado">
           <template #akhir><AvatarAkun peran="pimpinan" /></template>
         </AppTopbar>
 
@@ -28,6 +28,8 @@
             >{{ l.nama }}</button>
           </div>
 
+          <KotakCari v-model="cari" placeholder="Cari sekolah atau juri..." />
+
           <!-- Angka utama -->
           <section class="angka">
             <div v-for="a in angka" :key="a.label" class="angka__kotak">
@@ -44,7 +46,8 @@
               <span class="kartu__jumlah">{{ sekolah.length }} sekolah • {{ totalPeserta }} siswa</span>
             </div>
             <p v-if="!sekolah.length" class="kosong">Belum ada peserta{{ idLomba ? ' di lomba ini' : '' }}.</p>
-            <div v-for="(s, i) in sekolah" :key="s.id" class="baris">
+            <p v-else-if="!sekolahCari.length" class="kosong">Tidak ada sekolah yang cocok dengan “{{ cari }}”.</p>
+            <div v-for="(s, i) in sekolahCari" :key="s.id" class="baris">
               <span class="baris__no">{{ i + 1 }}</span>
               <div class="baris__isi">
                 <div class="baris__atas">
@@ -63,7 +66,8 @@
               <span class="kartu__jumlah">{{ juri.length }} orang</span>
             </div>
             <p v-if="!juri.length" class="kosong">Belum ada juri yang ditugaskan{{ idLomba ? ' di lomba ini' : '' }}.</p>
-            <div v-for="j in juri" :key="j.id" class="juri">
+            <p v-else-if="!juriCari.length" class="kosong">Tidak ada juri yang cocok dengan “{{ cari }}”.</p>
+            <div v-for="j in juriCari" :key="j.id" class="juri">
               <span class="juri__avatar">{{ inisialNama(j.nama) }}</span>
               <div class="juri__isi">
                 <b class="juri__nama">{{ j.nama }}</b>
@@ -92,6 +96,7 @@
 import AppTopbar from '../../components/AppTopbar.vue';
 import AvatarAkun from '../../components/AvatarAkun.vue';
 import PimpinanTabbar from './PimpinanTabbar.vue';
+import KotakCari from '../../components/KotakCari.vue';
 import { ref, computed } from 'vue';
 import { IonPage, IonContent, IonIcon, onIonViewWillEnter } from '@ionic/vue';
 import { syncOutline, trophyOutline, schoolOutline, peopleOutline, personOutline, hammerOutline, downloadOutline } from 'ionicons/icons';
@@ -169,6 +174,15 @@ const juri = computed(() => {
   }
   return [...peta.values()].sort((a, b) => a.nama.localeCompare(b.nama));
 });
+
+/* Pencarian: menyaring daftar sekolah & juri (angka ringkasan tetap utuh). */
+const cari = ref('');
+const cocok = (...teks: string[]) => {
+  const q = cari.value.trim().toLowerCase();
+  return !q || teks.some((x) => x.toLowerCase().includes(q));
+};
+const sekolahCari = computed(() => sekolah.value.filter((s) => cocok(s.nama, s.jenjang)));
+const juriCari = computed(() => juri.value.filter((j) => cocok(j.nama, j.instansi, j.keahlian, ...j.tugas.map((x) => x.teks))));
 
 const angka = computed(() => [
   { label: 'Lomba', nilai: idLomba.value === null ? data.value?.lomba.length ?? 0 : 1, icon: trophyOutline },

@@ -32,6 +32,8 @@
             </button>
           </div>
 
+          <KotakCari v-model="cari" placeholder="Cari nama siswa, sekolah, atau lomba..." />
+
           <!-- Laporan prestasi otomatis (grafik sekolah berprestasi, juara per sekolah, tren peserta) -->
           <button type="button" class="lap-link" @click="buka(PIMPINAN_ROUTES.laporan, 'Laporan prestasi')">
             <ion-icon :icon="statsChartOutline" />
@@ -95,7 +97,7 @@
             <a class="section-head__link" href="#" @click.prevent="lihatSemua">Semua ({{ siswa.length }})</a>
           </div>
 
-          <p v-if="!tampil.length" class="empty">{{ memuat ? 'Memuat bank talenta...' : 'Belum ada siswa berprestasi untuk filter ini.' }}</p>
+          <p v-if="!tampil.length" class="empty">{{ memuat ? 'Memuat bank talenta...' : cari.trim() ? `Tidak ada siswa yang cocok dengan “${cari.trim()}”.` : 'Belum ada siswa berprestasi untuk filter ini.' }}</p>
 
           <article v-for="(s, i) in tampil" :key="s.data.idSiswa" class="student">
             <div class="student__top">
@@ -258,6 +260,7 @@ import {
 
 import PimpinanTabbar from './PimpinanTabbar.vue';
 import PanelBawah from '../../components/PanelBawah.vue';
+import KotakCari from '../../components/KotakCari.vue';
 import { usePimpinanAksi, PIMPINAN_ROUTES } from '../../composables/usePimpinanAksi';
 import {
   ambilDasbor, ambilTalentaPimpinan, ambilDetailTalenta, buatCsv, unduhBerkas, inisialNama, fmtTanggal,
@@ -310,8 +313,14 @@ function pilihFilter(key: string) {
   active.value = key;
 }
 
+const cari = ref('');
+const cocokCari = (t: TalentaPimpinan) => {
+  const q = cari.value.trim().toLowerCase();
+  return !q || [t.nama, t.sekolah, t.lomba, t.bidang].some((x) => (x ?? '').toLowerCase().includes(q));
+};
+
 const tersaring = computed(() =>
-  talenta.value.filter((t) =>
+  talenta.value.filter(cocokCari).filter((t) =>
     active.value === 'wilayah' ? true
       : active.value === 'rekomendasi' ? t.status === 'direkomendasikan'
         : t.kategori === active.value.slice(2),

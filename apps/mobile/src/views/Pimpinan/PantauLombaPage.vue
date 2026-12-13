@@ -52,6 +52,8 @@
             </div>
           </section>
 
+          <KotakCari v-model="cari" placeholder="Cari nama lomba, bidang, atau kategori..." />
+
           <!-- Aksi cepat -->
           <section class="quick">
             <button class="quick__item" type="button" @click="pilihLombaUntukJuri">
@@ -77,7 +79,7 @@
           </div>
 
           <p v-if="!lombaTampil.length" class="kosong">
-            {{ memuat ? 'Memuat data lomba...' : 'Belum ada lomba untuk filter ini.' }}
+            {{ memuat ? 'Memuat data lomba...' : cari.trim() ? `Tidak ada lomba yang cocok dengan “${cari.trim()}”.` : 'Belum ada lomba untuk filter ini.' }}
           </p>
 
           <template v-for="l in lombaTampil" :key="l.id">
@@ -306,6 +308,7 @@ import {
 } from 'ionicons/icons';
 import PimpinanTabbar from './PimpinanTabbar.vue';
 import PanelBawah from '../../components/PanelBawah.vue';
+import KotakCari from '../../components/KotakCari.vue';
 import { usePimpinanAksi } from '../../composables/usePimpinanAksi';
 import { ambilDasbor, progresLomba, fmtTanggal, type Dasbor, type LombaPantau, type JuriPantau } from '../../services/pimpinanService';
 import { PesanError } from '../../lib/supabase';
@@ -376,6 +379,8 @@ async function pilihJenjang() {
 
 /* ---------- Kartu lomba ---------- */
 
+const cari = ref('');
+
 type Tahap = 'final' | 'penjurian' | 'awal';
 const tahapLomba = (l: LombaPantau): Tahap =>
   l.status === 'selesai' || (l.valid > 0 && l.dinilai >= l.valid) ? 'final' : l.valid > 0 && l.juri.length ? 'penjurian' : 'awal';
@@ -392,6 +397,7 @@ const lombaTampil = computed(() =>
   (dasbor.value?.lomba ?? [])
     .filter((l) => active.value === 'semua' || l.kategori === active.value)
     .filter((l) => !jenjangSingkat.value || !l.jenjang.length || l.jenjang.includes(jenjangSingkat.value))
+    .filter((l) => !cari.value.trim() || [l.nama, l.bidang, l.kategori].some((x) => (x ?? '').toLowerCase().includes(cari.value.trim().toLowerCase())))
     .map((l) => ({
       ...l,
       tahap: tahapLomba(l),

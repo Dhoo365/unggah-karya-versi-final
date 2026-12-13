@@ -194,7 +194,7 @@ function menuPimpinan(): MenuPeran {
       {
         judul: 'Menu utama',
         menu: [
-          { label: 'Ringkasan Lomba', ket: 'Peserta per sekolah & dewan juri', icon: gridOutline, to: PIMPINAN_ROUTES.eksekutif, tab: true },
+          { label: 'Beranda', ket: 'Peserta per sekolah & dewan juri', icon: homeOutline, to: PIMPINAN_ROUTES.eksekutif, tab: true },
           { label: 'Pantau Lomba', ket: 'Progres tiap lomba & juri', icon: barChartOutline, to: PIMPINAN_ROUTES.lomba, tab: true },
           { label: 'Prestasi', ket: 'Juara & capaian sekolah', icon: ribbonOutline, to: PIMPINAN_ROUTES.prestasi, tab: true },
         ],

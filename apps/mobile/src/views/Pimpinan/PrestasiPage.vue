@@ -18,22 +18,6 @@
             <p class="heading__sub">Pantau prestasi siswa &amp; rekomendasi delegasi provinsi hasil kurasi admin.</p>
           </header>
 
-          <div class="filters">
-            <button
-              v-for="f in filters"
-              :key="f.key"
-              class="filters__item"
-              :class="{ 'filters__item--active': active === f.key }"
-              type="button"
-              @click="pilihFilter(f.key)"
-            >
-              <ion-icon :icon="f.icon" /> {{ f.label }}
-              <ion-icon v-if="f.dropdown" class="filters__caret" :icon="chevronDownOutline" />
-            </button>
-          </div>
-
-          <KotakCari v-model="cari" placeholder="Cari nama siswa, sekolah, atau lomba..." />
-
           <!-- Laporan prestasi otomatis (grafik sekolah berprestasi, juara per sekolah, tren peserta) -->
           <button type="button" class="lap-link" @click="buka(PIMPINAN_ROUTES.laporan, 'Laporan prestasi')">
             <ion-icon :icon="statsChartOutline" />
@@ -90,6 +74,26 @@
               </div>
             </div>
           </section>
+
+          <!-- Cari & saring daftar siswa -->
+          <div class="section-head">
+            <h3 class="section-head__title">Cari Siswa Berprestasi</h3>
+          </div>
+          <KotakCari v-model="cari" placeholder="Cari nama siswa, sekolah, atau lomba..." />
+
+          <div class="filters">
+            <button
+              v-for="f in filters"
+              :key="f.key"
+              class="filters__item"
+              :class="{ 'filters__item--active': active === f.key }"
+              type="button"
+              @click="pilihFilter(f.key)"
+            >
+              <ion-icon :icon="f.icon" /> {{ f.label }}
+              <ion-icon v-if="f.dropdown" class="filters__caret" :icon="chevronDownOutline" />
+            </button>
+          </div>
 
           <!-- Top 3 -->
           <div class="section-head section-head--top">

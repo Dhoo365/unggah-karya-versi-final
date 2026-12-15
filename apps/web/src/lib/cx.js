@@ -1,7 +1,10 @@
+import { twMerge } from 'tailwind-merge';
+
 // Menggabungkan class Tailwind, mengabaikan nilai kosong/false.
-// Contoh: cx('px-4', isActive && 'bg-navy') -> 'px-4 bg-navy'
+// Class yang bertabrakan diselesaikan oleh tailwind-merge: yang ditulis belakangan menang.
+// Contoh: cx('bg-white p-5', isActive && 'bg-navy p-3') -> 'bg-navy p-3'
 export function cx(...classes) {
-  return classes.filter(Boolean).join(' ');
+  return twMerge(classes.filter(Boolean).join(' '));
 }
 
 // Mencari teks di beberapa field objek (untuk kotak pencarian).

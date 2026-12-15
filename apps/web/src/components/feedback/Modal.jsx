@@ -99,7 +99,7 @@ export default function Modal({ open, onClose, title, subtitle, icon: Icon, tone
             )}
             <div className="min-w-0 flex-1 pt-0.5">
               {title && <h2 id={id} className="text-lg leading-snug font-bold text-ink">{title}</h2>}
-              {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+              {subtitle && <p className="mt-0.5 text-sm whitespace-pre-line text-muted">{subtitle}</p>}
             </div>
             {dismissable && (
               <button type="button" onClick={onClose} aria-label="Tutup" className="ui-press -mt-1 -mr-2 grid size-9 shrink-0 place-items-center rounded-xl text-subtle hover:bg-surface hover:text-ink">

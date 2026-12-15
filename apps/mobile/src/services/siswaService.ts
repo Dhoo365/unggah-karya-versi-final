@@ -14,6 +14,8 @@ import {
   supabase, pastikan, PesanError, unggahBerkas, BUCKET_SISWA, panggilFungsi, pasangSesi, gantiSandiAkun, keDaftar, urlBerkas,
 } from '../lib/supabase';
 import { urlDokumenResmi } from '../lib/dokumenResmi';
+import { keKaryaPrestasi, type KaryaPrestasi } from '../lib/karyaPrestasi';
+export { keKaryaPrestasi, type KaryaPrestasi };
 import { keJenisKarya, keJenisPeserta, keAnggota, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
 import { jadwalDariBaris, KOLOM_JADWAL, type JadwalLomba } from '../lib/tahapanLomba';
 
@@ -516,8 +518,19 @@ export const kePengajuan = (x: any): PengajuanEdit => ({
   diputuskan: x.diputuskan_pada ?? null,
 });
 
+/**
+ * id Siswa milik akun yang login. Semua data "milik saya" difilter eksplisit dengan id ini,
+ * karena akun yang juga punya peran lain (mis. guru/admin uji) bisa membaca data siswa lain lewat RLS perannya.
+ */
+async function idSiswaSaya(): Promise<number> {
+  const { data, error } = await supabase.rpc('siswa_saya_id');
+  if (error || !data) throw new PesanError('Sesi berakhir. Silakan masuk kembali.');
+  return Number(data);
+}
+
 /** Karya yang sudah dikirim siswa beserta hasilnya (hasil hanya terlihat setelah diumumkan). */
 export async function ambilKaryaSaya(): Promise<KaryaSaya[]> {
+  const idSiswa = await idSiswaSaya();
   const data = pastikan(
     await supabase
       .from('Keikutsertaan')
@@ -530,6 +543,7 @@ export async function ambilKaryaSaya(): Promise<KaryaSaya[]> {
           Pengajuan_Edit_Karya(id, status, alasan, catatan_admin, data_lama, data_baru, dibuat_pada, diputuskan_pada)),
         Hasil_Lomba(nilai_akhir, peringkat, catatan_juri, status_pengumuman, Sertifikat_Pemenang(id))
       `)
+      .eq('id_siswa', idSiswa)
       .order('tanggal_pendaftaran', { ascending: false }),
     'Gagal memuat karya Anda.',
   );
@@ -643,6 +657,7 @@ export type JenisDokumenSiswa =
  */
 export async function ambilUrlDokumenSiswa(jenis: JenisDokumenSiswa, id: string = ''): Promise<string> {
   if (jenis === 'e-sertifikat' || jenis === 'sertifikat-partisipasi') {
+    await pastikanSertifikatSaya(id);
     const s = pastikan(
       await supabase.from('Sertifikat_Pemenang').select('lokasi_berkas').eq('id', Number(id)).maybeSingle(),
       'Gagal memuat sertifikat.',
@@ -654,7 +669,7 @@ export async function ambilUrlDokumenSiswa(jenis: JenisDokumenSiswa, id: string 
   }
   if (jenis === 'sertifikat-prestasi') {
     const s = pastikan(
-      await supabase.from('Sertifikat_Prestasi').select('lokasi_berkas').eq('id', Number(id)).maybeSingle(),
+      await supabase.from('Sertifikat_Prestasi').select('lokasi_berkas').eq('id', Number(id)).eq('id_siswa', await idSiswaSaya()).maybeSingle(),
       'Gagal memuat sertifikat.',
     );
     if (!s?.lokasi_berkas) throw new PesanError('Berkas sertifikat tidak ditemukan.');
@@ -674,6 +689,23 @@ export async function ambilUrlDokumenSiswa(jenis: JenisDokumenSiswa, id: string 
   throw new PesanError('Dokumen ini belum tersedia.');
 }
 
+/** Tolak bila e-sertifikat (Sertifikat_Pemenang) bukan milik siswa yang login. */
+export async function pastikanSertifikatSaya(idSertifikat: string | number) {
+  const idSiswa = await idSiswaSaya();
+  const { data, error } = await supabase
+    .from('Sertifikat_Pemenang')
+    .select('id, Hasil_Lomba!inner(status_pengumuman, Keikutsertaan!inner(id_siswa))')
+    .eq('id', Number(idSertifikat))
+    .eq('Hasil_Lomba.Keikutsertaan.id_siswa', idSiswa)
+    .eq('Hasil_Lomba.status_pengumuman', 'diumumkan')
+    .maybeSingle();
+  if (error) {
+    console.error(error);
+    throw new PesanError('Gagal memeriksa sertifikat.');
+  }
+  if (!data) throw new PesanError('Sertifikat ini bukan milik Anda.');
+}
+
 export type StatusSertifikatPrestasi = 'menunggu' | 'valid' | 'perbaikan' | 'ditolak';
 
 export interface SertifikatPrestasi {
@@ -686,19 +718,56 @@ export interface SertifikatPrestasi {
   diunggahPada: string | null;
   namaFile: string;
   catatan: string | null; // catatan pemeriksaan terakhir
+  /** Karya yang dijuarai (opsional, migrasi 35). null = tidak dilampirkan. */
+  karya: KaryaPrestasi | null;
+}
+
+/** Data karya dari form siswa. */
+export interface InputKaryaPrestasi {
+  jenis: 'berkas' | 'tautan';
+  berkas?: File | null;
+  tautan?: string;
+  keterangan?: string;
+}
+
+/** Kolom karya belum ada di database (migrasi 35 belum dijalankan)? */
+const kolomKaryaBelumAda = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === '42703' || e.code === 'PGRST204' || (/karya/i.test(e.message ?? '') && /does not exist|schema cache/i.test(e.message ?? '')));
+const PESAN_MIGRASI_KARYA = 'Fitur lampiran karya belum aktif. Jalankan migrasi 20261218000035_karya_prestasi.sql di Supabase.';
+
+const FORMAT_KARYA = /^(application\/pdf|image\/(jpeg|png|webp))$/;
+const MAKS_KARYA_MB = 20;
+
+/** Periksa & unggah lampiran karya. Mengembalikan kolom yang disimpan. */
+async function siapkanKarya(k: InputKaryaPrestasi) {
+  if (k.jenis === 'tautan') {
+    const t = (k.tautan ?? '').trim();
+    if (!/^https?:\/\/\S+\.\S+/i.test(t)) throw new PesanError('Tautan karya harus diawali http:// atau https://');
+    return { jenis_karya: 'tautan', lokasi_karya: null, tautan_karya: t, keterangan_karya: (k.keterangan ?? '').trim() || null };
+  }
+  const f = k.berkas;
+  if (!f) throw new PesanError('Pilih berkas karya (PDF atau foto), atau kosongkan lampiran karya.');
+  if (!FORMAT_KARYA.test(f.type)) throw new PesanError('Berkas karya harus PDF, JPG, PNG, atau WEBP.');
+  if (f.size > MAKS_KARYA_MB * 1024 * 1024) throw new PesanError(`Ukuran berkas karya maksimal ${MAKS_KARYA_MB} MB.`);
+  const lokasi = await unggahBerkas('karya-prestasi', f);
+  return { jenis_karya: 'berkas', lokasi_karya: lokasi, tautan_karya: null, keterangan_karya: (k.keterangan ?? '').trim() || null };
 }
 
 const namaBerkasDariPath = (path: string | null) => (path ? path.split('/').pop()!.replace(/^\d+-/, '') : '');
 
 /** Riwayat pengajuan sertifikat prestasi milik siswa, terbaru dulu. */
 export async function ambilSertifikatPrestasi(): Promise<SertifikatPrestasi[]> {
-  const data = pastikan(
-    await supabase
-      .from('Sertifikat_Prestasi')
-      .select('id, judul, tingkat_prestasi, penyelenggara, tanggal_prestasi, status_validasi, diunggah_pada, lokasi_berkas, Pemeriksaan_Sertifikat(catatan, diperiksa_pada)')
-      .order('diunggah_pada', { ascending: false }),
-    'Gagal memuat riwayat sertifikat.',
-  );
+  const kolom = 'id, judul, tingkat_prestasi, penyelenggara, tanggal_prestasi, status_validasi, diunggah_pada, lokasi_berkas, Pemeriksaan_Sertifikat(catatan, diperiksa_pada)';
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const idSiswa = await idSiswaSaya();
+  let r: any = await supabase
+    .from('Sertifikat_Prestasi')
+    .select(kolom + ', jenis_karya, lokasi_karya, tautan_karya, keterangan_karya')
+    .eq('id_siswa', idSiswa)
+    .order('diunggah_pada', { ascending: false });
+  // Migrasi 35 belum dijalankan → muat tanpa kolom karya.
+  if (kolomKaryaBelumAda(r.error)) r = await supabase.from('Sertifikat_Prestasi').select(kolom).eq('id_siswa', idSiswa).order('diunggah_pada', { ascending: false });
+  const data = pastikan(r, 'Gagal memuat riwayat sertifikat.');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (data as any[]).map((s) => {
     const periksa = [...(s.Pemeriksaan_Sertifikat ?? [])].sort((a, b) =>
@@ -714,18 +783,25 @@ export async function ambilSertifikatPrestasi(): Promise<SertifikatPrestasi[]> {
       diunggahPada: s.diunggah_pada,
       namaFile: namaBerkasDariPath(s.lokasi_berkas),
       catatan: periksa[0]?.catatan ?? null,
+      karya: keKaryaPrestasi(s),
     };
   });
 }
 
-export async function kirimSertifikat(data: { namaPrestasi: string; tingkat: string; tahun: string; penyelenggara: string; berkas: File }) {
+export async function kirimSertifikat(data: {
+  namaPrestasi: string; tingkat: string; tahun: string; penyelenggara: string; berkas: File;
+  /** Karya yang dijuarai — opsional. */
+  karya?: InputKaryaPrestasi | null;
+}) {
   const { data: idSiswa } = await supabase.rpc('siswa_saya_id');
   if (!idSiswa) throw new PesanError('Sesi berakhir. Silakan masuk kembali.');
+  // Karya diperiksa & diunggah lebih dulu supaya galat format tidak meninggalkan sertifikat setengah jadi.
+  const karya = data.karya ? await siapkanKarya(data.karya) : {};
   const lokasi = await unggahBerkas('sertifikat-prestasi', data.berkas);
-  const r = pastikan(
-    await supabase
+  const hasil = await supabase
       .from('Sertifikat_Prestasi')
       .insert({
+        ...karya,
         id_siswa: idSiswa,
         judul: data.namaPrestasi,
         nama_lomba: data.namaPrestasi,
@@ -736,9 +812,9 @@ export async function kirimSertifikat(data: { namaPrestasi: string; tingkat: str
         status_validasi: 'menunggu',
       })
       .select('id')
-      .single(),
-    'Gagal mengirim sertifikat. Silakan coba lagi.',
-  );
+      .single();
+  if (data.karya && kolomKaryaBelumAda(hasil.error)) throw new PesanError(PESAN_MIGRASI_KARYA);
+  const r = pastikan(hasil, 'Gagal mengirim sertifikat. Silakan coba lagi.');
   if (!r) throw new PesanError('Gagal mengirim sertifikat. Silakan coba lagi.');
   return { ok: true, id: String(r.id) };
 }
@@ -750,6 +826,31 @@ export async function unggahUlangSkSertifikat(id: string, berkas: File) {
     'Gagal mengunggah ulang. Pastikan sertifikat sedang dalam status perbaikan.',
   );
   return { ok: true, id, namaFile: berkas.name };
+}
+
+/** Lampirkan, ganti, atau hapus (karya = null) karya juara pada sertifikat prestasi milik sendiri. */
+export async function lampirkanKaryaPrestasi(id: string, karya: InputKaryaPrestasi | null) {
+  const k = karya ? await siapkanKarya(karya) : null;
+  const { error } = await supabase.rpc('lampirkan_karya_prestasi', {
+    p_id: Number(id),
+    p_jenis: k?.jenis_karya ?? null,
+    p_lokasi: k?.lokasi_karya ?? null,
+    p_tautan: k?.tautan_karya ?? null,
+    p_keterangan: k?.keterangan_karya ?? null,
+  });
+  if (error) {
+    console.error(error);
+    if (error.code === 'PGRST202' || /lampirkan_karya_prestasi/i.test(error.message)) throw new PesanError(PESAN_MIGRASI_KARYA);
+    throw new PesanError(/ditolak/i.test(error.message) ? 'Sertifikat yang sudah ditolak tidak bisa diubah.' : 'Gagal menyimpan karya.');
+  }
+  return { ok: true };
+}
+
+/** URL untuk membuka lampiran karya (berkas privat → URL bertanda tangan 10 menit; tautan → apa adanya). */
+export async function urlKaryaPrestasi(k: KaryaPrestasi): Promise<string> {
+  if (k.jenis === 'tautan') return k.tautan ?? '';
+  if (!k.path) throw new PesanError('Berkas karya tidak ditemukan.');
+  return urlBerkas(k.path);
 }
 
 /* ---------- Akun ---------- */

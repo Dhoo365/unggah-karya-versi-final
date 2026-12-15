@@ -137,6 +137,22 @@ export async function gantiSandiAkun(sandiLama: string, sandiBaru: string) {
   return { ok: true };
 }
 
+/** Terjemahkan galat Supabase Storage menjadi pesan yang menjelaskan penyebabnya. */
+function pesanGagalUnggah(m: string, bucket: string): string {
+  const t = m.toLowerCase();
+  if (t.includes('bucket not found'))
+    return `Gagal mengunggah: bucket penyimpanan "${bucket}" belum dibuat di Supabase. Jalankan migrasi storage terlebih dahulu.`;
+  if (t.includes('row-level security') || t.includes('unauthorized') || t.includes('permission'))
+    return `Gagal mengunggah: akun ini tidak diizinkan menyimpan berkas ke "${bucket}" (periksa policy Storage di Supabase).`;
+  if (t.includes('maximum allowed size') || t.includes('too large'))
+    return 'Gagal mengunggah: ukuran berkas melebihi batas bucket penyimpanan.';
+  if (t.includes('mime type') || t.includes('not supported'))
+    return 'Gagal mengunggah: jenis berkas ini tidak diizinkan oleh bucket penyimpanan.';
+  if (t.includes('jwt') || t.includes('expired'))
+    return 'Sesi berakhir. Silakan masuk kembali, lalu ulangi unggahan.';
+  return `Gagal mengunggah berkas${m ? ` (${m})` : ''}.`;
+}
+
 /** Unggah berkas ke folder milik pengguna yang login. Mengembalikan path di bucket. */
 export async function unggahBerkas(folder: string, berkas: File, bucket = BUCKET_SISWA): Promise<string> {
   const { data: u } = await supabase.auth.getUser();
@@ -144,6 +160,9 @@ export async function unggahBerkas(folder: string, berkas: File, bucket = BUCKET
   const aman = berkas.name.replace(/[^a-zA-Z0-9._-]+/g, '_');
   const path = `${u.user.id}/${folder}/${Date.now()}-${aman}`;
   const { error } = await supabase.storage.from(bucket).upload(path, berkas, { contentType: berkas.type });
-  if (error) throw new PesanError('Gagal mengunggah berkas.');
+  if (error) {
+    console.error(`[unggahBerkas] bucket "${bucket}":`, error);
+    throw new PesanError(pesanGagalUnggah(error.message ?? '', bucket));
+  }
   return path;
 }

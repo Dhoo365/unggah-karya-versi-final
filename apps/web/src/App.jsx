@@ -1,146 +1,220 @@
-import { Route, Routes } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from './components/feedback/index.js';
-import { IoCheckmarkCircleOutline, IoSettingsOutline, IoStatsChartOutline } from 'react-icons/io5';
-
-import AdminLayout from './layouts/AdminLayout.jsx';
-import JuriLayout from './layouts/JuriLayout.jsx';
-import SiswaLayout from './layouts/SiswaLayout.jsx';
-import GuruLayout from './layouts/GuruLayout.jsx';
-import DemoLayout from './layouts/DemoLayout.jsx';
-
 import LandingPage from './pages/landing/LandingPage.jsx';
-import OnboardingPage from './pages/onboarding/OnboardingPage.jsx';
-import BerandaPage from './pages/admin/BerandaPage.jsx';
-import PesertaPage from './pages/admin/PesertaPage.jsx';
-import JuriPage from './pages/admin/JuriPage.jsx';
-import KriteriaPage from './pages/admin/KriteriaPage.jsx';
-import TalentaPage from './pages/admin/TalentaPage.jsx';
-import LombaTugasPage from './pages/juri/LombaTugasPage.jsx';
-import AntreanPage from './pages/juri/AntreanPage.jsx';
-import RiwayatPage from './pages/juri/RiwayatPage.jsx';
-import JuriProfilPage from './pages/juri/ProfilPage.jsx';
-// Portal Siswa
-import SiswaBerandaPage from './pages/siswa/BerandaPage.jsx';
-import SiswaUnggahPage from './pages/siswa/UnggahPage.jsx';
-import SiswaHasilPage from './pages/siswa/HasilPage.jsx';
-import SiswaSertifikatPage from './pages/siswa/SertifikatPage.jsx';
-import SiswaPanduanPage from './pages/siswa/PanduanPage.jsx';
-import SiswaProfilPage from './pages/siswa/ProfilPage.jsx';
-import SiswaUbahSandiPage from './pages/siswa/UbahSandiPage.jsx';
-import SiswaDaftarPage from './pages/siswa/akun/DaftarPage.jsx';
-import SiswaVerifikasiPage from './pages/siswa/akun/VerifikasiPage.jsx';
-import SiswaStatusPage from './pages/siswa/akun/StatusPage.jsx';
-import SiswaPerbaikanPage from './pages/siswa/akun/PerbaikanPage.jsx';
-import SiswaDitolakPage from './pages/siswa/akun/DitolakPage.jsx';
-// Portal Guru Pembimbing
-import GuruBerandaPage from './pages/guru/BerandaPage.jsx';
-import GuruDataSiswaPage from './pages/guru/DataSiswaPage.jsx';
-import GuruRiwayatSiswaPage from './pages/guru/RiwayatSiswaPage.jsx';
-import GuruKelolaStatusPage from './pages/guru/KelolaStatusPage.jsx';
-import GuruKaryaSiswaPage from './pages/guru/KaryaSiswaPage.jsx';
-import GuruUnggahKaryaPage from './pages/guru/UnggahKaryaPage.jsx';
-import GuruKatalogLombaPage from './pages/guru/KatalogLombaPage.jsx';
-import GuruPengumumanPage from './pages/guru/PengumumanPage.jsx';
-import GuruPanduanPage from './pages/guru/PanduanPage.jsx';
-import GuruProfilPage from './pages/guru/ProfilPage.jsx';
-import GuruKontakPage from './pages/guru/KontakPage.jsx';
-import GuruKataSandiPage from './pages/guru/KataSandiPage.jsx';
-import GuruDaftarPage from './pages/guru/akun/DaftarPage.jsx';
-import GuruStatusPage from './pages/guru/akun/StatusPage.jsx';
-import GuruPerbaikanPage from './pages/guru/akun/PerbaikanPage.jsx';
-import GuruDitolakPage from './pages/guru/akun/DitolakPage.jsx';
-import ComingSoonPage from './pages/ComingSoonPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
-import HomePage from './pages/HomePage.jsx';
-import AboutPage from './pages/AboutPage.jsx';
+import { MOBILE_KE_WEB } from './portal/rute.js';
 
 /*
-  Daftar alamat halaman website:
+  Peta halaman website SIKARYA.
+  Semua halaman portal tersambung ke backend Supabase yang sama dengan aplikasi mobile
+  (service di apps/mobile/src/services). Halaman portal dimuat terpisah (lazy) supaya
+  landing page tetap ringan.
 
-  /                    -> landing page (halaman depan publik)
-  /onboarding          -> halaman pengenalan (2 langkah)
-  /admin               -> portal Admin (Lomba, Peserta, Juri, Kriteria, Talenta)
-  /juri                -> portal Juri (Lomba Tugas, Antrean, Riwayat, Profil)
-  /siswa               -> portal Siswa (Beranda, Unggah, Hasil, Sertifikat, Panduan, Profil, Sandi)
-  /guru                -> portal Guru Pembimbing (Beranda, Data Siswa, Karya, Unggah, Lomba, ...)
-  /daftar/siswa/...    -> alur akun siswa: daftar → verifikasi OTP → status / perbaikan / ditolak
-  /daftar/guru/...     -> alur akun guru: daftar → status / perbaikan / ditolak
-  /demo, /about        -> contoh koneksi ke backend Express
+  /                    -> landing page
+  /masuk, /daftar      -> pilih peran untuk masuk / daftar
+  /masuk/<peran>       -> login admin | guru | juri | siswa | pimpinan
+  /daftar/siswa/...    -> pendaftaran & status akun siswa
+  /daftar/guru/...     -> pendaftaran & status akun guru
+  /admin/...           -> portal Admin Dinas
+  /siswa/...           -> portal Siswa
+  /guru/...            -> portal Guru Pembimbing
+  /juri/...            -> portal Dewan Juri
+  /pimpinan/...        -> portal Pimpinan
+  Alamat versi mobile (mis. /berandasiswa, /antreanjuri) otomatis dialihkan ke alamat web.
 */
+
+const L = (f) => lazy(f);
+const Portal = L(() => import('./portal/Portal.jsx'));
+const PilihPeran = L(() => import('./portal/masuk/PilihPeranPage.jsx'));
+const Login = L(() => import('./portal/masuk/LoginPage.jsx'));
+const Notifikasi = L(() => import('./portal/bersama/NotifikasiPage.jsx'));
+const Pengumuman = L(() => import('./portal/bersama/PengumumanPage.jsx'));
+const Laporan = L(() => import('./portal/bersama/LaporanPage.jsx'));
+
+// Admin
+const AdminBeranda = L(() => import('./portal/admin/BerandaPage.jsx'));
+const AdminFormLomba = L(() => import('./portal/admin/FormLombaPage.jsx'));
+const AdminPenilaian = L(() => import('./portal/admin/PenilaianPage.jsx'));
+const AdminJuri = L(() => import('./portal/admin/JuriPage.jsx'));
+const AdminJuriBaru = L(() => import('./portal/admin/JuriBaruPage.jsx'));
+const AdminVerifikasi = L(() => import('./portal/admin/VerifikasiPage.jsx'));
+const AdminKriteria = L(() => import('./portal/admin/KriteriaPage.jsx'));
+const AdminTalenta = L(() => import('./portal/admin/TalentaPage.jsx'));
+const AdminSekolah = L(() => import('./portal/admin/SekolahPage.jsx'));
+const AdminPengumuman = L(() => import('./portal/admin/PengumumanPage.jsx'));
+const AdminPengumumanForm = L(() => import('./portal/admin/PengumumanFormPage.jsx'));
+const AdminSertifikat = L(() => import('./portal/admin/SertifikatPage.jsx'));
+const AdminProfil = L(() => import('./portal/admin/ProfilPage.jsx'));
+
+// Siswa
+const SiswaDaftar = L(() => import('./portal/siswa/akun/DaftarPage.jsx'));
+const SiswaVerifikasi = L(() => import('./portal/siswa/akun/VerifikasiPage.jsx'));
+const SiswaStatus = L(() => import('./portal/siswa/akun/StatusPage.jsx'));
+const SiswaPerbaikan = L(() => import('./portal/siswa/akun/PerbaikanPage.jsx'));
+const SiswaDitolak = L(() => import('./portal/siswa/akun/DitolakPage.jsx'));
+const SiswaBeranda = L(() => import('./portal/siswa/BerandaPage.jsx'));
+const SiswaLomba = L(() => import('./portal/siswa/LombaPage.jsx'));
+const SiswaUnggah = L(() => import('./portal/siswa/UnggahKaryaPage.jsx'));
+const SiswaKarya = L(() => import('./portal/siswa/KaryaSayaPage.jsx'));
+const SiswaPrestasi = L(() => import('./portal/siswa/PrestasiPage.jsx'));
+const SiswaProfil = L(() => import('./portal/siswa/ProfilPage.jsx'));
+const SiswaUbahSandi = L(() => import('./portal/siswa/UbahSandiPage.jsx'));
+
+// Guru
+const GuruDaftar = L(() => import('./portal/guru/akun/DaftarPage.jsx'));
+const GuruStatus = L(() => import('./portal/guru/akun/StatusPage.jsx'));
+const GuruPerbaikan = L(() => import('./portal/guru/akun/PerbaikanPage.jsx'));
+const GuruDitolak = L(() => import('./portal/guru/akun/DitolakPage.jsx'));
+const GuruBeranda = L(() => import('./portal/guru/BerandaPage.jsx'));
+const GuruDataSiswa = L(() => import('./portal/guru/DataSiswaPage.jsx'));
+const GuruVerifikasiSiswa = L(() => import('./portal/guru/VerifikasiSiswaPage.jsx'));
+const GuruRiwayatSiswa = L(() => import('./portal/guru/RiwayatSiswaPage.jsx'));
+const GuruKelolaStatus = L(() => import('./portal/guru/KelolaStatusPage.jsx'));
+const GuruKarya = L(() => import('./portal/guru/KaryaSiswaPage.jsx'));
+const GuruUnggah = L(() => import('./portal/guru/UnggahKaryaPage.jsx'));
+const GuruKatalog = L(() => import('./portal/guru/KatalogLombaPage.jsx'));
+const GuruProfil = L(() => import('./portal/guru/ProfilPage.jsx'));
+const GuruKataSandi = L(() => import('./portal/guru/KataSandiPage.jsx'));
+const GuruKontak = L(() => import('./portal/guru/KontakPage.jsx'));
+const GuruPanduan = L(() => import('./portal/guru/PanduanPage.jsx'));
+
+// Juri
+const JuriLombaTugas = L(() => import('./portal/juri/LombaTugasPage.jsx'));
+const JuriAntrean = L(() => import('./portal/juri/AntreanPage.jsx'));
+const JuriRiwayat = L(() => import('./portal/juri/RiwayatPage.jsx'));
+const JuriProfil = L(() => import('./portal/juri/ProfilPage.jsx'));
+
+// Pimpinan
+const PimpinanBeranda = L(() => import('./portal/pimpinan/BerandaPage.jsx'));
+const PimpinanLomba = L(() => import('./portal/pimpinan/PantauLombaPage.jsx'));
+const PimpinanPrestasi = L(() => import('./portal/pimpinan/PrestasiPage.jsx'));
+const PimpinanProfil = L(() => import('./portal/pimpinan/ProfilPage.jsx'));
+
+function Memuat() {
+  return (
+    <div className="grid min-h-[50vh] place-items-center">
+      <i className="size-8 animate-spin rounded-full border-[3px] border-navy border-r-transparent" aria-label="Memuat" />
+    </div>
+  );
+}
+
+/** Alihkan alamat versi mobile → web, membawa ?query dan #hash (penting untuk tautan email). */
+function Alihkan({ ke }) {
+  const { search, hash } = useLocation();
+  const [path, q = ''] = ke.split('?');
+  const gabung = [q, search.replace(/^\?/, '')].filter(Boolean).join('&');
+  return <Navigate to={`${path}${gabung ? '?' + gabung : ''}${hash}`} replace />;
+}
+
 export default function App() {
   return (
-    // FeedbackProvider: toast, dialog konfirmasi, dan pratinjau dokumen untuk semua halaman
     <FeedbackProvider>
-    <Routes>
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/onboarding" element={<OnboardingPage />} />
+      <Suspense fallback={<Memuat />}>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/masuk" element={<PilihPeran mode="masuk" />} />
+          <Route path="/daftar" element={<PilihPeran mode="daftar" />} />
+          <Route path="/masuk/admin" element={<Login peran="admin" />} />
+          <Route path="/masuk/guru" element={<Login peran="guru" />} />
+          <Route path="/masuk/juri" element={<Login peran="juri" />} />
+          <Route path="/masuk/juri/sandi" element={<Login peran="juri" />} />
+          <Route path="/masuk/siswa" element={<Login peran="siswa" />} />
+          <Route path="/masuk/pimpinan" element={<Login peran="pimpinan" />} />
 
-      {/* Portal Admin */}
-      <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<BerandaPage />} />
-        <Route path="peserta" element={<PesertaPage />} />
-        <Route path="juri" element={<JuriPage />} />
-        <Route path="kriteria" element={<KriteriaPage />} />
-        <Route path="talenta" element={<TalentaPage />} />
-        <Route path="sertifikat" element={<ComingSoonPage icon={IoCheckmarkCircleOutline} title="Sertifikat & Validasi" />} />
-        <Route path="laporan" element={<ComingSoonPage icon={IoStatsChartOutline} title="Laporan Rekapitulasi" />} />
-        <Route path="pengaturan" element={<ComingSoonPage icon={IoSettingsOutline} title="Pengaturan Akun Dinas" />} />
-      </Route>
+          {/* Pendaftaran & status akun (tanpa sidebar) */}
+          <Route path="/daftar/siswa" element={<SiswaDaftar />} />
+          <Route path="/daftar/siswa/verifikasi" element={<SiswaVerifikasi />} />
+          <Route path="/daftar/siswa/status" element={<SiswaStatus />} />
+          <Route path="/daftar/siswa/perbaikan" element={<SiswaPerbaikan />} />
+          <Route path="/daftar/siswa/ditolak" element={<SiswaDitolak />} />
+          <Route path="/daftar/guru" element={<GuruDaftar />} />
+          <Route path="/daftar/guru/status" element={<GuruStatus />} />
+          <Route path="/daftar/guru/perbaikan" element={<GuruPerbaikan />} />
+          <Route path="/daftar/guru/ditolak" element={<GuruDitolak />} />
 
-      {/* Portal Juri */}
-      <Route path="/juri" element={<JuriLayout />}>
-        <Route index element={<LombaTugasPage />} />
-        <Route path="antrean" element={<AntreanPage />} />
-        <Route path="riwayat" element={<RiwayatPage />} />
-        <Route path="profil" element={<JuriProfilPage />} />
-      </Route>
+          {/* Portal Admin */}
+          <Route path="/admin" element={<Portal peran="admin" />}>
+            <Route index element={<AdminBeranda />} />
+            <Route path="lomba/:id" element={<AdminFormLomba />} />
+            <Route path="penilaian/:id" element={<AdminPenilaian />} />
+            <Route path="juri" element={<AdminJuri />} />
+            <Route path="juri/baru" element={<AdminJuriBaru />} />
+            <Route path="verifikasi" element={<AdminVerifikasi />} />
+            <Route path="kriteria" element={<AdminKriteria />} />
+            <Route path="talenta" element={<AdminTalenta />} />
+            <Route path="sekolah" element={<AdminSekolah />} />
+            <Route path="pengumuman" element={<AdminPengumuman />} />
+            <Route path="pengumuman/baru" element={<AdminPengumumanForm />} />
+            <Route path="pengumuman/:id" element={<AdminPengumumanForm />} />
+            <Route path="sertifikat" element={<AdminSertifikat />} />
+            <Route path="laporan" element={<Laporan />} />
+            <Route path="profil" element={<AdminProfil />} />
+            <Route path="notifikasi" element={<Notifikasi />} />
+          </Route>
 
-      {/* Portal Siswa */}
-      <Route path="/siswa" element={<SiswaLayout />}>
-        <Route index element={<SiswaBerandaPage />} />
-        <Route path="unggah" element={<SiswaUnggahPage />} />
-        <Route path="hasil" element={<SiswaHasilPage />} />
-        <Route path="sertifikat" element={<SiswaSertifikatPage />} />
-        <Route path="panduan" element={<SiswaPanduanPage />} />
-        <Route path="profil" element={<SiswaProfilPage />} />
-        <Route path="ubah-sandi" element={<SiswaUbahSandiPage />} />
-      </Route>
+          {/* Portal Siswa */}
+          <Route path="/siswa" element={<Portal peran="siswa" />}>
+            <Route index element={<SiswaBeranda />} />
+            <Route path="lomba" element={<SiswaLomba />} />
+            <Route path="unggah" element={<SiswaUnggah />} />
+            <Route path="karya" element={<SiswaKarya />} />
+            <Route path="prestasi" element={<SiswaPrestasi />} />
+            <Route path="profil" element={<SiswaProfil />} />
+            <Route path="ubah-sandi" element={<SiswaUbahSandi />} />
+            <Route path="pengumuman" element={<Pengumuman />} />
+            <Route path="notifikasi" element={<Notifikasi />} />
+          </Route>
 
-      {/* Portal Guru Pembimbing */}
-      <Route path="/guru" element={<GuruLayout />}>
-        <Route index element={<GuruBerandaPage />} />
-        <Route path="siswa" element={<GuruDataSiswaPage />} />
-        <Route path="siswa/:nisn" element={<GuruRiwayatSiswaPage />} />
-        <Route path="siswa/:nisn/status" element={<GuruKelolaStatusPage />} />
-        <Route path="karya" element={<GuruKaryaSiswaPage />} />
-        <Route path="unggah" element={<GuruUnggahKaryaPage />} />
-        <Route path="lomba" element={<GuruKatalogLombaPage />} />
-        <Route path="pengumuman" element={<GuruPengumumanPage />} />
-        <Route path="panduan" element={<GuruPanduanPage />} />
-        <Route path="profil" element={<GuruProfilPage />} />
-        <Route path="kontak" element={<GuruKontakPage />} />
-        <Route path="kata-sandi" element={<GuruKataSandiPage />} />
-      </Route>
+          {/* Portal Guru */}
+          <Route path="/guru" element={<Portal peran="guru" />}>
+            <Route index element={<GuruBeranda />} />
+            <Route path="siswa" element={<GuruDataSiswa />} />
+            <Route path="siswa/riwayat" element={<GuruRiwayatSiswa />} />
+            <Route path="siswa/status" element={<GuruKelolaStatus />} />
+            <Route path="verifikasi-siswa" element={<GuruVerifikasiSiswa />} />
+            <Route path="karya" element={<GuruKarya />} />
+            <Route path="unggah" element={<GuruUnggah />} />
+            <Route path="lomba" element={<GuruKatalog />} />
+            <Route path="pengumuman" element={<Pengumuman />} />
+            <Route path="profil" element={<GuruProfil />} />
+            <Route path="kata-sandi" element={<GuruKataSandi />} />
+            <Route path="kontak" element={<GuruKontak />} />
+            <Route path="panduan" element={<GuruPanduan />} />
+            <Route path="notifikasi" element={<Notifikasi />} />
+          </Route>
 
-      {/* Alur akun (tanpa sidebar) */}
-      <Route path="/daftar/siswa" element={<SiswaDaftarPage />} />
-      <Route path="/daftar/siswa/verifikasi" element={<SiswaVerifikasiPage />} />
-      <Route path="/daftar/siswa/status" element={<SiswaStatusPage />} />
-      <Route path="/daftar/siswa/perbaikan" element={<SiswaPerbaikanPage />} />
-      <Route path="/daftar/siswa/ditolak" element={<SiswaDitolakPage />} />
-      <Route path="/daftar/guru" element={<GuruDaftarPage />} />
-      <Route path="/daftar/guru/status" element={<GuruStatusPage />} />
-      <Route path="/daftar/guru/perbaikan" element={<GuruPerbaikanPage />} />
-      <Route path="/daftar/guru/ditolak" element={<GuruDitolakPage />} />
+          {/* Portal Juri */}
+          <Route path="/juri" element={<Portal peran="juri" />}>
+            <Route index element={<JuriLombaTugas />} />
+            <Route path="antrean" element={<JuriAntrean />} />
+            <Route path="riwayat" element={<JuriRiwayat />} />
+            <Route path="profil" element={<JuriProfil />} />
+            <Route path="pengumuman" element={<Pengumuman />} />
+            <Route path="notifikasi" element={<Notifikasi />} />
+          </Route>
 
-      {/* Contoh koneksi ke backend */}
-      <Route element={<DemoLayout />}>
-        <Route path="/demo" element={<HomePage />} />
-        <Route path="/about" element={<AboutPage />} />
-      </Route>
+          {/* Portal Pimpinan */}
+          <Route path="/pimpinan" element={<Portal peran="pimpinan" />}>
+            <Route index element={<PimpinanBeranda />} />
+            <Route path="lomba" element={<PimpinanLomba />} />
+            <Route path="prestasi" element={<PimpinanPrestasi />} />
+            <Route path="laporan" element={<Laporan />} />
+            <Route path="profil" element={<PimpinanProfil />} />
+            <Route path="pengumuman" element={<Pengumuman />} />
+            <Route path="notifikasi" element={<Notifikasi />} />
+          </Route>
 
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+          {/* Alamat lama web & alamat versi mobile */}
+          <Route path="/onboarding" element={<Navigate to="/masuk" replace />} />
+          {Object.entries(MOBILE_KE_WEB)
+            .filter(([dari]) => !['/juri', '/masuk', '/admin/laporan'].includes(dari))
+            .map(([dari, ke]) => (
+              <Route key={dari} path={dari} element={<Alihkan ke={ke} />} />
+            ))}
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
     </FeedbackProvider>
   );
 }

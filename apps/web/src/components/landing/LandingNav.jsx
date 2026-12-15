@@ -56,11 +56,11 @@ export default function LandingNav() {
           </ul>
 
           <div className="flex items-center gap-1.5">
-            <Link to="/onboarding" className="hidden h-11 items-center rounded-xl px-4 text-sm font-bold text-navy hover:bg-surface sm:inline-flex">
+            <Link to="/masuk" className="hidden h-11 items-center rounded-xl px-4 text-sm font-bold text-navy hover:bg-surface sm:inline-flex">
               Masuk
             </Link>
             <Link
-              to="/onboarding"
+              to="/daftar"
               className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white transition-colors hover:bg-primary sm:px-5"
             >
               Daftar <IoArrowForwardOutline className="hidden size-4 sm:block" />
@@ -92,7 +92,7 @@ export default function LandingNav() {
                 </li>
               ))}
             </ul>
-            <Link to="/onboarding" className="mt-2 grid h-11 place-items-center rounded-xl border-[1.5px] border-line font-bold text-navy sm:hidden">
+            <Link to="/masuk" className="mt-2 grid h-11 place-items-center rounded-xl border-[1.5px] border-line font-bold text-navy sm:hidden">
               Masuk
             </Link>
           </div>

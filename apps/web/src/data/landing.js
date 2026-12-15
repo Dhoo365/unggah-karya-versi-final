@@ -19,12 +19,12 @@ export const jadwalLomba = [
   { tgl: '15', bln: 'MAR', cabang: 'LKS', nama: 'Teknologi Rekayasa & IoT', jenjang: 'SMK', persen: 0, kuota: 'Belum dibuka', info: 'Buka 15 Mar', status: 'segera' },
 ];
 
-// key = nama file ilustrasi di src/assets/landing (v-<key>.svg)
+// key = nama file ilustrasi di src/assets/landing (v-<key>.svg) — mengikuti alur aplikasi saat ini
 export const alurKarya = [
-  { key: 'unggah', judul: 'Unggah bersama pembimbing', isi: 'Video, naskah, atau portofolio dikirim dari akun siswa dan disetujui guru.' },
-  { key: 'validasi', judul: 'Dicek otomatis', isi: 'Format, ukuran, dan NISN Dapodik diperiksa sebelum masuk meja juri.' },
-  { key: 'nilai', judul: 'Dinilai dewan juri', isi: 'Rubrik dan bobot nilai terbuka, bisa dibaca siapa saja.' },
-  { key: 'juara', judul: 'Sertifikat & talenta', isi: 'Juara menerima sertifikat TTE dan masuk Pangkalan Talenta Sulut.' },
+  { key: 'unggah', judul: 'Daftar & unggah karya', isi: 'Siswa membuat akun dengan NISN lalu diverifikasi guru pembimbing. Karya berupa berkas atau tautan diunggah per bidang selama periode unggah; lomba tim diunggah oleh guru.' },
+  { key: 'validasi', judul: 'Verifikasi berkas', isi: 'Admin dinas memeriksa kelengkapan karya. Karya yang bermasalah dikembalikan dengan catatan agar bisa diperbaiki sebelum batas waktu.' },
+  { key: 'nilai', judul: 'Dinilai dewan juri', isi: 'Juri menilai setiap karya dengan rubrik kriteria berbobot dari admin, lalu mengunci nilai final. Progresnya dipantau langsung oleh pimpinan.' },
+  { key: 'juara', judul: 'Pengumuman, e-sertifikat & talenta', isi: 'Hasil diumumkan sesuai jadwal, e-sertifikat juara dan partisipasi terbit otomatis, dan para juara dikurasi ke Bank Talenta Sulut.' },
 ];
 
 // Urutan tampil di podium: juara 2, 1, 3 (key = bust-<key>.svg)
@@ -64,8 +64,6 @@ export const faq = [
 ];
 
 export const navLinks = [
-  { href: '#jadwal', label: 'Jadwal Lomba' },
-  { href: '#alur', label: 'Alur' },
-  { href: '#juara', label: 'Juara' },
-  { href: '#faq', label: 'FAQ' },
+  { href: '#alur', label: 'Alur Lomba' },
+  { href: '#peran', label: 'Peran' },
 ];

@@ -1,14 +1,13 @@
 import { peran } from '../../data/landing.js';
 import { cx } from '../../lib/cx.js';
-import { Eyebrow, InkCheck, InkUnderline } from './Ink.jsx';
+import { InkCheck, InkUnderline } from './Ink.jsx';
 import Reveal from './Reveal.jsx';
 
 export default function PeranSection() {
   return (
-    <Reveal as="section" className="mx-auto max-w-[1240px] px-4 pt-20 sm:px-8 lg:pt-24">
+    <Reveal as="section" id="peran" className="mx-auto scroll-mt-24 max-w-[1240px] px-4 pt-20 sm:px-8 lg:pt-24">
       <div className="reveal mb-10">
-        <Eyebrow>Untuk Siapa</Eyebrow>
-        <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-[44px] sm:leading-[1.1]">Satu akun, sesuai peranmu</h2>
+        <h2 className="text-3xl font-extrabold tracking-tight sm:text-[44px] sm:leading-[1.1]">Satu akun, sesuai peranmu</h2>
       </div>
 
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">

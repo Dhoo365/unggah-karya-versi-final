@@ -7,18 +7,13 @@ import Reveal from './Reveal.jsx';
 
 // Tujuan tiap item di kolom footer
 const tautan = {
-  FLS2N: '#jadwal',
-  O2SN: '#jadwal',
-  'KIR & OSN': '#jadwal',
-  'LKS Vokasi': '#jadwal',
-  'Jadwal Lomba': '#jadwal',
-  Alur: '#alur',
-  'Papan Juara': '#juara',
+  'Alur Lomba': '#alur',
+  'Peran Pengguna': '#peran',
   'helpdesk@sikarya.id': 'mailto:helpdesk@sikarya.id',
 };
 const kolom = [
   { judul: 'LOMBA', isi: ['FLS2N', 'O2SN', 'KIR & OSN', 'LKS Vokasi'] },
-  { judul: 'PLATFORM', isi: ['Jadwal Lomba', 'Alur', 'Papan Juara', 'Masuk Portal'] },
+  { judul: 'PLATFORM', isi: ['Alur Lomba', 'Peran Pengguna', 'Masuk Portal'] },
   { judul: 'KONTAK', isi: ['Manado, Sulawesi Utara', 'helpdesk@sikarya.id'] },
 ];
 
@@ -34,7 +29,7 @@ export default function LandingFooter() {
           <p className="mx-auto mt-4 mb-7 max-w-[560px] leading-relaxed text-muted sm:text-[17px]">
             Daftarkan dirimu sekarang. Guru pembimbing bisa menyusul mendampingi dari akunnya sendiri.
           </p>
-          <Link to="/onboarding" className="inline-flex h-12 items-center gap-2 rounded-xl bg-gold px-6 text-[15px] font-bold text-gold-ink hover:brightness-95">
+          <Link to="/daftar" className="inline-flex h-12 items-center gap-2 rounded-xl bg-gold px-6 text-[15px] font-bold text-gold-ink hover:brightness-95">
             Daftar Sekarang <IoArrowForwardOutline className="size-[18px]" />
           </Link>
         </div>
@@ -60,7 +55,7 @@ export default function LandingFooter() {
                   {k.isi.map((x) => (
                     <li key={x}>
                       {x === 'Masuk Portal' ? (
-                        <Link to="/onboarding" className="hover:text-white">{x}</Link>
+                        <Link to="/masuk" className="hover:text-white">{x}</Link>
                       ) : tautan[x] ? (
                         <a href={tautan[x]} className="transition-colors hover:text-white">{x}</a>
                       ) : (

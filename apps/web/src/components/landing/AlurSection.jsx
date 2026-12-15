@@ -5,7 +5,6 @@ import vJuara from '../../assets/landing/v-juara.svg?raw';
 import { alurKarya } from '../../data/landing.js';
 import { cx } from '../../lib/cx.js';
 import Illustration from './Illustration.jsx';
-import { Eyebrow } from './Ink.jsx';
 import Reveal from './Reveal.jsx';
 
 const gambar = { unggah: vUnggah, validasi: vValidasi, nilai: vNilai, juara: vJuara };
@@ -15,11 +14,10 @@ export default function AlurSection() {
     <Reveal as="section" id="alur" className="mx-auto max-w-[1240px] scroll-mt-24 px-4 pt-20 sm:px-8 lg:pt-28">
       <div className="reveal mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>Alur</Eyebrow>
-          <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-[44px] sm:leading-[1.1]">Perjalanan sebuah karya</h2>
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-[44px] sm:leading-[1.1]">Perjalanan sebuah karya</h2>
         </div>
         <p className="max-w-[380px] text-[15px] leading-relaxed text-muted sm:text-base">
-          Dari laptop siswa sampai panggung juara. Setiap tahap bisa dipantau siswa, guru, dan dinas.
+          Dari pendaftaran akun sampai e-sertifikat. Setiap tahap bisa dipantau siswa, guru pembimbing, juri, dan pimpinan dinas.
         </p>
       </div>
 

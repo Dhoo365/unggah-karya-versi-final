@@ -62,7 +62,7 @@ export default function JadwalSection() {
               </div>
 
               <Link
-                to="/onboarding"
+                to="/masuk/siswa"
                 className={cx(
                   'col-span-2 grid h-10 place-items-center rounded-xl text-[13px] font-bold lg:col-span-1',
                   buka ? 'bg-navy text-white hover:bg-primary' : 'border-[1.5px] border-line text-navy hover:bg-surface'

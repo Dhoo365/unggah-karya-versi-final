@@ -10,6 +10,7 @@ import {
   supabase, PesanError, pastikan, panggilFungsi, pasangSesi, urlBerkas, namaBerkas, unggahBerkas,
 } from '../lib/supabase';
 import { urlDokumenResmi } from '../lib/dokumenResmi';
+import { keKaryaPrestasi, type KaryaPrestasi } from '../lib/karyaPrestasi';
 import { keJenisKarya, keJenisPeserta, keAnggota, type JenisKarya, type JenisPeserta } from '../lib/jenisKarya';
 import { jadwalDariBaris, KOLOM_JADWAL, type JadwalLomba } from '../lib/tahapanLomba';
 
@@ -999,6 +1000,8 @@ export interface KaryaMenunggu {
   sekolah: string;
   lomba: string;
   bidang: string;
+  idLomba: number | null;
+  idBidang: number | null;
   namaTim: string;
   /** Nama anggota tim selain ketua. */
   anggotaTim: string[];
@@ -1015,7 +1018,7 @@ export async function ambilKaryaMenunggu(): Promise<KaryaMenunggu[]> {
       .from('Karya_Lomba')
       .select(
         'id, judul, deskripsi, nama_tim, anggota_tim, nama_guru_pembimbing, jenis_pengunggah, tautan_video, lokasi_berkas, lokasi_poster, berkas_pendukung, diunggah_pada, diperbarui_pada, ' +
-          'Keikutsertaan!inner(Siswa!inner(nisn, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap), Sekolah(nama_sekolah)), Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))',
+          'Keikutsertaan!inner(Siswa!inner(nisn, Profil_Pengguna!Siswa_id_profil_fkey!inner(nama_lengkap), Sekolah(nama_sekolah)), Bidang_Lomba(id, nama_bidang, Lomba(id, nama_lomba)))',
       )
       .eq('status_validasi_berkass', 'menunggu')
       .order('diunggah_pada', { ascending: true }),
@@ -1039,6 +1042,8 @@ export async function ambilKaryaMenunggu(): Promise<KaryaMenunggu[]> {
       sekolah: kk?.Siswa?.Sekolah?.nama_sekolah ?? '-',
       lomba: kk?.Bidang_Lomba?.Lomba?.nama_lomba ?? '-',
       bidang: kk?.Bidang_Lomba?.nama_bidang ?? '-',
+      idLomba: (kk?.Bidang_Lomba?.Lomba?.id ?? null) as number | null,
+      idBidang: (kk?.Bidang_Lomba?.id ?? null) as number | null,
       namaTim: k.nama_tim ?? '',
       anggotaTim: Array.isArray(k.anggota_tim) ? k.anggota_tim : [],
       pembimbing: k.nama_guru_pembimbing ?? '',
@@ -1357,10 +1362,20 @@ const keSertifikat = (s: any): SertifikatAdmin => ({
   diunggah: s.diunggah_pada,
 });
 
+const KOLOM_KARYA_PRESTASI = 'jenis_karya, lokasi_karya, tautan_karya, keterangan_karya, ';
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const kolomKaryaHilang = (e: any) => !!e && (e.code === '42703' || /karya.*does not exist/i.test(e.message ?? ''));
+
 export async function ambilSertifikatAdmin() {
-  const [menunggu, valid, jml] = await Promise.all([
-    supabase.from('Sertifikat_Prestasi').select(KOLOM_SERTIFIKAT).eq('status_validasi', 'menunggu').order('diunggah_pada', { ascending: false }),
-    supabase.from('Sertifikat_Prestasi').select(KOLOM_SERTIFIKAT).eq('status_validasi', 'valid').order('diperbarui_pada', { ascending: false }).limit(50),
+  const kueri = (karya: boolean) =>
+    Promise.all([
+      supabase.from('Sertifikat_Prestasi').select((karya ? KOLOM_KARYA_PRESTASI : '') + KOLOM_SERTIFIKAT).eq('status_validasi', 'menunggu').order('diunggah_pada', { ascending: false }),
+      supabase.from('Sertifikat_Prestasi').select((karya ? KOLOM_KARYA_PRESTASI : '') + KOLOM_SERTIFIKAT).eq('status_validasi', 'valid').order('diperbarui_pada', { ascending: false }).limit(50),
+    ]);
+  let [menunggu, valid] = await kueri(true);
+  // Migrasi 35 belum dijalankan → muat tanpa kolom karya.
+  if (kolomKaryaHilang(menunggu.error) || kolomKaryaHilang(valid.error)) [menunggu, valid] = await kueri(false);
+  const [jml] = await Promise.all([
     Promise.all([
       supabase.from('Sertifikat_Prestasi').select('id', { count: 'exact', head: true }).eq('status_validasi', 'valid'),
       supabase.from('Sertifikat_Pemenang').select('id', { count: 'exact', head: true }),
@@ -1370,9 +1385,11 @@ export async function ambilSertifikatAdmin() {
     console.error(menunggu.error ?? valid.error);
     throw new PesanError('Gagal memuat sertifikat prestasi.');
   }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ke = (x: any) => ({ ...keSertifikat(x), karya: keKaryaPrestasi(x) });
   return {
-    menunggu: (menunggu.data ?? []).map(keSertifikat),
-    valid: (valid.data ?? []).map(keSertifikat),
+    menunggu: (menunggu.data ?? []).map(ke),
+    valid: (valid.data ?? []).map(ke),
     jumlahValid: jml[0].count ?? 0,
     jumlahSertifikatPemenang: jml[1].count ?? 0,
   };
@@ -1415,6 +1432,8 @@ export interface PengajuanEditAdmin {
   judulKarya: string;
   lomba: string;
   bidang: string;
+  idLomba: number | null;
+  idBidang: number | null;
   nama: string;
   nisn: string;
   sekolah: string;
@@ -1425,7 +1444,7 @@ export async function ambilPengajuanEdit(): Promise<PengajuanEditAdmin[]> {
     .from('Pengajuan_Edit_Karya')
     .select(
       'id, alasan, data_lama, data_baru, dibuat_pada, ' +
-        'Karya_Lomba(judul, Keikutsertaan(Bidang_Lomba(nama_bidang, Lomba(nama_lomba)))), ' +
+        'Karya_Lomba(judul, Keikutsertaan(Bidang_Lomba(id, nama_bidang, Lomba(id, nama_lomba)))), ' +
         'Siswa(nisn, Profil_Pengguna!Siswa_id_profil_fkey(nama_lengkap), Sekolah(nama_sekolah))',
     )
     .eq('status', 'menunggu')
@@ -1448,6 +1467,8 @@ export async function ambilPengajuanEdit(): Promise<PengajuanEditAdmin[]> {
       judulKarya: x.Karya_Lomba?.judul ?? '-',
       lomba: bl?.Lomba?.nama_lomba ?? '',
       bidang: bl?.nama_bidang ?? '',
+      idLomba: (bl?.Lomba?.id ?? null) as number | null,
+      idBidang: (bl?.id ?? null) as number | null,
       nama: x.Siswa?.Profil_Pengguna?.nama_lengkap ?? '-',
       nisn: x.Siswa?.nisn ?? '',
       sekolah: x.Siswa?.Sekolah?.nama_sekolah ?? '-',
@@ -1471,19 +1492,34 @@ export async function putuskanEditKarya(id: number, setuju: boolean, catatan = '
 }
 
 /** Semua sertifikat prestasi yang sudah divalidasi, untuk kurasi talenta per bidang. */
-export interface PrestasiValid extends SertifikatAdmin { idSiswa: number }
+export interface PrestasiValid extends SertifikatAdmin {
+  idSiswa: number;
+  /** Karya yang dijuarai, bila dilampirkan siswa (migrasi 35). */
+  karya: KaryaPrestasi | null;
+}
 export async function ambilPrestasiValid(): Promise<PrestasiValid[]> {
-  const { data, error } = await supabase
-    .from('Sertifikat_Prestasi')
-    .select('id_siswa, ' + KOLOM_SERTIFIKAT)
-    .eq('status_validasi', 'valid')
-    .order('tanggal_prestasi', { ascending: false, nullsFirst: false });
+  const kueri = (kolom: string) =>
+    supabase
+      .from('Sertifikat_Prestasi')
+      .select('id_siswa, ' + kolom + KOLOM_SERTIFIKAT)
+      .eq('status_validasi', 'valid')
+      .order('tanggal_prestasi', { ascending: false, nullsFirst: false });
+  let { data, error } = await kueri('jenis_karya, lokasi_karya, tautan_karya, keterangan_karya, ');
+  // Migrasi 35 belum dijalankan → tetap tampilkan prestasi tanpa lampiran karya.
+  if (error && (error.code === '42703' || /karya.*does not exist/i.test(error.message))) ({ data, error } = await kueri(''));
   if (error) {
     console.error(error);
     throw new PesanError('Gagal memuat prestasi tervalidasi.');
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return ((data ?? []) as any[]).map((x) => ({ ...keSertifikat(x), idSiswa: x.id_siswa }));
+  return ((data ?? []) as any[]).map((x) => ({ ...keSertifikat(x), idSiswa: x.id_siswa, karya: keKaryaPrestasi(x) }));
+}
+
+/** URL untuk membuka karya juara (berkas → URL bertanda tangan 10 menit; tautan apa adanya). */
+export async function urlKaryaPrestasiAdmin(k: KaryaPrestasi): Promise<string> {
+  if (k.jenis === 'tautan') return k.tautan ?? '';
+  if (!k.path) throw new PesanError('Berkas karya tidak ditemukan.');
+  return urlBerkas(k.path);
 }
 
 /* ---------- Talenta ---------- */

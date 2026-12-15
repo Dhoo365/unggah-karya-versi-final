@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   IoCheckmarkDoneOutline,
@@ -29,15 +29,21 @@ import { cx } from '../../lib/cx.js';
   - notifications: daftar notifikasi [{ id, icon, tone, judul, isi, waktu, to }]
   - profilePath: halaman profil (menu di pojok kanan atas)
 */
-export default function DashboardLayout({ brand, sections, profile, footnote, notifications = [], profilePath }) {
+export default function DashboardLayout({ brand, sections, profile, footnote, notifications = [], profilePath, onKeluar, notifLive, pages }) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const ui = useUi();
-  const [dibaca, setDibaca] = useState([]);
-  const belum = notifications.filter((n) => !dibaca.includes(n.id)).length;
+  const [dibacaLokal, setDibacaLokal] = useState([]);
+  // notifLive: notifikasi asli dari database (lihat portal/useNotifikasi.js)
+  const daftarNotif = notifLive ? notifLive.items : notifications;
+  const sudahDibaca = (n) => (notifLive ? n.dibaca : dibacaLokal.includes(n.id));
+  const belum = notifLive ? notifLive.belum : notifications.filter((n) => !dibacaLokal.includes(n.id)).length;
+  const tandaiSemua = () => (notifLive ? notifLive.tandaiSemua() : setDibacaLokal(notifications.map((n) => n.id)));
+  const klikNotif = (n) => (notifLive ? notifLive.klik(n) : (setDibacaLokal((d) => [...new Set([...d, n.id])]), n.to && navigate(n.to)));
 
   const keluar = async () => {
+    if (onKeluar) return onKeluar();
     const ok = await ui.confirm({
       title: 'Keluar dari portal?',
       message: 'Anda perlu masuk kembali untuk mengakses portal ini.',
@@ -54,9 +60,10 @@ export default function DashboardLayout({ brand, sections, profile, footnote, no
   useEffect(() => setOpen(false), [pathname]);
 
   // Cari item navigasi yang sedang aktif untuk judul di header
-  const items = sections.flatMap((s) => s.items);
-  const current =
-    items.find((i) => (i.end ? pathname === i.to : pathname.startsWith(i.to))) ?? items[0];
+  const items = sections.flatMap((s) => s.items).filter((i) => i.to);
+  // Judul header: item menu / halaman tambahan (pages) dengan alamat paling cocok
+  const calon = [...(pages ?? []), ...items].filter((i) => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(i.to + '/')));
+  const current = calon.sort((a, b) => b.to.length - a.to.length)[0] ?? items[0];
 
   const BrandIcon = brand.icon;
 
@@ -107,7 +114,17 @@ export default function DashboardLayout({ brand, sections, profile, footnote, no
               </p>
               <ul className="space-y-1">
                 {section.items.map((item) => (
-                  <li key={item.to}>
+                  <li key={item.to ?? item.label}>
+                    {item.onClick ? (
+                      <button
+                        type="button"
+                        onClick={item.onClick}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-ink"
+                      >
+                        <item.icon className="size-5 shrink-0" />
+                        <span className="flex-1">{item.label}</span>
+                      </button>
+                    ) : (
                     <NavLink
                       to={item.to}
                       end={item.end}
@@ -121,7 +138,9 @@ export default function DashboardLayout({ brand, sections, profile, footnote, no
                       <item.icon className="size-5 shrink-0" />
                       <span className="flex-1">{item.label}</span>
                       {item.dot && <i className="size-2 rounded-full bg-red-500" />}
+                      {item.badge > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[10px] leading-4 font-bold text-white">{item.badge}</span>}
                     </NavLink>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -194,21 +213,21 @@ export default function DashboardLayout({ brand, sections, profile, footnote, no
                 <div className="flex items-center justify-between border-b border-line-soft px-4 py-3">
                   <b className="text-sm font-bold text-ink">Notifikasi</b>
                   {belum > 0 && (
-                    <button type="button" onClick={() => setDibaca(notifications.map((n) => n.id))} className="inline-flex items-center gap-1 text-xs font-bold text-navy hover:underline">
+                    <button type="button" onClick={tandaiSemua} className="inline-flex items-center gap-1 text-xs font-bold text-navy hover:underline">
                       <IoCheckmarkDoneOutline className="size-4" /> Tandai semua dibaca
                     </button>
                   )}
                 </div>
-                {notifications.length ? (
+                {daftarNotif.length ? (
                   <ul className="max-h-[60vh] divide-y divide-line-soft overflow-y-auto">
-                    {notifications.map((n) => {
-                      const baru = !dibaca.includes(n.id);
+                    {daftarNotif.map((n) => {
+                      const baru = !sudahDibaca(n);
                       const Icon = n.icon;
                       return (
                         <li key={n.id}>
                           <button
                             type="button"
-                            onClick={() => { setDibaca((d) => [...new Set([...d, n.id])]); tutup(); n.to && navigate(n.to); }}
+                            onClick={() => { tutup(); klikNotif(n); }}
                             className={cx('flex w-full gap-3 px-4 py-3 text-left hover:bg-surface', baru && 'bg-soft/30')}
                           >
                             <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl', toneSoft[n.tone] ?? toneSoft.blue)}>
@@ -229,6 +248,11 @@ export default function DashboardLayout({ brand, sections, profile, footnote, no
                   <p className="flex flex-col items-center gap-2 px-4 py-8 text-center text-sm text-muted">
                     <IoNotificationsOffOutline className="size-8 text-subtle" /> Belum ada notifikasi.
                   </p>
+                )}
+                {notifLive?.semua && (
+                  <button type="button" onClick={() => { tutup(); navigate(notifLive.semua); }} className="block w-full border-t border-line-soft px-4 py-3 text-center text-sm font-bold text-navy hover:bg-surface">
+                    Lihat semua notifikasi
+                  </button>
                 )}
               </div>
             )}
@@ -257,7 +281,9 @@ export default function DashboardLayout({ brand, sections, profile, footnote, no
         </header>
 
         <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <Outlet />
+          <Suspense fallback={<div className="grid min-h-[40vh] place-items-center"><i className="size-8 animate-spin rounded-full border-[3px] border-navy border-r-transparent" /></div>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

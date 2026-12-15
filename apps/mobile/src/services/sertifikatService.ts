@@ -60,7 +60,13 @@ export const tataLetakAwal = (): TataLetak => ({
   tanggal: g(false, 84, 1.5),
 });
 
-const urlBerkas = (path: string) => supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+/** Path Storage → URL publik. Path yang diawali "/" (mis. template contoh di folder public aplikasi) atau http(s) dipakai apa adanya. */
+const urlBerkas = (path: string) =>
+  /^https?:\/\//i.test(path)
+    ? path
+    : path.startsWith('/')
+      ? new URL(path, window.location.origin).href
+      : supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 
 function rapikan(t: Partial<Record<KodeIsian, Partial<GayaIsian>>> | null): TataLetak {
   const awal = tataLetakAwal();

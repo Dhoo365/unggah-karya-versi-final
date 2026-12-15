@@ -227,12 +227,93 @@ function PratinjauDokumen({ dok, tutup, unduh }) {
   );
 }
 
+/* ---------------- Formulir singkat (setara formAlert di mobile) ---------------- */
+/*
+  req: { title, message, ok, inputs: [{ name, type, label, placeholder, value, options:[{label,value}], checked }], validasi(d) => '' | 'pesan' }
+  type: text | password | email | number | date | tel | textarea | radio | checkbox (checkbox = daftar centang)
+*/
+function FormDialog({ req, selesai }) {
+  const awal = () => {
+    const d = {};
+    for (const i of req?.inputs ?? []) {
+      if (i.type === 'checkbox') d[i.name] = (i.options ?? []).filter((o) => o.checked).map((o) => o.value);
+      else if (i.type === 'radio') d[i.name] = i.value ?? i.options?.[0]?.value ?? '';
+      else d[i.name] = i.value ?? '';
+    }
+    return d;
+  };
+  const [d, setD] = useState(awal);
+  const [galat, setGalat] = useState('');
+  useEffect(() => { setD(awal()); setGalat(''); }, [req]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kirim = () => {
+    const e = req.validasi?.(d) ?? '';
+    if (e) return setGalat(e);
+    selesai(d);
+  };
+  const kelas = 'w-full rounded-xl border border-line bg-white px-4 text-sm outline-none focus:border-navy focus:ring-4 focus:ring-soft';
+  return (
+    <Modal
+      open={!!req?.open}
+      onClose={() => selesai(null)}
+      title={req?.title}
+      subtitle={req?.message}
+      icon={req?.icon}
+      size={req?.size ?? 'sm'}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => selesai(null)}>{req?.cancel ?? 'Batal'}</Button>
+          <Button variant={req?.bahaya ? 'dangerSolid' : 'primary'} onClick={kirim}>{req?.ok ?? 'Simpan'}</Button>
+        </>
+      }
+    >
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); kirim(); }}>
+        {(req?.inputs ?? []).map((i) => (
+          <label key={i.name} className="block">
+            {(i.label || ['radio', 'checkbox', 'textarea'].includes(i.type)) && (
+              <span className="mb-1.5 block text-sm font-semibold text-ink">{i.label ?? i.placeholder}</span>
+            )}
+            {i.type === 'textarea' ? (
+              <textarea rows={4} className={cx(kelas, 'resize-none py-3')} placeholder={i.placeholder} value={d[i.name] ?? ''} onChange={(e) => { setD({ ...d, [i.name]: e.target.value }); setGalat(''); }} />
+            ) : i.type === 'radio' || i.type === 'checkbox' ? (
+              <span className="block max-h-72 space-y-1.5 overflow-y-auto">
+                {(i.options ?? []).map((o) => {
+                  const on = i.type === 'radio' ? d[i.name] === o.value : (d[i.name] ?? []).includes(o.value);
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      onClick={() => setD({ ...d, [i.name]: i.type === 'radio' ? o.value : on ? d[i.name].filter((x) => x !== o.value) : [...d[i.name], o.value] })}
+                      className={cx('flex w-full items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left text-sm', on ? 'border-navy bg-soft/40 font-semibold text-navy' : 'border-line-soft text-ink hover:border-line')}
+                    >
+                      <span className={cx('grid size-5 shrink-0 place-items-center border-2', i.type === 'radio' ? 'rounded-full' : 'rounded-md', on ? 'border-navy' : 'border-line')}>
+                        {on && <i className={cx('bg-navy', i.type === 'radio' ? 'size-2.5 rounded-full' : 'size-2.5 rounded-sm')} />}
+                      </span>
+                      {o.label}
+                    </button>
+                  );
+                })}
+              </span>
+            ) : (
+              <input type={i.type ?? 'text'} className={cx(kelas, 'h-12')} placeholder={i.placeholder} value={d[i.name] ?? ''} min={i.min} max={i.max} onChange={(e) => { setD({ ...d, [i.name]: e.target.value }); setGalat(''); }} />
+            )}
+          </label>
+        ))}
+        {galat && <small className="block text-sm font-medium text-red-600">{galat}</small>}
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  );
+}
+
 /* ---------------- Penyedia ---------------- */
 export default function FeedbackProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const [konfirmasi, setKonfirmasi] = useState(null);
   const [dok, setDok] = useState(null);
+  const [formReq, setFormReq] = useState(null);
+  const [muatan, setMuatan] = useState(null); // pesan loading layar penuh
   const penyelesai = useRef(null);
+  const penyelesaiForm = useRef(null);
 
   const tutupToast = useCallback((id) => {
     setToasts((l) => l.map((t) => (t.id === id ? { ...t, keluar: true } : t)));
@@ -258,6 +339,19 @@ export default function FeedbackProvider({ children }) {
     setKonfirmasi((k) => (k ? { ...k, open: false } : k));
   };
 
+  const form = useCallback(
+    (opsi) =>
+      new Promise((resolve) => {
+        penyelesaiForm.current = resolve;
+        setFormReq({ ...opsi, open: true });
+      }),
+    []
+  );
+  const selesaiForm = (hasil) => {
+    penyelesaiForm.current?.(hasil);
+    setFormReq((k) => (k ? { ...k, open: false } : k));
+  };
+
   const unduh = useCallback(
     async (d) => {
       await new Promise((r) => setTimeout(r, 450)); // simulasi menyiapkan berkas
@@ -271,6 +365,8 @@ export default function FeedbackProvider({ children }) {
     () => ({
       toast,
       confirm,
+      form,
+      muat: setMuatan,
       lihat: setDok,
       unduh,
       csv: (nama, kolom, baris) => {
@@ -288,7 +384,7 @@ export default function FeedbackProvider({ children }) {
       },
       segera: (fitur) => toast({ title: `${fitur} segera hadir`, description: 'Fitur ini akan aktif setelah terhubung ke server.', tone: 'info' }),
     }),
-    [toast, confirm, unduh]
+    [toast, confirm, form, unduh]
   );
 
   return (
@@ -296,6 +392,17 @@ export default function FeedbackProvider({ children }) {
       {children}
       <Konfirmasi req={konfirmasi} selesai={selesai} />
       <PratinjauDokumen dok={dok} tutup={() => setDok(null)} unduh={unduh} />
+      <FormDialog req={formReq} selesai={selesaiForm} />
+      {muatan &&
+        createPortal(
+          <div className="ui-backdrop fixed inset-0 z-[80] grid place-items-center bg-navy-dark/40 backdrop-blur-[2px]" role="alert" aria-busy="true">
+            <div className="ui-dialog flex items-center gap-3 rounded-2xl bg-white px-6 py-4 shadow-2xl">
+              <i className="size-6 animate-spin rounded-full border-[3px] border-navy border-r-transparent" />
+              <b className="text-sm font-semibold text-ink">{muatan}</b>
+            </div>
+          </div>,
+          document.body
+        )}
       {createPortal(
         <div aria-live="polite" className="ui-toast-region pointer-events-none fixed inset-x-3 bottom-3 z-[70] flex flex-col items-stretch gap-2 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:items-end">
           {toasts.map((t) => <Toast key={t.id} t={t} tutup={tutupToast} />)}
